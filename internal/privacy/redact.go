@@ -80,7 +80,7 @@ func Event(input event.Event, redact bool) event.Event {
 	if redact {
 		input.Content = Text(input.Content)
 		for key, value := range input.Metadata {
-			input.Metadata[key] = Text(URL(value))
+			input.Metadata[key] = MetadataValue(value)
 		}
 	}
 	return input
