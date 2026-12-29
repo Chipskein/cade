@@ -8,7 +8,9 @@
 
 What changed in each version, the schema migrations, and what each migration rewrites. What is planned next is listed in [docs/ROADMAP.md](docs/ROADMAP.md). The charts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-## Unreleased
+## v0.3.1 — 2026-12-29
+
+One fix. Nothing to migrate from v0.3.0: same database, models and config.
 
 - **Fixed:** with `sources.images` on, `cade doctor` warned that the vision projector was not the generation model's even when it was, as with the default Qwen3.5-2B pair. It compared the size of the projector with the size of the model; it now compares the dimension both must share, and still warns about a swapped file.
 
