@@ -12,6 +12,7 @@ const (
 	TypePerson     Type = "person"
 	TypeFile       Type = "file"
 	TypeImage      Type = "image"
+	TypeAudio      Type = "audio"
 	TypeRepository Type = "repository"
 	TypeProject    Type = "project"
 	TypeMessage    Type = "message"
@@ -37,6 +38,9 @@ const (
 	// question about images must not return a contract, and a message's
 	// attachment with the PDF's name must not link to its pages.
 	RolePageImage Role = "page-image"
+	// RolePlays is the audio a file event's file holds: copies of one audio
+	// are files of their own and one Audio, with one transcript (#59).
+	RolePlays Role = "plays"
 )
 
 // Relation is how one entity relates to another, stored as

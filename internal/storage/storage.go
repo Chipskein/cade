@@ -338,6 +338,19 @@ type ImageCaptionIndex interface {
 	OutdatedImages(ctx context.Context, model string, promptVersion int) ([]event.Event, error)
 }
 
+// AudioTranscriptIndex finds a transcript by the audio's content (#59): a
+// moved, renamed or copied audio is not transcribed again.
+type AudioTranscriptIndex interface {
+	// TranscribedAudio returns the audio metadata, with its transcript, of a
+	// transcribed file whose audio has this SHA-256, if any; a file gone from
+	// its folder still counts.
+	TranscribedAudio(ctx context.Context, sha256 string) (event.Audio, bool, error)
+	// OutdatedAudios returns the transcribed audio events still in their
+	// folder whose transcript another model or revision wrote, for
+	// `cade reindex --transcripts`.
+	OutdatedAudios(ctx context.Context, model string, revision int) ([]event.Event, error)
+}
+
 // Entity is a stored entity (phase 26, #20): what several events refer
 // to. ID is stable while some event refers to it; Name is the first
 // spelling stored.
