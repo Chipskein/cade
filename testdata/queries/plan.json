@@ -1338,6 +1338,19 @@
       "expect": {
         "topic": "deploy"
       }
+    },
+    {
+      "question": "em qual vídeo aparece o gráfico de vendas?",
+      "expect": {
+        "topic": "gráfico de vendas"
+      }
+    },
+    {
+      "question": "qual vídeo do YouTube eu vi sobre Kubernetes?",
+      "expect": {
+        "source": "browser",
+        "topic": "Kubernetes"
+      }
     }
   ]
 }

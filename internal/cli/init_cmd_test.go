@@ -158,3 +158,14 @@ func TestInitAsksAboutAudiosOnlyWithFolders(t *testing.T) {
 		t.Fatalf("expected no audio question without folders, got %q", stdout)
 	}
 }
+
+func TestInitAsksAboutVideosOnlyWithImagesOrAudio(t *testing.T) {
+	world := initWorld("n\n\n\n~/notas\n\ns\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.Video || !world.writtenCfg.Sources.Images || !strings.Contains(stdout, "Ler também os vídeos") {
+		t.Fatalf("expected images and videos on, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n~/notas\n\nn\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.Video || strings.Contains(stdout, "Ler também os vídeos") {
+		t.Fatalf("expected no video question without images and audio, got %q", stdout)
+	}
+}
