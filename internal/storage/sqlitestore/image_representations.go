@@ -24,7 +24,7 @@ func imageOwner(sha256 string) storage.EntityKey {
 // image event; an image described again without visible text loses the
 // old one. Its entities are already linked.
 func representImage(ctx context.Context, tx *sql.Tx, ev event.Event) error {
-	if err := representPDFPages(ctx, tx, ev); err != nil {
+	if err := representListedImages(ctx, tx, ev); err != nil {
 		return err
 	}
 	image := ev.Image()
@@ -34,18 +34,30 @@ func representImage(ctx context.Context, tx *sql.Tx, ev event.Event) error {
 	return representDescribed(ctx, tx, image)
 }
 
-// representPDFPages stores the scanned pages of a PDF as any described image;
-// a stored event read back has no text, and so nothing to write (#108).
-func representPDFPages(ctx context.Context, tx *sql.Tx, ev event.Event) error {
-	for _, page := range ev.PDFPageImages() {
-		if page.Image.Description == "" {
+// representListedImages stores the scanned pages of a PDF (#108) and the
+// pictures of a video (#60) as any described image; a stored event read back
+// has no text, and so nothing to write.
+func representListedImages(ctx context.Context, tx *sql.Tx, ev event.Event) error {
+	for _, image := range listedImages(ev) {
+		if image.Description == "" {
 			continue
 		}
-		if err := representDescribed(ctx, tx, page.Image); err != nil {
+		if err := representDescribed(ctx, tx, image); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func listedImages(ev event.Event) []event.Image {
+	var images []event.Image
+	for _, page := range ev.PDFPageImages() {
+		images = append(images, page.Image)
+	}
+	for _, frame := range ev.Video().Frames {
+		images = append(images, frame.Image)
+	}
+	return images
 }
 
 func representDescribed(ctx context.Context, tx *sql.Tx, image event.Image) error {

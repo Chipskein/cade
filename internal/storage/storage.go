@@ -351,6 +351,26 @@ type AudioTranscriptIndex interface {
 	OutdatedAudios(ctx context.Context, model string, revision int) ([]event.Event, error)
 }
 
+// VideoIndex finds what was read from a video by its content (#60): a moved,
+// renamed or copied video is not described or transcribed again.
+type VideoIndex interface {
+	// WatchedVideo returns the video and the sound of a file event that was
+	// read and holds these bytes, with the text of its pictures and its
+	// transcript, if any; a file gone from its folder still counts.
+	WatchedVideo(ctx context.Context, sha256 string) (WatchedVideo, bool, error)
+	// OutdatedVideos returns the video events still in their folder with a
+	// picture whose description another model or prompt version wrote, for
+	// `cade reindex --captions`.
+	OutdatedVideos(ctx context.Context, model string, promptVersion int) ([]event.Event, error)
+}
+
+// WatchedVideo is a video as stored, whole; Speech has no status when its sound
+// was not listened to.
+type WatchedVideo struct {
+	Video  event.Video
+	Speech event.Audio
+}
+
 // Entity is a stored entity (phase 26, #20): what several events refer
 // to. ID is stable while some event refers to it; Name is the first
 // spelling stored.

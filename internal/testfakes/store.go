@@ -383,18 +383,24 @@ func (f *FakeEventStore) DescribedImage(_ context.Context, sha256 string) (event
 		if image := ev.Image(); image.SHA256 == sha256 && image.Status == event.CaptionDescribed {
 			return image, true, f.FailWith
 		}
-		if image, found := describedPageImage(ev, sha256); found {
+		if image, found := describedListedImage(ev, sha256); found {
 			return image, true, f.FailWith
 		}
 	}
 	return event.Image{}, false, f.FailWith
 }
 
-// describedPageImage finds a scanned page of a PDF by hash, with its text.
-func describedPageImage(ev event.Event, sha256 string) (event.Image, bool) {
+// describedListedImage finds a scanned page of a PDF, or a picture of a video,
+// by hash, with its text.
+func describedListedImage(ev event.Event, sha256 string) (event.Image, bool) {
 	for _, page := range ev.PDFPageImages() {
 		if page.Image.SHA256 == sha256 && page.Image.Description != "" {
 			return page.Image, true
+		}
+	}
+	for _, frame := range ev.Video().Frames {
+		if frame.Image.SHA256 == sha256 && frame.Image.Description != "" {
+			return frame.Image, true
 		}
 	}
 	return event.Image{}, false
