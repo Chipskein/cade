@@ -16,10 +16,14 @@
 | `ingest.max_images_per_run` | Imagens novas descritas por `ingest` (padrão 50, ~20 min numa CPU de 6 núcleos); as outras ficam para as próximas execuções. |
 | `ingest.max_pdf_bytes` | PDFs maiores que isso não são lidos (padrão 64 MiB); ficam só com o nome e marcados como ilegíveis. |
 | `ingest.max_pdf_pages` | PDFs com mais páginas que isso não são lidos (padrão 500), como os acima. |
-| `ingest.background.threads` | Threads de CPU dos dois modelos nas execuções `ingest start` e `ingest --gentle` (padrão `2`; `0` = núcleos físicos). |
-| `ingest.background.gpu_layers` | Camadas na GPU dos dois modelos nessas execuções (padrão `-1` = todas); `0` deixa a GPU livre. |
+| `ingest.max_audio_bytes` | Áudios maiores que isso não são transcritos (padrão 256 MiB); ficam só com o nome e marcados como ilegíveis. |
+| `ingest.max_audio_minutes` | Áudios mais longos que isso não são transcritos (padrão 180), como os acima. Vale a duração decodificada, não a que o arquivo declara. |
+| `ingest.max_audios_per_run` | Áudios novos transcritos por `ingest` (padrão 20); os outros ficam para as próximas execuções. |
+| `ingest.background.threads` | Threads de CPU de todos os modelos nas execuções `ingest start` e `ingest --gentle` (padrão `2`; `0` = núcleos físicos). |
+| `ingest.background.gpu_layers` | Camadas na GPU de todos os modelos nessas execuções (padrão `-1` = todas); `0` deixa a GPU livre. |
 | `ingest.background.busy_percent` | Parte do tempo em que os modelos podem trabalhar nessas execuções (padrão `50`, de `1` a `100`); eles descansam depois de cada chamada, e é isso que limita a GPU. |
 | `ingest.background.max_images_per_run` | Substitui `ingest.max_images_per_run` nessas execuções (padrão `500`). |
+| `ingest.background.max_audios_per_run` | Substitui `ingest.max_audios_per_run` nessas execuções (padrão `200`). |
 | `ingest.retention.max_age_days` | Limite opcional de idade, em dias, por fonte; vazio por padrão. Exemplo: `{ "teams": 365 }`. Aplicado depois de cada ingestão da fonte. |
 | `ingest.retention.max_age_days.git` | Defina uma idade positiva em dias para git; `0` desativa a retenção. |
 | `ingest.retention.max_age_days.browser` | Defina uma idade positiva em dias para browser; `0` desativa a retenção. |
@@ -37,6 +41,11 @@
 | `generation.gpu_layers` | Camadas na GPU para geração (`-1` = todas; padrão `-1`, `0` no macOS, onde o Metal não foi testado). |
 | `vision.projector_path` | Projetor de visão (GGUF mmproj) do modelo de geração; só o `ingest` carrega, para descrever imagens. |
 | `vision.context_tokens` | Contexto da geração ao descrever uma imagem (padrão 2048: imagem de 1024 px, o prompt e a descrição). |
+| `audio.model_path` | Caminho do GGUF do modelo de fala; só o `ingest` e o `reindex --transcripts` carregam. |
+| `audio.projector_path` | Projetor de áudio (GGUF mmproj) que acompanha o modelo de fala. |
+| `audio.context_tokens` | Contexto do modelo de fala (padrão 1024: até 30 s de áudio e o que foi dito). |
+| `audio.threads` | Threads de CPU para o modelo de fala (`0` = núcleos físicos). |
+| `audio.gpu_layers` | Camadas na GPU para o modelo de fala (`-1` = todas; padrão `-1`, `0` no macOS, onde o Metal não foi testado). |
 | `daemon.idle_minutes` | Minutos sem um `ask` até o `cade daemon` encerrar e liberar a memória (padrão `10`; `0` = só com `cade daemon stop`). |
 | `retrieval.top_k` | Quantidade de eventos considerados como evidência. |
 | `retrieval.max_distance` | Corte de relevância para perguntas sem filtros. |
@@ -60,6 +69,7 @@
 | `sources.max_file_bytes` | Tamanho máximo de arquivo para ingerir texto. |
 | `sources.images` | Descreve os arquivos png, jpeg e webp de `sources.directories` com o modelo de visão local (padrão `false`; o `cade init` pergunta). |
 | `sources.pdfs` | Lê o texto dos arquivos PDF de `sources.directories` (padrão `false`; o `cade init` pergunta). As páginas escaneadas só são descritas com `sources.images` também ligado, e esperam até lá. |
+| `sources.audio` | Transcreve os arquivos de áudio (wav, mp3, flac, ogg, opus, m4a) de `sources.directories` com o modelo de fala local (padrão `false`; o `cade init` pergunta). |
 | `ui.language` | Idioma da interface (`auto`, `pt`, `en`). |
 | `ui.date_order` | Ordem de leitura de datas numéricas. |
 | `tasks.task_url_patterns` | Regexes usadas para detectar links de tarefas. |

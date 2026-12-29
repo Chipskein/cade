@@ -28,6 +28,7 @@ type Config struct {
 	UI           UIConfig        `json:"ui"`
 	Ingest       IngestConfig    `json:"ingest"`
 	Vision       VisionConfig    `json:"vision"`
+	Audio        AudioConfig     `json:"audio"`
 	Daemon       DaemonConfig    `json:"daemon"`
 }
 
@@ -48,9 +49,14 @@ type IngestConfig struct {
 	MaxImagesPerRun int `json:"max_images_per_run"`
 	// MaxPDFBytes and MaxPDFPages skip larger PDFs: they are kept with their
 	// name only, marked unreadable.
-	MaxPDFBytes int64            `json:"max_pdf_bytes"`
-	MaxPDFPages int              `json:"max_pdf_pages"`
-	Background  BackgroundConfig `json:"background"`
+	MaxPDFBytes int64 `json:"max_pdf_bytes"`
+	MaxPDFPages int   `json:"max_pdf_pages"`
+	// MaxAudioBytes and MaxAudioMinutes skip larger or longer audios, like
+	// the PDFs; MaxAudiosPerRun leaves the others for the next runs (#59).
+	MaxAudioBytes   int64            `json:"max_audio_bytes"`
+	MaxAudioMinutes int              `json:"max_audio_minutes"`
+	MaxAudiosPerRun int              `json:"max_audios_per_run"`
+	Background      BackgroundConfig `json:"background"`
 }
 
 // VisionConfig locates the image encoder of the generation model, which
@@ -180,6 +186,9 @@ type SourcesConfig struct {
 	// scanned pages are described only with Images also on: until then they
 	// wait, so someone who wants text never loads the vision model (#108).
 	PDFs bool `json:"pdfs"`
+	// Audio turns on transcribing the audio files of Directories with the
+	// local speech model, so they are found by what was said (#59).
+	Audio bool `json:"audio"`
 }
 
 // DefaultPath is $XDG_CONFIG_HOME/cade/config.json (or ~/.config/...).
@@ -239,6 +248,9 @@ func (c Config) validate() error {
 		return fmt.Errorf("sources.storage_origins: %w", err)
 	}
 	if err := c.validatePDFLimits(); err != nil {
+		return err
+	}
+	if err := c.validateAudioLimits(); err != nil {
 		return err
 	}
 	if !c.Sources.Images {
@@ -320,6 +332,8 @@ func (c Config) expandPaths() (Config, error) {
 	c.Embedding.ModelPath = homepath.ExpandIn(c.Embedding.ModelPath, home)
 	c.Generation.ModelPath = homepath.ExpandIn(c.Generation.ModelPath, home)
 	c.Vision.ProjectorPath = homepath.ExpandIn(c.Vision.ProjectorPath, home)
+	c.Audio.ModelPath = homepath.ExpandIn(c.Audio.ModelPath, home)
+	c.Audio.ProjectorPath = homepath.ExpandIn(c.Audio.ProjectorPath, home)
 	c.Sources.GitRepositories = expandHomeAll(c.Sources.GitRepositories, home)
 	c.Sources.BrowserHistories = expandHomeAll(c.Sources.BrowserHistories, home)
 	c.Sources.Directories = expandHomeAll(c.Sources.Directories, home)
