@@ -12,3 +12,4 @@ encode() {
 
 encode tone.mp3 44100 -c:a libmp3lame -b:a 48k
 encode tone.flac 44100 -c:a flac
+encode tone.ogg 44100 -c:a libvorbis -q:a 1

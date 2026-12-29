@@ -13,7 +13,11 @@ import (
 	"github.com/chipskein/cade/internal/syntheticaudio"
 )
 
-const testToneHz = 440
+const (
+	testToneHz = 440
+	// compressedTones is how many files testdata/generate.sh writes.
+	compressedTones = 3
+)
 
 func readAll(t *testing.T, raw []byte) []float32 {
 	t.Helper()
@@ -21,6 +25,11 @@ func readAll(t *testing.T, raw []byte) []float32 {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return readStream(t, stream)
+}
+
+func readStream(t *testing.T, stream Stream) []float32 {
+	t.Helper()
 	defer stream.Close()
 	var samples []float32
 	block := make([]float32, 1000)
@@ -64,12 +73,12 @@ func TestOpenReadsAWAVAtTheModelRate(t *testing.T) {
 // The tones are one second of 440 Hz, in stereo at 44.1 or 48 kHz, written by
 // testdata/generate.sh.
 func TestOpenReadsEachCompressedFormat(t *testing.T) {
-	files, err := filepath.Glob("testdata/tone.*")
-	if err != nil || len(files) != len(extensions)-1 {
-		t.Fatalf("expected a tone for each of %v but wav, got %v (err %v)", extensions, files, err)
+	files, err := filepath.Glob("testdata/tone*.*")
+	if err != nil || len(files) != compressedTones {
+		t.Fatalf("expected %d tones, got %v (err %v)", compressedTones, files, err)
 	}
 	for _, path := range files {
-		t.Run(filepath.Ext(path), func(t *testing.T) {
+		t.Run(filepath.Base(path), func(t *testing.T) {
 			raw, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)

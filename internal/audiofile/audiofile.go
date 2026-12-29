@@ -31,7 +31,7 @@ type Reader interface {
 // the formats read.
 var ErrUnknownFormat = errors.New("not a known audio format")
 
-var extensions = []string{".wav", ".mp3", ".flac"}
+var extensions = []string{".wav", ".mp3", ".flac", ".ogg", ".oga"}
 
 // IsAudio reports whether path has the extension of a format DecoderReader
 // reads.
@@ -52,6 +52,7 @@ var containers = []container{
 	{matches: isWAV, open: miniaudioOpener(miniaudio.WAV)},
 	{matches: isFLAC, open: miniaudioOpener(miniaudio.FLAC)},
 	{matches: isMP3, open: miniaudioOpener(miniaudio.MP3)},
+	{matches: isVorbis, open: guardedOpener(openVorbis)},
 }
 
 // DecoderReader is the Reader of the program.
