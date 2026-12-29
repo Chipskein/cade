@@ -19,6 +19,9 @@ env:
   # Portable llama.cpp build (AVX2, FMA, F16C on x86-64): the binary runs
   # on any CPU of its kind from the last decade, not only the runner's.
   LLAMA_NATIVE: "OFF"
+  # The oldest macOS the binary opens on, whatever the runner's version;
+  # other systems ignore it. Keep in step with ci.yml.
+  MACOSX_DEPLOYMENT_TARGET: "14.0"
 
 jobs:
   check:
@@ -46,7 +49,7 @@ jobs:
           - runner: ubuntu-latest
             tools: sudo apt-get update && sudo apt-get install -y ninja-build
             shell: bash
-          - runner: macos-14
+          - runner: macos-15
             tools: brew install ninja
             shell: bash
           # MSYS2's UCRT64 brings gcc, cmake, ninja and sqlite3.h (below).
@@ -91,6 +94,13 @@ jobs:
           version=$(./bin/cade version)
           echo "$version"
           grep -q "cade ${GITHUB_REF_NAME} (" <<< "$version"
+
+      - name: Check the binary opens on the oldest supported macOS
+        if: runner.os == 'macOS'
+        run: |
+          build=$(vtool -show-build bin/cade)
+          echo "$build"
+          grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" <<< "$build"
 
       - uses: actions/upload-artifact@v4
         with:
