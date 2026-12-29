@@ -117,7 +117,10 @@ func (env commandEnv) clearStopRequest() {
 
 func (env commandEnv) executeIngest(ctx context.Context, plan ingestPlan) error {
 	readFiles := func(cfg config.Config, store storage.EventStore) error {
-		return env.describeImages(ctx, cfg, store, plan)
+		if err := env.describeImages(ctx, cfg, store, plan); err != nil {
+			return err
+		}
+		return env.transcribeAudios(ctx, cfg, store, plan)
 	}
 	return env.withIngestPipeline(ctx, readFiles, func(pipeline *ingest.Pipeline) error {
 		return runIngestJobs(ctx, env, pipeline, plan.jobs)

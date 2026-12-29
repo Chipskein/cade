@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chipskein/cade/internal/audiofile"
 	"github.com/chipskein/cade/internal/buildinfo"
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/dbkey"
@@ -29,6 +30,7 @@ import (
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/testfakes"
 	"github.com/chipskein/cade/internal/timeline"
+	"github.com/chipskein/cade/internal/transcription"
 	"github.com/chipskein/cade/internal/webstore"
 )
 
@@ -83,6 +85,11 @@ type fakeWorld struct {
 	describer                   *testfakes.FakeImageDescriber
 	describerLoads              int
 	describerOpenAtEmbedderLoad bool
+	// transcriber backs the speech model, and transcriberOpenAtEmbedderLoad
+	// tells whether the two were ever in memory together.
+	transcriber                   *testfakes.FakeTranscriber
+	transcriberLoads              int
+	transcriberOpenAtEmbedderLoad bool
 	// runState, runLock, processes and pacingClock back the ingest run
 	// tools; detached makes this process the one `ingest start` started.
 	runState     *testfakes.FakeRunStateFile
@@ -173,6 +180,7 @@ func (w *fakeWorld) toolkit() Toolkit {
 			w.embedderLoads++
 			w.loadedEmbedding = settings
 			w.describerOpenAtEmbedderLoad = w.describerLoads > 0 && !w.describer.Closed
+			w.transcriberOpenAtEmbedderLoad = w.transcriberLoads > 0 && !w.transcriber.Closed
 			return w.embedder, nil
 		},
 		LoadImageDescriber: func(config.ModelConfig, config.VisionConfig, *slog.Logger) (imagecaption.ClosableDescriber, error) {
@@ -184,11 +192,16 @@ func (w *fakeWorld) toolkit() Toolkit {
 		RemoveFile:    w.removeFile,
 		Sources:       w.sources,
 		PDFReader:     pdffile.ExtractorReader{},
-		StoreReaders:  w.storeReaders,
-		SchemaFiles:   idbmap.OSSchemaFiles{},
-		Now:           func() time.Time { return cliNow },
-		Language:      w.language,
-		DateOrder:     w.dateOrder,
+		AudioReader:   audiofile.DecoderReader{},
+		LoadTranscriber: func(config.AudioConfig, *slog.Logger) (transcription.ClosableTranscriber, error) {
+			w.transcriberLoads++
+			return w.transcriber, nil
+		},
+		StoreReaders: w.storeReaders,
+		SchemaFiles:  idbmap.OSSchemaFiles{},
+		Now:          func() time.Time { return cliNow },
+		Language:     w.language,
+		DateOrder:    w.dateOrder,
 		IngestRuns: IngestRunTools{State: w.runState, Lock: w.runLock, LogPath: "/state/cade/ingest.log", Processes: w.processes,
 			Stops: w.stopRequests, Clock: w.pacingClock, Detached: w.detached, PID: 1234},
 		Daemon: DaemonTools{Endpoint: w.daemonEndpoint, Lock: w.daemonLock, LogPath: "/state/cade/daemon.log", Processes: w.processes,
@@ -263,7 +276,7 @@ func (w *fakeWorld) sources(cfg config.Config, readings ingest.FileReadings) []i
 			}
 			files, err := fs.Sub(w.files, rootfs.Name(absolute))
 			opts := filesource.OptionsFor(cfg.Sources, readings.Captions)
-			opts.PDFs = readings.PDFs
+			opts.PDFs, opts.Audios = readings.PDFs, readings.Audios
 			return filesource.NewCollector(files, absolute, opts), err
 		}
 	}

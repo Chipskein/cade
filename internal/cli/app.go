@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/chipskein/cade/internal/audiofile"
 	"github.com/chipskein/cade/internal/buildinfo"
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/dbkey"
@@ -25,6 +26,7 @@ import (
 	"github.com/chipskein/cade/internal/procctl"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/timeline"
+	"github.com/chipskein/cade/internal/transcription"
 	"github.com/chipskein/cade/internal/webstore"
 )
 
@@ -105,6 +107,11 @@ type Toolkit struct {
 	TeamsPictures func(ctx context.Context, indexedDBDir string) (map[string][]byte, error)
 	// PDFReader opens the PDFs of the file source (#108).
 	PDFReader pdffile.Reader
+	// AudioReader opens the audios of the file source (#59).
+	AudioReader audiofile.Reader
+	// LoadTranscriber loads the speech model; only `ingest` with audio on and
+	// `reindex --transcripts` call it.
+	LoadTranscriber func(settings config.AudioConfig, logger *slog.Logger) (transcription.ClosableTranscriber, error)
 	// Sources builds the collectors; the file and Teams sources take from
 	// readings what the first stages of `ingest` put there.
 	Sources func(cfg config.Config, readings ingest.FileReadings) []ingest.SourceSpec
