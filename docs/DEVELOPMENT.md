@@ -75,7 +75,7 @@ The configuration is `%APPDATA%\cade\config.json`; the database and models live 
 ## Installing a release binary (Linux x86-64, CPU)
 
 ```sh
-V=v0.0.0
+V=v0.3.0
 curl -LO https://github.com/Chipskein/cade/releases/download/$V/cade-$V-linux-amd64-cpu.tar.gz
 curl -LO https://github.com/Chipskein/cade/releases/download/$V/cade-$V-linux-amd64-cpu.tar.gz.sha256
 sha256sum -c cade-$V-linux-amd64-cpu.tar.gz.sha256
@@ -88,6 +88,8 @@ The models are not shipped with the binary; download them from a clone of this r
 
 ```sh
 go tool mage models
+go tool mage speechModels   # optional, for sources.audio
+go tool mage faceModels     # optional, for sources.faces
 cade init
 cade doctor
 ```

@@ -8,7 +8,17 @@
 
 O que mudou em cada versão, as migrações de esquema e o que cada uma reescreve. O que está planejado a seguir está em [docs/ROADMAP.md](docs/ROADMAP.md). Os gráficos estão em [docs/BENCHMARKS.pt-BR.md](docs/BENCHMARKS.pt-BR.md).
 
-## Em desenvolvimento (v0.3.0)
+## v0.3.0 — 2026-12-29
+
+O cade agora busca em PDFs, áudios, vídeos e rostos, junta os seus próprios computadores e pode cifrar o banco.
+
+### Atualizar da v0.2.1
+
+- **O primeiro comando migra o banco** (migrações 20 a 24), depois de gravar uma cópia, `cade.db.before-v20-<data>`: ela precisa de tanto espaço livre quanto o banco. O `cade doctor` diz o que está pendente sem mudar nada. Sem `reindex`, sem modelo de embedding novo e sem `forget` + `ingest`, que perderia o que as fontes já não têm.
+- **Apague a cópia** com `cade forget --backups` quando a versão nova estiver funcionando: ela ainda guarda o que foi esquecido.
+- **Nada novo vem ligado:** PDFs, áudios, vídeos, rostos, o daemon, a criptografia e o `cade sync` esperam você ligá-los.
+- **O `ask --json`** ganha `page` e `instant_seconds`, omitidos quando não se aplicam.
+- O `go tool mage eval` na RTX 3060 (120 W): o plano totalmente certo em 145 de 169 perguntas, cobertura das descrições de imagem 1,00, e a busca no conjunto de teste (53 perguntas) com recall 1,00, MRR 0,86 e rejeição 1,00.
 
 ### Vários computadores (#124)
 
@@ -19,7 +29,7 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **O `forget` chega aos outros computadores** na próxima sincronização deles com `--uid`, `--match` e `--person`. O `cade forget FONTE` vale só para este computador e diz isso; `--everywhere` apaga em todos.
 - **O `cade doctor` e o `cade sync status`** mostram os outros computadores e a última troca.
 - **Custo:** 10 mil eventos são 8,0 MB com os vetores e levam 4,9 s para guardar; anotar o que mudou soma uns 23 µs por evento ingerido; o binário cresce 4,8 MB ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#sincronizar-computadores-124)).
-- **Atualização:** a migração 23 acrescenta o registro do que mudou e separa as edições de arquivos por computador, com uma cópia `cade.db.before-v23-<data>` antes; a migração 24 acrescenta o mesmo para os rostos. Nenhum id de evento muda, e não é preciso `forget`, `ingest` nem `reindex`. O que você esqueceu antes de atualizar não é repassado aos outros computadores: o `cade sync status` diz quantos eventos são.
+- **Atualização:** a migração 23 acrescenta o registro do que mudou e separa as edições de arquivos por computador, com a mesma cópia da migração 20; a migração 24 acrescenta o mesmo para os rostos. Nenhum id de evento muda, e não é preciso `forget`, `ingest` nem `reindex`. O que você esqueceu antes de atualizar não é repassado aos outros computadores: o `cade sync status` diz quantos eventos são.
 
 ### Teams: mensagens no store renomeado
 
@@ -41,6 +51,7 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **Corrigido:** com o `ingest.redact` ligado (o padrão), todo texto do metadado com "?" era lido como um endereço e guardado escapado, ou cortado: "Bom dia? tudo certo" virava "Bom%20dia? tudo certo". Atingia a descrição e o texto visível das imagens (inclusive páginas escaneadas de PDF), o título das páginas, o texto das mensagens do Teams e o caminho dos arquivos. Agora só um valor que é um endereço é tratado como um; em qualquer outro texto, os parâmetros secretos dos endereços que ele cita (`example.com/cb?token=…`) continuam sendo removidos. O texto que a busca lê estava certo.
 - **O que já estava guardado:** a migração 20 restaura sozinha as descrições, o texto visível, os títulos de página, os textos do Teams e os caminhos de arquivo, no primeiro comando que abre o banco, com uma cópia `cade.db.before-v20-<data>` antes. Ela tira o original do texto do próprio evento (no caso do caminho, conferido pelo id do evento) e não muda nada que não possa provar. O `cade reindex --captions` não é necessário, e não teria corrigido: ele pula as descrições do modelo atual e as páginas escaneadas.
 - **O que fica como estava:** o texto de uma imagem copiada ou movida que tinha reaproveitado uma descrição já escapada.
+
 ### Banco cifrado (#111)
 
 - **`cade encrypt`** cifra o banco com o SQLite3 Multiple Ciphers (chacha20), opt-in. A chave é aleatória e fica no cofre do sistema (`systemd-creds --user` no Linux com systemd 256+, o Keychain no macOS, a DPAPI no Windows), ou é uma frase-senha onde não há cofre (FreeBSD, Linux mais antigo). Ele mostra uma chave de recuperação para guardar fora da máquina; o `CADE_DB_RECOVERY_KEY` abre o banco onde o cofre não tem a chave. Antes da primeira ingestão, cria o banco já cifrado.
@@ -54,7 +65,7 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 ### `ask` mais rápido (#109)
 
 - **`cade daemon start`** (opt-in) mantém os dois modelos carregados entre as perguntas. Numa RTX 3060 a 120 W com o cache quente, o primeiro token sai em 0,4 s em vez de 1,8 s numa pergunta lida pelas regras, e em 1,0 s em vez de 2,4 s numa lida pelo modelo. Ele ocupa ~2,2 GB de memória da GPU e encerra depois de `daemon.idle_minutes` (10) sem perguntas. Na CPU quase não economiza ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)).
-- **`cade daemon status`, `stop` e `run`**; o `cade doctor` mostra se ele está rodando. As respostas são as mesmas com e sem ele, e o binário continua sem código de rede. No Windows ele usa um named pipe, conferido pelo CI, mas ainda não numa instalação de verdade.
+- **`cade daemon status`, `stop` e `run`**; o `cade doctor` mostra se ele está rodando. As respostas são as mesmas com e sem ele, e ele não usa a rede. No Windows ele usa um named pipe, conferido pelo CI, mas ainda não numa instalação de verdade.
 - **Cerca de 1,3 s a menos** quando o modelo interpreta a pergunta (medido numa RTX 3060 a 120 W): cada token da resposta dele é conferido sozinho contra a gramática, e o vocabulário inteiro só é conferido quando a gramática o recusa. A interpretação é a mesma.
 
 ### Sem código de rede no binário
