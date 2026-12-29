@@ -22,13 +22,14 @@ func imageOwner(sha256 string) storage.EntityKey {
 
 // representImage stores the description and visible text of a described
 // image event; an image described again without visible text loses the
-// old one. Its entities are already linked.
+// old one. Its entities are already linked. A stored event read back, as sync
+// receives it, has no text, and so nothing to write.
 func representImage(ctx context.Context, tx *sql.Tx, ev event.Event) error {
 	if err := representListedImages(ctx, tx, ev); err != nil {
 		return err
 	}
 	image := ev.Image()
-	if image.SHA256 == "" || image.Status != event.CaptionDescribed {
+	if image.SHA256 == "" || image.Status != event.CaptionDescribed || image.Description == "" {
 		return nil
 	}
 	return representDescribed(ctx, tx, image)

@@ -57,6 +57,9 @@
 | `faces.detector_path` | Arquivo ONNX do YuNet, que acha os rostos; só o `ingest` carrega, na CPU. |
 | `faces.recognizer_path` | Arquivo ONNX do SFace, que transforma cada rosto nos números que são comparados; idem. |
 | `daemon.idle_minutes` | Minutos sem um `ask` até o `cade daemon` encerrar e liberar a memória (padrão `10`; `0` = só com `cade daemon stop`). |
+| `sync.sources` | Fontes cujos eventos o `cade sync` manda para seus outros computadores, como `["git", "file"]` (padrão nenhuma: nada é enviado até você escolher). |
+| `sync.faces` | Sincroniza também os rostos achados nas suas fotos e os nomes que você deu a eles (padrão `false`). Precisa estar ligado nos dois computadores, com `"file"` em `sync.sources`. |
+| `sync.computer_name` | Como seus outros computadores mostram este (padrão: o nome do sistema). |
 | `retrieval.top_k` | Quantidade de eventos considerados como evidência. |
 | `retrieval.max_distance` | Corte de relevância para perguntas sem filtros. |
 | `retrieval.max_best_distance` | Qualidade mínima do melhor resultado para responder. |
@@ -262,6 +265,78 @@ cade decrypt   # volta para texto puro; tira a chave do cofre
 - **Ingestão agendada:** o timer do systemd lê o `systemd-creds` sem sessão gráfica. Com frase-senha, ponha `CADE_DB_PASSPHRASE` no ambiente do serviço (`systemctl --user edit cade-ingest.service`), já que o timer não tem terminal para digitá-la.
 - **Cópias:** o `cade encrypt` e o `cade decrypt` tiram antes uma cópia completa (`cade.db.before-encrypt-*`, cifrada; `cade.db.before-decrypt-*`, em texto puro), precisam de espaço livre para duas cópias do banco e seguram a trava da ingestão enquanto rodam. As cópias de antes do `cade encrypt` continuam em texto puro: ele as lista, o `cade doctor` avisa enquanto sobrar alguma e o `cade forget --backups` as apaga.
 - **Antes da primeira ingestão,** o `cade encrypt` cria o banco já cifrado, então nada é gravado em texto puro.
+
+## Vários computadores
+
+O `cade sync` junta o que os seus computadores guardam ([#124](https://github.com/Chipskein/cade/issues/124)). Depois dele, cada banco responde ao `ask` sozinho, com os outros desligados. O que sai da máquina, e o que o protege no caminho, está no [PRIVACY](../PRIVACY.pt-BR.md#vários-computadores); o custo, nos [BENCHMARKS](BENCHMARKS.pt-BR.md#sincronizar-computadores-124).
+
+Primeiro escolha, no `config.json` de **cada** computador, as fontes que ele manda. Sem nenhuma, ele só recebe:
+
+```json
+{ "sync": { "sources": ["git", "file"], "computer_name": "notebook" } }
+```
+
+Depois use o caminho que servir:
+
+| Quando | Comando |
+|---|---|
+| o outro computador atende SSH | `cade sync ssh usuario@desktop` |
+| os dois estão na mesma rede local | `cade sync lan` |
+| eles nunca se encontram | `cade sync pack` e `cade sync unpack`, com um arquivo |
+
+Os três mandam só o que mudou desde a última troca. Se uma for interrompida, o que chegou fica guardado, e rodar de novo continua dali. O `ssh` e o `lan` vão nos dois sentidos de uma vez; um pacote vai em um só. Uma troca e um `ingest` não rodam ao mesmo tempo num computador: o que vier depois para e avisa.
+
+### Por SSH
+
+```sh
+cade sync ssh usuario@desktop
+cade sync ssh usuario@desktop --remote-command '~/.local/bin/cade'   # quando o cade não está no PATH de uma sessão SSH
+```
+
+- **Ele roda o seu `ssh`,** com o seu `~/.ssh/config`, chaves e `known_hosts`, e chama o `cade sync answer` do outro lado. Só o outro computador precisa de um servidor SSH.
+- **Para uma chave poder sincronizar e nada mais,** ponha isto no `~/.ssh/authorized_keys` do computador que responde, numa linha só: `restrict,command="/home/voce/.local/bin/cade sync answer" ssh-ed25519 AAAA…`
+- **Com o outro banco cifrado,** o cofre dele é tentado primeiro. Se o cofre não abrir numa sessão SSH, o cade pede a chave de recuperação aqui e a manda por dentro da conexão SSH.
+
+### Na rede local
+
+```sh
+# uma vez, para parear
+cade sync lan pair                    # em um: mostra os endereços dele e um código, que vale 5 minutos
+cade sync lan pair 192.168.0.10       # no outro: pede o código
+
+# para sincronizar
+cade sync lan listen                  # em um: atende os pareados até o Ctrl-C
+cade sync lan desktop                 # no outro: o nome do que está atendendo
+cade sync lan desktop --at 192.168.0.23   # quando o endereço dele mudou
+cade sync lan unpair desktop
+```
+
+- **Porta 47124/TCP,** ou a do `--port`. Um firewall no computador que atende precisa liberá-la; o Windows pergunta na primeira vez.
+- **Só endereços, em número:** nomes não são resolvidos, e um endereço de fora da rede local é recusado.
+
+### Com um arquivo
+
+```sh
+cade sync key                     # em um: mostra a chave dos pacotes, criada no primeiro uso
+cade sync key --enter             # no outro, uma vez: digita essa chave
+cade sync pack mudancas.cade      # grava o arquivo cifrado
+cade sync unpack mudancas.cade    # no outro computador
+```
+
+- **O primeiro pacote leva tudo** o que está em `sync.sources`. Depois que um voltar do outro computador, `--to NOME` empacota só o que falta naquele.
+- **Um arquivo danificado, ou feito com outra chave, é recusado inteiro.** Desempacotar o mesmo arquivo duas vezes não muda nada.
+
+### Depois de uma troca
+
+- **Um arquivo de outro computador** aparece com o nome dele: `notebook:/home/voce/notas.md`. O mesmo caminho em dois computadores são dois eventos. A ingestão nunca marca os arquivos de outro computador como apagados.
+- **O mesmo commit ou a mesma mensagem nos dois** é um evento só. Um commit fica com o caminho do repositório do computador em que foi guardado primeiro.
+- **Os vetores vão junto** quando os dois usam o mesmo modelo de embedding. Senão, são calculados aqui no fim; o `cade sync embed` continua se isso for interrompido. No computador que responde, o cálculo roda em segundo plano e escreve no `ingest.log`.
+- **`cade sync status`** lista os computadores, quando cada um sincronizou e o que este manda. O `cade doctor` também mostra.
+- **`--full`** (`ssh` e `lan`) pede tudo de novo ao outro lado.
+- **Esquecer:** `cade forget --uid`, `--match` e `--person` chegam aos outros computadores na próxima sincronização deles. O `cade forget FONTE` vale só para este computador, a menos que você acrescente `--everywhere` ([PRIVACY](../PRIVACY.pt-BR.md#esquecer-em-todos-os-computadores)).
+- **Rostos** só vão com `sync.faces` ligado nos dois computadores e `"file"` em `sync.sources`. Quando os dois dão nomes diferentes ao mesmo rosto, fica a resposta mais recente. O `cade faces forget` vale só para este computador.
+- **Um cade mais novo** do outro lado é recusado antes de qualquer coisa ser guardada: atualize este.
+- **Um banco copiado de outro computador** tem a identidade dele, e os dois se recusam a sincronizar. No computador que recebeu a cópia, rode `cade sync new-identity NOME`, com o nome do original: os arquivos dela passam a ser daquele computador, os rostos achados neles são apagados aqui, e o próximo `cade ingest file` lê os deste.
 
 ## Modelos carregados para o `ask`
 

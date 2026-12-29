@@ -589,6 +589,23 @@ xychart-beta
 - **Conversion of the real history (1.5 GB):** `cade encrypt` 10.3–10.7 s, `cade decrypt` 11.1–11.2 s, each with its full copy from before. The encrypted file came out at 1,504.8 MB, from 1,508.2 MB plain, and kept that size in later runs; a decrypted database keeps the 32 bytes per page the cipher reserves (header offset 20).
 - **Reading one day of that history** (16,700 events, `timeline`): 0.16 s plain, 1.4 s encrypted, 0.85 s of which is `systemd-creds`.
 
+## Syncing computers (#124)
+
+> `go test -tags sqlite_fts5 -run '^$' -bench 'BenchmarkSync$' -benchtime 1x -count 3 ./internal/syncdata` (raw output in `bench/sync.txt`) · 2026-12-29 · branch of #124 · 10,000 synthetic messages of 20 to 39 words, one 768-dimension `int8` vector each, database on tmpfs
+
+What crosses, compressed, and how long the receiving computer takes to store it. The network is not counted.
+
+| 10,000 events | Sent | Stored in | Computing the vectors again |
+|---|---:|---:|---:|
+| with vectors (what `cade` does) | 8.0 MB | 4.9 s | none |
+| without vectors | 0.6 MB | 3.0 s | ~5 min on the CPU, ~31 s on the GPU (120 W) |
+
+- **Vectors go along:** they are almost all of what is sent, but 7.4 MB take under a second on a home network, against minutes of CPU. They are left out when the two computers use different embedding models.
+- **The text compresses too well here:** the synthetic messages draw from 24 words. Expect more than 0.6 MB from real ones; the vectors are random numbers, which do not compress, so their share is close to real.
+- **A second sync with nothing new** sends no event.
+- **Cost on every ingestion:** recording what changed takes `BenchmarkSaveEventInBatch` from 337–357 µs to 360–374 µs per event (3 runs of 3,000), about 23 µs or 6–7% more. The embedding of the same event takes milliseconds.
+- **Binary (CPU build):** 33.2 MB before and 38.0 MB after, +4.8 MB, most of it Go's network and TLS code.
+
 ## Image description
 
 > `go tool mage bench` and `GO_TAGS= go tool mage bench` (`BenchmarkDescribeImage`) · quality: `go tool mage eval` (`TestCaptionSuiteWithModel`) · 2026-09-30 · `f4e5379`

@@ -95,6 +95,8 @@ CLI que ingere a atividade do usuário de várias fontes (git, browser, arquivos
 - **RF5.5b** `cade forget --person NOME` apaga tudo sobre uma pessoa e `cade export --person NOME` exporta o mesmo (#86): o que ela mandou ou escreveu (com o nome lido do e-mail, quando ligado), as mensagens que @mencionam o primeiro nome dela e as conversas só com ela, em que toda mensagem que o usuário não mandou é dela, com as do usuário. Grupos ficam, a menos que ela escreva ou seja mencionada. O nome tem de apontar uma pessoa só: "Ana", com Ana Prado e Ana Souza no banco, para e lista as duas. O `forget` lista antes de apagar e pede confirmação (ou `--yes`); uma @menção só tem o primeiro nome, então conta para todas as pessoas com ele.
 - **RF5.5c** Todo `cade forget` termina listando as cópias do banco feitas antes de migrações e de rekey (`cade.db.before-v*`, `cade.db.before-rekey-*`), com data e tamanho, porque elas ainda guardam o que foi apagado; sem cópias, não diz nada. `cade forget --backups` lista, pergunta (ou `--yes`) e as apaga, nunca o `cade.db`. O `cade doctor` mostra quantas são, a data e a idade da mais antiga e o tamanho, sem contar como aviso (#87).
 - **RF5.5d** Com `sources.faces` ligado (padrão desligado; o `cade init` pergunta e avisa que é biometria de outras pessoas; exige `sources.images`), o `ingest` procura rostos nos arquivos de imagem, até `ingest.max_face_images_per_run` por execução (#23). `cade faces` conta o que foi achado, `cade faces show FOTO` lista os rostos dela, `cade faces name NOME FOTO[#n]` diz de quem é um, `cade faces similar FOTO[#n]` mostra os mais parecidos e `cade faces review [NOME]` sugere os parecidos com os já confirmados, um a um (sim, não, pular), sem repetir um rejeitado. Nenhum rosto ganha nome sem o usuário. `cade faces forget` apaga todos. O `cade forget --person` apaga também os rostos confirmados da pessoa, mantém as fotos, e eles não voltam na próxima ingestão; o `cade export` diz onde está cada rosto e de quem é, sem o vetor, e o `export --person` inclui as fotos em que a pessoa aparece.
+- **RF5.5e** `cade sync` junta os bancos de computadores da mesma pessoa (#124): `cade sync ssh DESTINO` pelo `ssh` do sistema, `cade sync lan` entre dois computadores pareados por um código na rede local, e `cade sync pack`/`unpack` num arquivo cifrado. Só saem os eventos das fontes em `sync.sources` (padrão nenhuma), com os derivados e os vetores; os rostos, só com `sync.faces` nos dois lados. Cada troca leva só o que mudou, e uma interrompida continua de onde parou. Um arquivo de outro computador é um evento separado, citado com o nome dele (`notebook:/home/ana/notas.md`), e a ingestão daqui não o marca como apagado. O resultado não depende da ordem das trocas. `cade sync status` lista os computadores, `cade sync embed` calcula vetores que não vieram e `cade sync new-identity` conserta um banco copiado de outro computador.
+- **RF5.5f** O que `cade forget --uid`, `--match` e `--person` apagam é apagado nos outros computadores na sincronização seguinte deles, e um pacote antigo não o traz de volta. `cade forget <fonte>` vale só para o computador em que foi rodado e avisa disso, a menos que tenha `--everywhere`; a retenção e o `cade faces forget` também são só locais.
 - **RF5.6** `cade init` acha os históricos de navegador (Chromium e Firefox), os caches do Teams e os repositórios git sob um diretório informado, pergunta o que incluir (o Teams fica de fora por padrão) e grava a configuração com permissão `600`. Olha só nomes, nunca conteúdo; sem entrada, fica com os padrões.
 - **RF5.7** `cade doctor` confere os modelos (arquivo GGUF), o FTS5 do SQLite, o banco (versão do esquema, migração com cópia pendente, modelo dos vetores, reindexação pendente, limiares definidos para outro modelo) e cada caminho configurado, dizendo como corrigir cada problema. Lê o banco sem migrá-lo e sai com código 1 quando algum comando falharia.
 - **RF5.8** A interface (ajuda, rótulos, progresso e erros da CLI) segue o idioma do sistema (`LC_ALL`, `LC_MESSAGES`, `LANG`: português para `pt*`, inglês nos outros casos) ou `ui.language` (`auto`, `pt`, `en`); a resposta do `ask` segue o idioma da pergunta, e os códigos do `ask --json` não mudam com o idioma.
@@ -108,7 +110,7 @@ CLI que ingere a atividade do usuário de várias fontes (git, browser, arquivos
 ## 3. Requisitos não funcionais
 
 ### RNF1 — Privacidade (crítico)
-- **RNF1.1** Todo processamento ocorre localmente. Nenhum dado de atividade é enviado a serviços externos.
+- **RNF1.1** Todo processamento ocorre localmente. Nenhum dado de atividade é enviado a serviços externos. A única saída é o `cade sync`, para outros computadores da mesma pessoa, quando ela o roda e só das fontes que escolheu; só o `cade sync lan` abre uma conexão de rede, cifrada e entre computadores pareados.
 - **RNF1.2** A geração de linguagem usa um LLM local via llama.cpp embutido no processo (sem servidor).
 - **RNF1.3** A geração de embeddings ocorre localmente, também via llama.cpp.
 - **RNF1.4** O banco e seus arquivos auxiliares (`-wal`, `-shm`) são legíveis só pelo dono (`600`, pasta `700`), inclusive bancos criados por versões anteriores, que eram `644`.
@@ -173,17 +175,18 @@ CLI que ingere a atividade do usuário de várias fontes (git, browser, arquivos
 | CA8 | Uma pergunta retorna resposta baseada nos eventos recuperados, com fontes e datas citadas. | Atendido |
 | CA9 | Uma pergunta sem resposta nos dados retorna "Não encontrei informação" em vez de inventar. | Atendido |
 | CA9.1 | A busca vetorial combinada com filtro de fonte e/ou período respeita o filtro. | Atendido |
-| CA10 | Nenhuma operação faz requisição de rede com dados de atividade. | Atendido e verificado sem rede |
+| CA10 | Nenhuma operação fora do `cade sync` envia dados de atividade, e só o `cade sync lan` abre uma conexão. | Atendido e verificado sem rede; um teste roda os outros comandos com uma rede falsa e exige zero chamadas |
 | CA11 | Um novo ingestor torna seus eventos consultáveis sem alterar as consultas. | Atendido (Teams foi adicionado assim) |
 | CA12 | Uma imagem das pastas configuradas é encontrada pelo que mostra e pelo texto nela, sem que segredos, pixels ou ordens escritas nela cheguem ao banco ou à resposta. | Atendido (`evalCaptions`, casos de imagem em `evalRetrieval` e `evalInjection`) |
 | CA13 | Um áudio das pastas configuradas é encontrado por uma frase dita nele, com o arquivo e o instante na citação, e um áudio corrompido não para o `ingest`. | Atendido (casos de áudio em `evalRetrieval`) |
 | CA14 | Um vídeo das pastas configuradas é encontrado pelo que aparece numa tela e por uma frase dita nele, com o arquivo e o instante na citação, e um vídeo corrompido não para o `ingest`. | Atendido (casos de vídeo em `evalRetrieval`) |
 | CA15 | Uma foto das pastas configuradas é encontrada pelo nome de quem aparece nela, só depois de o usuário confirmar o rosto, e um rosto apagado não volta na ingestão seguinte. | Atendido (caso de rosto em `evalRetrieval`, `evalFaces` e testes de privacidade) |
+| CA16 | Depois de sincronizar, cada computador responde sobre o que o outro ingeriu, com a origem na citação e o outro desligado; um evento esquecido em um não volta em nenhum. | Atendido entre dois bancos sintéticos na mesma máquina; falta entre dois computadores reais |
 
 Notas:
 - **CA8** — A qualidade da resposta depende do modelo de geração. Com o Qwen3.5-2B e a regra de citação com exemplo (fase 18), as respostas dos casos de injeção citam todas com `[n]`; quando uma resposta não cita, a CLI lista todos os eventos consultados.
 - **CA9.1** — O filtro é aplicado dentro da busca KNN do sqlite-vec (colunas de metadata do `vec0`), não após o corte top-k; há teste de regressão para isso. O período vem das flags ou de uma data citada na pergunta ("o que pesquisei semana passada" filtra a semana anterior). Dias da semana ("na segunda") ainda não são reconhecidos.
-- **CA10** — O código não usa cliente de rede e o llama.cpp é compilado sem suporte a download. Verificado em 2026-09-27 num namespace sem rede (`unshare -rn`, só o loopback, desligado): `cade ingest all` e um `cade ask` que carrega os dois modelos funcionaram, com a resposta e a fonte certas.
+- **CA10** — O código de rede fica só no `lanlink`, sem cliente HTTP, e um teste confere quem o importa; o llama.cpp é compilado sem suporte a download. Verificado em 2026-09-27 num namespace sem rede (`unshare -rn`, só o loopback, desligado): `cade ingest all` e um `cade ask` que carrega os dois modelos funcionaram, com a resposta e a fonte certas.
 
 ---
 
@@ -232,6 +235,7 @@ Notas:
 - Áudios: o instante citado é o começo do trecho, até 30 s antes da frase. O cade não separa quem fala, e o modelo erra sobretudo nomes próprios. Mensagens de voz do Teams e do WhatsApp não são transcritas.
 - Vídeos: só alguns quadros são descritos, então algo que ficou na tela por menos de 10 s pode não ser achado, e ações entre os quadros não são. Um vídeo com som num codec não suportado, como AC-3, é achado só pelos quadros.
 - Rostos: só os arquivos de imagem são examinados, não as imagens do Teams, os vídeos ou as páginas de PDF. A foto é reduzida a 640 px no lado maior, então rostos pequenos numa foto de grupo podem escapar. O `forget --person` só alcança os rostos confirmados. Trocar os modelos de rostos ainda não leva as confirmações para os vetores novos.
+- Vários computadores: o mesmo commit fica com o caminho do repositório do computador em que foi guardado primeiro. O que foi esquecido antes da migração 23 ou apagado pela retenção não é repassado. A mesma visita, copiada entre computadores pela sincronização do próprio navegador, pode virar dois eventos, se o navegador mudar o horário dela; isso não foi verificado. Endereços da rede local são só em número, e o cade não procura computadores sozinho.
 - Trocar o modelo de embedding exige um banco novo (a dimensão dos vetores é fixada no primeiro insert).
 - Tarefas passadas sem link (só em texto) não são reconhecidas.
 - O modelo de 3B às vezes lê empresas e clientes como pessoas; o filtro de texto para nomes desconhecidos compensa em listagens e tarefas.
@@ -241,7 +245,7 @@ Notas:
 ## 8. Fora de escopo
 
 - Interface gráfica ou web.
-- Sincronização entre máquinas.
+- Sincronização por um servidor ou serviço de nuvem.
 - Fontes que exijam serviços externos.
 - Multiusuário.
 - Calendário e histórico de chamadas do Teams.

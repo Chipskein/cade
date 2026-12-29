@@ -21,58 +21,6 @@ func (s *Store) DeleteSource(ctx context.Context, source event.Source) (int, err
 	return removed, s.compact(ctx)
 }
 
-// DeleteEvent permanently removes one event and records only its UID for reingest suppression.
-func (s *Store) DeleteEvent(ctx context.Context, uid string) (bool, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return false, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-	var eventID int64
-	var source string
-	err = tx.QueryRowContext(ctx, `SELECT id, source FROM events WHERE uid = ?`, uid).Scan(&eventID, &source)
-	if err == sql.ErrNoRows {
-		return false, tx.Commit()
-	}
-	if err != nil {
-		return false, err
-	}
-	key, err := storedTextKeyOfUID(ctx, tx, uid)
-	if err != nil {
-		return false, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM event_identifiers_fts WHERE rowid IN (SELECT id FROM events WHERE uid=?)`, uid); err != nil {
-		return false, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM event_people WHERE event_id IN (SELECT id FROM events WHERE uid=?)`, uid); err != nil {
-		return false, err
-	}
-	if err := unlinkEntities(ctx, tx, eventID); err != nil {
-		return false, err
-	}
-	if source == string(event.SourceFile) {
-		var path string
-		if err := tx.QueryRowContext(ctx, `SELECT json_extract(metadata, '$.path') FROM events WHERE uid=?`, uid).Scan(&path); err == nil {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM file_modifications WHERE path=?`, path); err != nil {
-				return false, err
-			}
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE uid=?`, uid); err != nil {
-		return false, err
-	}
-	if err := releaseText(ctx, tx, key); err != nil {
-		return false, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO forgotten_events(uid, forgotten_at) VALUES (?, ?)`, uid, time.Now().UnixMilli()); err != nil {
-		return false, err
-	}
-	if err := tx.Commit(); err != nil {
-		return false, err
-	}
-	return true, s.compact(ctx)
-}
-
 func (s *Store) IsForgotten(ctx context.Context, uid string) (bool, error) {
 	return isForgotten(ctx, s.db, uid)
 }
@@ -92,34 +40,18 @@ func (s *Store) EventsContaining(ctx context.Context, text string, filter storag
 	return collectEvents(rows)
 }
 
+// DeleteBefore applies retention, which is each computer's own choice: the
+// events do not come back here, and stay on the others.
 func (s *Store) DeleteBefore(ctx context.Context, source event.Source, before time.Time) (int, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT uid FROM events WHERE source=? AND occurred_at<?`, string(source), toUnixMillis(before))
 	if err != nil {
 		return 0, err
 	}
-	var uids []string
-	for rows.Next() {
-		var uid string
-		if err := rows.Scan(&uid); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		uids = append(uids, uid)
-	}
-	if err := rows.Close(); err != nil {
+	uids, err := collectStrings(rows)
+	if err != nil {
 		return 0, err
 	}
-	removed := 0
-	for _, uid := range uids {
-		deleted, err := s.DeleteEvent(ctx, uid)
-		if err != nil {
-			return removed, err
-		}
-		if deleted {
-			removed++
-		}
-	}
-	return removed, nil
+	return s.eraseEvents(ctx, uids, forgetHere, nil)
 }
 
 func (s *Store) deleteSourceRows(ctx context.Context, source event.Source) (int, error) {
@@ -128,7 +60,7 @@ func (s *Store) deleteSourceRows(ctx context.Context, source event.Source) (int,
 		return 0, fmt.Errorf("begin transaction: %w", err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM forgotten_events`); err != nil {
+	if err := releaseForgotten(ctx, tx, source); err != nil {
 		return 0, err
 	}
 	if err := deleteSourceEmbeddings(ctx, tx, source); err != nil {

@@ -19,7 +19,7 @@ var removedEventNoun = nounForms{"evento removido", "eventos removidos", "event 
 // forgetOptions are the flags of `cade forget`.
 type forgetOptions struct {
 	uid, match, source, from, to, person *string
-	yes, backups                         *bool
+	yes, backups, everywhere             *bool
 }
 
 func runForget(ctx context.Context, env commandEnv, args []string) error {
@@ -27,7 +27,8 @@ func runForget(ctx context.Context, env commandEnv, args []string) error {
 	options := forgetOptions{uid: flags.String("uid", "", "UID do evento"), match: flags.String("match", "", "texto a localizar nos eventos"),
 		source: flags.String("source", "", "limita a fonte"), from: flags.String("from", "", "data inicial (AAAA-MM-DD)"),
 		to: flags.String("to", "", "data final (AAAA-MM-DD)"), person: flags.String("person", "", "nome da pessoa: apaga tudo sobre ela"),
-		yes: flags.Bool("yes", false, "confirma sem perguntar"), backups: flags.Bool("backups", false, "apaga as cópias do banco")}
+		yes: flags.Bool("yes", false, "confirma sem perguntar"), backups: flags.Bool("backups", false, "apaga as cópias do banco"),
+		everywhere: flags.Bool("everywhere", false, env.language.pick("com <fonte>: apaga também nos seus outros computadores, sem volta", "with <source>: deletes on your other computers too, for good"))}
 	positional, err := parseCommandFlags(flags, args)
 	if err != nil {
 		return err
@@ -53,20 +54,23 @@ func (env commandEnv) forgetChosen(ctx context.Context, options forgetOptions, p
 	case len(positional) != 1:
 		return errors.New(env.language.pick("use cade forget <fonte> ou --uid UID ou --match TEXTO", "use cade forget <source>, --uid UID or --match TEXT"))
 	}
-	return env.forgetSource(ctx, positional[0])
+	return env.forgetSource(ctx, positional[0], options)
 }
 
-func (env commandEnv) forgetSource(ctx context.Context, source string) error {
+func (env commandEnv) forgetSource(ctx context.Context, source string, options forgetOptions) error {
 	return env.withStore(ctx, func(cfg config.Config, store storage.EventStore) error {
 		if _, err := ingest.FindSource(env.toolkit.Sources(cfg, ingest.FileReadings{}), source); err != nil {
 			return err
+		}
+		if *options.everywhere {
+			return env.forgetSourceEverywhere(ctx, store, event.Source(source), *options.yes)
 		}
 		removed, err := store.DeleteSource(ctx, event.Source(source))
 		if err != nil {
 			return err
 		}
 		fmt.Fprint(env.stdout, forgottenLine(source, removed, env.language))
-		return nil
+		return env.noteOnlyHere(ctx, store, source)
 	})
 }
 
@@ -76,12 +80,12 @@ func (env commandEnv) forgetUID(ctx context.Context, uid string) error {
 		if err != nil {
 			return err
 		}
-		if deleted {
-			fmt.Fprintln(env.stdout, env.language.pick("evento removido.", "event removed."))
-		} else {
+		if !deleted {
 			fmt.Fprintln(env.stdout, env.language.pick("UID não encontrado.", "UID not found."))
+			return nil
 		}
-		return nil
+		fmt.Fprintln(env.stdout, env.language.pick("evento removido.", "event removed."))
+		return env.noteForgetReach(ctx, store)
 	})
 }
 
@@ -135,28 +139,35 @@ func (env commandEnv) confirm(yes bool, question string) (bool, error) {
 	return strings.EqualFold(strings.TrimSpace(answer), env.language.pick("s", "y")), nil
 }
 
-// deleteMatches removes the matched events, one store call each — the part
-// of `forget --match` that can take a while on a large match set — showing
-// a throttled "done/total (%) · ETA" line while it runs.
+// deleteMatches removes the matched events — the part of `forget --match`
+// that can take a while on a large match set — showing a throttled
+// "done/total (%) · ETA" line while it runs.
 func (env commandEnv) deleteMatches(ctx context.Context, store storage.EventStore, matches []event.Event) error {
+	uids := make([]string, len(matches))
+	for i, ev := range matches {
+		uids[i] = ev.UID
+	}
 	status := statusLine{out: env.stderr, interactive: env.toolkit.StderrIsTerminal}
 	defer status.clear()
-	tracker := newETATracker(env.toolkit.Now, etaWindow)
-	lastShown := env.toolkit.Now()
-	for i, ev := range matches {
-		if _, err := store.DeleteEvent(ctx, ev.UID); err != nil {
-			return err
-		}
-		tracker.advance()
-		done := i + 1
-		if now := env.toolkit.Now(); done == len(matches) || now.Sub(lastShown) >= progressInterval(status.interactive) {
-			lastShown = now
-			status.show(deleteMatchesLine(done, len(matches), tracker, env.language))
-		}
+	removed, err := store.ForgetEvents(ctx, uids, env.deletionProgress(status, len(matches)))
+	if err != nil {
+		return err
 	}
 	status.clear()
-	fmt.Fprintln(env.stdout, env.language.count(len(matches), removedEventNoun)+".")
-	return nil
+	fmt.Fprintln(env.stdout, env.language.count(removed, removedEventNoun)+".")
+	return env.noteForgetReach(ctx, store)
+}
+
+func (env commandEnv) deletionProgress(status statusLine, total int) storage.ForgetProgress {
+	tracker := newETATracker(env.toolkit.Now, etaWindow)
+	lastShown := env.toolkit.Now()
+	return func(done int) {
+		tracker.advance()
+		if now := env.toolkit.Now(); done == total || now.Sub(lastShown) >= progressInterval(status.interactive) {
+			lastShown = now
+			status.show(deleteMatchesLine(done, total, tracker, env.language))
+		}
+	}
 }
 
 // deleteMatchesLine is "Apagando eventos: 12/50 (24%) · ETA ~5s".

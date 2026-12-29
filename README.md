@@ -9,7 +9,7 @@
 
 **English** · [Português](README.pt-BR.md)
 
-`cade` is a local-first CLI for your personal activity history: git commits, browser history, files, PDFs, images, audio and video recordings and Microsoft Teams messages, queried by period or in natural language. Everything runs on your machine (SQLite + sqlite-vec + llama.cpp) — see [PRIVACY.md](PRIVACY.md).
+`cade` is a local-first CLI for your personal activity history: git commits, browser history, files, PDFs, images, audio and video recordings and Microsoft Teams messages, queried by period or in natural language. Everything runs on your machine (SQLite + sqlite-vec + llama.cpp), and `cade sync` joins your own computers when you ask it to — see [PRIVACY.md](PRIVACY.md).
 
 ## Install
 
@@ -42,6 +42,7 @@ Optional: install [`chafa`](https://github.com/hpjansson/chafa) to see a preview
 | faces in photos | ✓ tested | should work, untested | experimental (CI only) | experimental (CI only) |
 | image preview (`chafa`) | ✓ tested | should work (`pkg install chafa`) | should work (Homebrew) | should work (scoop) |
 | encrypted database (`cade encrypt`) | ✓ tested (`systemd-creds`, systemd 256+; else a passphrase) | passphrase, untested | Keychain, untested | DPAPI, tested under wine |
+| several computers (`cade sync`) | ✓ tested (two databases on one machine) | should work, untested | experimental (CI only) | experimental (CI only) |
 
 Linux x86-64 is the main CI and release target. macOS on Apple Silicon (Metal) has an experimental release archive, built and tested only on GitHub's Macs ([#53](https://github.com/Chipskein/cade/issues/53)). FreeBSD amd64 builds from source, CPU or Vulkan GPU ([#101](https://github.com/Chipskein/cade/issues/101)), with no CI; it was tested on FreeBSD 15.1. Windows x86-64 (CPU, MinGW) has an experimental zip, built and tested only on GitHub's Windows runners and under wine ([#54](https://github.com/Chipskein/cade/issues/54)).
 
@@ -65,6 +66,7 @@ cade ask "in which photos does Ana appear?"
 cade compact            # after a large forget: returns the deleted vectors' space
 cade export > cade.jsonl     # everything cade keeps, one event per line
 cade encrypt            # opt-in: encrypts the database, prints the recovery key
+cade sync ssh user@desktop   # joins what your two computers keep; also over the local network, or in an encrypted file
 ```
 
 Any other app that keeps its data in the browser's IndexedDB (Chrome, Firefox, Floorp), without code of its own: the local model writes a schema once, and ingestion reads with it.
@@ -113,10 +115,10 @@ Cited sources:
 
 | | |
 |---|---|
-| [Configuration](docs/CONFIGURATION.md) | All config fields, file ingestion behavior, how search works, Teams setup, other apps through IndexedDB schemas, database encryption, background and scheduled ingestion. |
+| [Configuration](docs/CONFIGURATION.md) | All config fields, file ingestion behavior, how search works, Teams setup, other apps through IndexedDB schemas, database encryption, syncing several computers, background and scheduled ingestion. |
 | [Use cases](docs/USECASES.md) | Practical query patterns and workflows. |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is organized and how components interact. |
-| [Benchmarks](docs/BENCHMARKS.md) | Search latency, retrieval quality, and the cost of describing images, transcribing audios, reading videos and finding faces. |
+| [Benchmarks](docs/BENCHMARKS.md) | Search latency, retrieval quality, and the cost of describing images, transcribing audios, reading videos, finding faces and syncing computers. |
 | [Development](docs/DEVELOPMENT.md) | Build targets, environment variables, CI. |
 | [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) | What's planned and what changed. |
 

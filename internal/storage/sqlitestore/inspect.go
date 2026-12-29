@@ -90,7 +90,11 @@ func readDatabaseState(ctx context.Context, db *sql.DB, state *storage.DatabaseS
 	if state.ReindexPending, err = store.ReindexPending(ctx); err != nil {
 		return err
 	}
-	state.VectorSlots, err = vectorSlots(ctx, db)
+	hasSync := state.SchemaVersion >= syncSchemaVersion && state.SchemaVersion <= len(schemaMigrations)
+	if state.VectorSlots, err = vectorSlots(ctx, db); err != nil || !hasSync {
+		return err
+	}
+	state.SyncedComputers, err = store.Computers(ctx)
 	return err
 }
 

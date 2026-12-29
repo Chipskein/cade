@@ -41,7 +41,7 @@ func TestAnUnchangedPDFIsReplacedOnlyWhenReadBetter(t *testing.T) {
 	}
 	modified := time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
 	for name, test := range cases {
-		if got := replaces(pdfVersion(modified, test.incoming), pdfVersion(modified, test.stored)); got != test.want {
+		if got := Replaces(pdfVersion(modified, test.incoming), pdfVersion(modified, test.stored)); got != test.want {
 			t.Errorf("%s: replaces = %v, want %v", name, got, test.want)
 		}
 	}
@@ -50,7 +50,7 @@ func TestAnUnchangedPDFIsReplacedOnlyWhenReadBetter(t *testing.T) {
 func TestAChangedPDFIsAlwaysReplaced(t *testing.T) {
 	modified := time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
 	stored := pdfVersion(modified, event.PDF{Status: event.PDFRead, Pages: 1})
-	if !replaces(pdfVersion(modified.Add(time.Hour), event.PDF{}), stored) {
+	if !Replaces(pdfVersion(modified.Add(time.Hour), event.PDF{}), stored) {
 		t.Error("a newer file replaces what was stored, read or not")
 	}
 }

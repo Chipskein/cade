@@ -22,26 +22,29 @@ func (l Lister) withFileVersions(ctx context.Context, days DayRange, events []ev
 	stored := map[string]bool{}
 	for _, ev := range events {
 		if ev.Source == event.SourceFile {
-			stored[versionKey(ev.File().Path, ev.Timestamp)] = true
+			stored[versionKey(ev.FileKey(), ev.Timestamp)] = true
 		}
 	}
 	for _, modification := range modifications {
-		if !stored[versionKey(modification.Path, modification.ModifiedAt)] {
-			events = append(events, versionEvent(modification))
+		version := versionEvent(modification)
+		if !stored[versionKey(version.FileKey(), modification.ModifiedAt)] {
+			events = append(events, version)
 		}
 	}
 	sort.SliceStable(events, func(i, j int) bool { return events[i].Timestamp.Before(events[j].Timestamp) })
 	return events, nil
 }
 
-func versionKey(path string, modifiedAt time.Time) string {
-	return fmt.Sprintf("%s@%d", path, modifiedAt.UnixMilli())
+func versionKey(fileKey string, modifiedAt time.Time) string {
+	return fmt.Sprintf("%s@%d", fileKey, modifiedAt.UnixMilli())
 }
 
 // versionEvent is a timeline entry for an earlier version: the path only,
 // since the text of past versions is not kept.
 func versionEvent(modification storage.FileModification) event.Event {
 	file := event.File{Path: modification.Path, Size: modification.Size, ModifiedAt: modification.ModifiedAt}
-	return event.Event{UID: "file-version:" + versionKey(modification.Path, modification.ModifiedAt), Source: event.SourceFile,
-		Timestamp: modification.ModifiedAt, Content: filepath.Base(modification.Path), Metadata: file.Metadata()}
+	version := event.Event{Source: event.SourceFile, Timestamp: modification.ModifiedAt, Content: filepath.Base(modification.Path), Metadata: file.Metadata()}.
+		OnComputer(modification.Computer)
+	version.UID = "file-version:" + versionKey(version.FileKey(), modification.ModifiedAt)
+	return version
 }

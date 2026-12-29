@@ -54,6 +54,8 @@ Comandos:
                                         chave de recuperação
   decrypt [--yes]                       volta o banco para texto puro e apaga a chave
   forget <fonte> | --uid UID            apaga eventos de uma fonte ou um evento;
+                                        com --everywhere, a fonte sai também dos seus
+                                        outros computadores e não volta;
   forget --match TEXTO [--source F]     localiza eventos; --yes confirma em scripts
                                         (também aceita --from D --to D);
                                         o que já saiu da fonte (ex.: cache do Teams
@@ -66,6 +68,23 @@ Comandos:
   export [--source F] [--from D --to D] tudo o que o cade guarda, em JSON Lines
                                         (um evento por linha, com os derivados);
                                         --person NOME: só o que é sobre ela
+  sync ssh DESTINO                      junta o que este computador e outro seu guardam, nos
+                                        dois sentidos, pelo ssh; envia as fontes de
+                                        sync.sources; --remote-command CMD se o cade não
+                                        está no PATH de lá; --full pede tudo de novo
+  sync answer                           o lado que responde, chamado pelo ssh
+  sync lan pair [ENDEREÇO]              pareia dois computadores da rede local: sem
+                                        endereço, mostra um código; com, pede o código
+  sync lan listen [--port N]            atende os pareados enquanto estiver aberto
+  sync lan NOME [--at ENDEREÇO]         sincroniza com um pareado que esteja atendendo
+  sync lan unpair NOME                  não deixa mais entrar um computador pareado
+  sync pack ARQUIVO [--to NOME]         o mesmo num arquivo cifrado, para um computador que
+                                        o ssh não alcança; --to manda só o que falta nele
+  sync unpack ARQUIVO                   guarda o que veio num pacote
+  sync key [--enter]                    mostra a chave dos pacotes, ou digita a do outro
+  sync status                           seus outros computadores e a última troca
+  sync embed                            calcula os vetores que não vieram na troca
+  sync new-identity NOME                conserta um banco copiado do computador NOME
   faces                                 quantos rostos foram achados nas fotos e quantos
                                         têm nome (com sources.faces ligado)
   faces show FOTO                       os rostos de uma foto, numerados da esquerda
@@ -153,6 +172,8 @@ Commands:
   decrypt [--yes]                       puts the database back in plain text and
                                         deletes the key
   forget <source> | --uid UID           deletes a source's events or one event;
+                                        with --everywhere, the source also leaves your
+                                        other computers, for good;
   forget --match TEXT [--source S]      finds events; --yes confirms in scripts
                                         (also accepts --from D --to D);
                                         what left the source (e.g. an expired Teams
@@ -165,6 +186,23 @@ Commands:
   export [--source S] [--from D --to D] everything cade keeps, as JSON Lines
                                         (one event per line, with what was derived);
                                         --person NAME: only what is about them
+  sync ssh DESTINATION                  joins what this computer and another of yours keep,
+                                        both ways, through ssh; sends the sources of
+                                        sync.sources; --remote-command CMD if cade is not
+                                        in the PATH there; --full asks for everything again
+  sync answer                           the side that answers, called by ssh
+  sync lan pair [ADDRESS]               pairs two computers of the local network: without
+                                        an address, shows a code; with one, asks for it
+  sync lan listen [--port N]            answers the paired ones while it is open
+  sync lan NAME [--at ADDRESS]          syncs with a paired one that is answering
+  sync lan unpair NAME                  no longer lets a paired computer in
+  sync pack FILE [--to NAME]            the same in an encrypted file, for a computer ssh
+                                        does not reach; --to sends only what it lacks
+  sync unpack FILE                      stores what came in a package
+  sync key [--enter]                    shows the packages' key, or types the other's
+  sync status                           your other computers and the last sync
+  sync embed                            computes the vectors a sync did not bring
+  sync new-identity NAME                repairs a database copied from the computer NAME
   faces                                 how many faces were found in the photos and how
                                         many have a name (with sources.faces on)
   faces show PHOTO                      the faces of a photo, numbered from the left

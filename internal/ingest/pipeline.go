@@ -202,7 +202,7 @@ func (p *Pipeline) ingestEvent(ctx context.Context, writer storage.EventWriter, 
 	if err != nil {
 		return err
 	}
-	if known && !replaces(ev, stored) {
+	if known && !Replaces(ev, stored) {
 		report.AlreadyStored++
 		return nil
 	}
@@ -216,14 +216,14 @@ func (p *Pipeline) ingestEvent(ctx context.Context, writer storage.EventWriter, 
 	return p.insert(ctx, writer, ev, chunks, report)
 }
 
-// replaces reports whether incoming should overwrite stored. With a
+// Replaces reports whether incoming should overwrite stored. With a
 // revision on both sides, only a newer one does, even with the same text (a
 // file saved again moves its date); equal revisions keep the stored event,
 // so two Teams caches holding different renderings of one version do not
 // alternate on every run, unless a newer schema read it differently.
 // Without revisions, a changed text does. Text filled in from the Android
 // database is never erased by a reading without text.
-func replaces(incoming, stored event.Event) bool {
+func Replaces(incoming, stored event.Event) bool {
 	if keepsBackupText(incoming, stored) {
 		return false
 	}

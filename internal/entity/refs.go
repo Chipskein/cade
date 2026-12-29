@@ -124,7 +124,7 @@ func fileRef(ev event.Event) (Ref, bool) {
 	if ev.Source != event.SourceFile || path == "" {
 		return Ref{}, false
 	}
-	return Ref{Type: TypeFile, Key: path, Name: pathpkg.Base(path), Role: RoleSubject}, true
+	return Ref{Type: TypeFile, Key: ev.FileKey(), Name: pathpkg.Base(path), Role: RoleSubject}, true
 }
 
 // changedFileRefs are a commit's files as File entities. The key is the

@@ -59,6 +59,11 @@
   "daemon": {
     "idle_minutes": 10
   },
+  "sync": {
+    "sources": [],
+    "faces": false,
+    "computer_name": ""
+  },
   "retrieval": {
     "top_k": 6,
     "max_distance": 0.72,

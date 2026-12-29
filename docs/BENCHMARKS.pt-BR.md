@@ -589,6 +589,23 @@ xychart-beta
 - **Conversão do histórico real (1,5 GB):** `cade encrypt` 10,3–10,7 s, `cade decrypt` 11,1–11,2 s, cada um com a sua cópia completa de antes. O arquivo cifrado ficou com 1.504,8 MB, de 1.508,2 MB em texto puro, e manteve esse tamanho nas outras vezes; um banco decifrado guarda os 32 bytes por página que a cifra reserva (byte 20 do cabeçalho).
 - **Ler um dia desse histórico** (16.700 eventos, `timeline`): 0,16 s em texto puro, 1,4 s cifrado, dos quais 0,85 s são do `systemd-creds`.
 
+## Sincronizar computadores (#124)
+
+> `go test -tags sqlite_fts5 -run '^$' -bench 'BenchmarkSync$' -benchtime 1x -count 3 ./internal/syncdata` (saída bruta em `bench/sync.txt`) · 2026-12-29 · branch da #124 · 10 mil mensagens sintéticas de 20 a 39 palavras, com um vetor `int8` de 768 dimensões cada, banco em tmpfs
+
+O que atravessa, comprimido, e quanto o computador que recebe leva para guardar. A rede não entra na conta.
+
+| 10 mil eventos | Enviado | Guardado em | Recalcular os vetores |
+|---|---:|---:|---:|
+| com vetores (o que o `cade` faz) | 8,0 MB | 4,9 s | nada |
+| sem vetores | 0,6 MB | 3,0 s | ~5 min na CPU, ~31 s na GPU (120 W) |
+
+- **Os vetores vão junto:** são quase tudo o que é enviado, mas 7,4 MB levam menos de um segundo numa rede doméstica, contra minutos de CPU. Eles ficam de fora quando os dois computadores usam modelos de embedding diferentes.
+- **Aqui o texto comprime bem demais:** as mensagens sintéticas saem de 24 palavras. Espere mais de 0,6 MB das reais; os vetores são números aleatórios, que não comprimem, então a parte deles é próxima da real.
+- **Uma segunda troca sem novidades** não envia nenhum evento.
+- **Custo em toda ingestão:** anotar o que mudou leva o `BenchmarkSaveEventInBatch` de 337–357 µs para 360–374 µs por evento (3 execuções de 3.000), uns 23 µs ou 6–7% a mais. O embedding do mesmo evento leva milissegundos.
+- **Binário (build CPU):** 33,2 MB antes e 38,0 MB depois, +4,8 MB, quase tudo código de rede e TLS do Go.
+
 ## Descrição de imagens
 
 > `go tool mage bench` e `GO_TAGS= go tool mage bench` (`BenchmarkDescribeImage`) · qualidade: `go tool mage eval` (`TestCaptionSuiteWithModel`) · 2026-09-30 · `f4e5379`

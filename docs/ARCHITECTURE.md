@@ -16,6 +16,7 @@ Como o código está organizado e qual componente chama qual, no estado da v0.0.
 - [Busca de evidências (`rag.Answerer.Retrieve`)](#busca-de-evidências-raganswererretrieve)
 - [`cade timeline` e `cade tasks`](#cade-timeline-e-cade-tasks)
 - [`cade reindex`](#cade-reindex)
+- [`cade sync`](#cade-sync)
 - [Banco](#banco)
 
 ---
@@ -105,6 +106,14 @@ flowchart TD
         modeldaemon["modeldaemon<br/>modelos carregados entre<br/>perguntas (#109)"]
     end
 
+    subgraph troca["Troca entre computadores (#124)"]
+        syncsession["syncsession<br/>a conversa dos dois lados<br/>e o pacote"]
+        syncdata["syncdata<br/>registros, envio e junção"]
+        sshlink["sshlink<br/>pelo ssh do sistema"]
+        lanlink["lanlink<br/>rede local: TLS e pareamento,<br/>o único pacote com rede"]
+        syncpackage["syncpackage<br/>arquivo cifrado"]
+    end
+
     subgraph portas["Interfaces do núcleo"]
         llm["llm<br/>Embedder, Generator,<br/>StructuredGenerator, ImageDescriber,<br/>Transcriber"]
         storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex, AudioTranscriptIndex,<br/>VideoIndex, FaceIndex"]
@@ -142,6 +151,13 @@ flowchart TD
     cli --> modeldaemon
     modeldaemon --> llm
     modeldaemon --> localsocket
+    cli --> syncsession
+    cli --> sshlink
+    cli --> lanlink
+    cli --> syncpackage
+    syncsession --> syncdata
+    syncdata --> storage
+    syncdata --> ingest
     cli --> idbdiscovery
     idbdiscovery --> idbmap
     idbdiscovery --> webstore
@@ -516,7 +532,7 @@ O daemon serve **modelos, não perguntas**: o `ask` continua abrindo o banco, bu
 - **`modeldaemon.Identity`:** versão do cade, caminho, tamanho, data e configuração dos dois modelos. O daemon só atende um `ask` com a identidade igual à dele.
 - **Protocolo:** uma mensagem JSON por linha, e uma conexão por `ask`. Os textos vão em base64, porque uma string JSON trocaria UTF-8 inválido. Fechar a conexão (Ctrl-C) cancela a geração.
 - **Uma pergunta por vez:** a seguinte espera, porque o gerador tem uma memória só. Ao fim de cada uma, `ForgetPrompt` a esvazia, e a próxima começa como num processo novo.
-- **`localsocket`:** chama o sistema direto (`golang.org/x/sys`), porque o pacote `net` levaria código de rede para o binário; o `TestBinaryHasNoNetworkCode` confere isso. No unix é um socket `600` numa pasta `700`; no Windows, um named pipe cujo dono e único usuário permitido é quem o criou.
+- **`localsocket`:** chama o sistema direto (`golang.org/x/sys`), porque só o `lanlink` pode importar o pacote `net`; o `TestOnlyTheLocalLinkHasNetworkCode` confere isso. No unix é um socket `600` numa pasta `700`; no Windows, um named pipe cujo dono e único usuário permitido é quem o criou.
 - **Trava:** `ingestrun.FileLock` com `ForDaemon` garante um daemon só, e é o que permite remover o socket que um processo morto deixou.
 
 Para comparar as respostas com e sem o daemon, faça as duas perguntas no mesmo minuto: o prompt leva a data e a hora.
@@ -570,6 +586,33 @@ sequenceDiagram
 
 ---
 
+## `cade sync`
+
+Os três caminhos usam a mesma conversa (`syncsession`) sobre um `io.ReadWriter`: o processo do `ssh`, uma conexão TLS da rede local ou, num sentido só, um arquivo. O formato é JSON Lines comprimido em zstd (`syncdata`).
+
+```mermaid
+sequenceDiagram
+    participant A as quem chama
+    participant B as quem responde
+
+    A->>B: Hello (versão, id, nome, modelo de embedding)
+    B->>A: Hello
+    A->>B: até onde já tenho de cada fonte sua
+    B->>A: esquecidos e eventos que faltam, em lotes
+    Note over A: cada lote e a posição dele<br/>na mesma transação
+    B->>A: até onde já tenho de cada fonte sua
+    A->>B: esquecidos e eventos que faltam, em lotes
+```
+
+- **O que mudou:** triggers em `events` dão um número novo a cada evento gravado ou alterado (`event_changes`), então nenhuma escrita escapa, venha de onde vier. O `forget` e os rostos têm as suas listas (`forget_changes`, `face_changes`, `forgotten_faces`). Quem recebe guarda até que número já viu de cada fonte de cada computador (`sync_cursors`), e o que veio de um computador não volta para ele.
+- **Arquivos:** o UID de um arquivo daqui não muda. Fora daqui, ele é identificado pelo computador de origem mais o UID de lá (`files_elsewhere`), e por isso o mesmo caminho em dois computadores são dois eventos, mesmo quando a cópia passa por um terceiro.
+- **Conflito (`syncdata/merge.go`):** num arquivo, vale a última palavra do computador dele. No resto, decide a regra da ingestão (`ingest.Replaces`) e, no empate, o próprio texto. Nada depende de quem chegou primeiro, então todos os computadores terminam iguais em qualquer ordem de troca.
+- **Rede:** o `lanlink` é o único pacote do cade que pode importar `net` e `crypto/tls`, e só o `cade sync lan` o usa. Dois testes guardam isso: um lê os imports do binário dos quatro sistemas (`cmd/cade/network_test.go`), o outro roda os demais comandos com uma rede falsa (`TestNoOtherCommandUsesTheNetwork`).
+- **Pareamento:** cada banco tem uma chave ed25519. O código de 80 bits não é enviado: ele autentica um HMAC sobre o material exportado daquela conexão TLS, então quem estiver no meio, com outra conexão de cada lado, não consegue reaproveitá-lo.
+- **Trava:** a troca segura a mesma `ingestrun.Lock` do `ingest`.
+
+---
+
 ## Banco
 
 Um arquivo SQLite (`~/.local/share/cade/cade.db`), com as extensões sqlite-vec e FTS5. As migrações ficam em `internal/storage/sqlitestore/migrations.go` e estão listadas no [CHANGELOG](../CHANGELOG.pt-BR.md#migrações).
@@ -593,6 +636,13 @@ flowchart LR
     files["file_modifications<br/>versões anteriores<br/>(data, tamanho)"]
     settings["store_settings<br/>embedding_model,<br/>embedding_dimensions"]
 
+    changes["event_changes,<br/>forget_changes, face_changes<br/>o que mudou, em ordem (#124)"]
+    elsewhere["files_elsewhere<br/>computador e UID de origem"]
+    computers["sync_computers, sync_cursors<br/>outros computadores e<br/>até onde foi cada troca"]
+
+    events --> changes
+    events --> elsewhere
+    changes -.-> computers
     events -->|"fonte + content_hash"| chunks
     chunks --> vec
     chunks --> fts

@@ -10,6 +10,17 @@ What changed in each version, the schema migrations, and what each migration rew
 
 ## Unreleased (v0.3.0)
 
+### Several computers (#124)
+
+- **`cade sync`** joins what your own computers keep, so `ask` on one finds what another ingested, even with the other turned off. Three ways: `cade sync ssh`, through your `ssh`; `cade sync lan`, between two computers paired by a code on the local network; and `cade sync pack` / `unpack`, an encrypted file. Each sends only what changed ([CONFIGURATION](docs/CONFIGURATION.md#several-computers)).
+- **Nothing is sent until you choose:** `sync.sources` is empty by default, and faces also need `sync.faces` on both computers.
+- **The network promise changed:** `cade sync lan` is the only command that opens a connection, to a paired computer on the local network. The binary now links Go's `net` and `crypto/tls` for it; `net/http` is still out, and a test keeps the list closed ([PRIVACY](PRIVACY.md#several-computers)).
+- **A file from another computer** is shown as `notebook:/home/you/notes.md`, apart from the one with the same path here.
+- **`forget` reaches the other computers** on their next sync with `--uid`, `--match` and `--person`. `cade forget SOURCE` is for this computer only and says so; `--everywhere` deletes on all.
+- **`cade doctor` and `cade sync status`** show the other computers and the last sync.
+- **Cost:** 10,000 events are 8.0 MB with their vectors and take 4.9 s to store; recording what changed adds about 23 µs per ingested event; the binary grows by 4.8 MB ([BENCHMARKS](docs/BENCHMARKS.md#syncing-computers-124)).
+- **Upgrading:** migration 23 adds the record of what changed and separates file edits by computer, with one `cade.db.before-v23-<date>` copy first; migration 24 adds the same for faces. No event id changes, and no `forget`, `ingest` or `reindex` is needed. What you forgot before upgrading is not passed on to the other computers: `cade sync status` says how many events that is.
+
 ### Teams: messages in the renamed store
 
 - **Fixed:** by December 2026 the Teams web client kept its messages in a store named `replychains-2`, and only the few left in `replychains` were read, so `cade ingest teams` found almost nothing new. Both stores are read now, and a message cached in both counts once. Messages missed meanwhile come in on the next `ingest`, as far as the browser still caches them.
@@ -47,6 +58,8 @@ What changed in each version, the schema migrations, and what each migration rew
 - **About 1.3 s less** when the model interprets the question (measured on an RTX 3060 at 120 W): each token of its reply is checked against the grammar alone, and the whole vocabulary is only checked when the grammar refuses it. The interpretation is the same.
 
 ### No network code in the binary
+
+Since then, `cade sync lan` brought some back on purpose ([above](#several-computers-124)).
 
 - **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
 

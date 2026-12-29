@@ -10,9 +10,10 @@ O cade lê seus commits, histórico do navegador, arquivos e mensagens do Teams,
 
 ## Resumo
 
-- **Nada sai da máquina durante o uso.** O binário não tem código de rede: `net` e `net/http` do Go não entram no build (no Windows, uma biblioteca do sistema traz o tipo de endereço do `net`, sem as funções que conectam, escutam ou resolvem nomes), e o llama.cpp é compilado sem o downloader. Não há telemetria.
+- **Nada sai da máquina, a menos que você rode o `cade sync`,** que junta os seus próprios computadores ([Vários computadores](#vários-computadores)). Ele não leva nada até você listar as fontes em `sync.sources`. Não há telemetria, servidor do projeto nem conta.
+- **Só o `cade sync lan` abre uma conexão de rede,** com um computador que você pareou, na rede local. Nenhum outro comando conecta, escuta ou resolve nomes, e um teste falha se algum fizer isso ou se outra parte do código trouxer código de rede. O cliente HTTP do Go (`net/http`) não está no binário, e o llama.cpp é compilado sem o downloader. O `cade sync ssh` roda o `ssh` do seu sistema.
 - **O daemon é opt-in e local:** o `cade daemon` empresta os modelos carregados ao `cade ask` por um socket que só o seu usuário abre (um named pipe no Windows), fora do alcance de outras máquinas. Ele esvazia a memória do modelo depois de cada pergunta, mas pedaços do texto podem continuar na memória do processo até ele encerrar. Ele nunca grava esse texto em disco e nunca abre o banco.
-- **A rede só é usada no build:** `go tool mage llama` clona o llama.cpp do GitHub e `go tool mage models` baixa os dois modelos e o projetor de visão do modelo de geração do Hugging Face, `go tool mage speechModels`, o modelo de fala, e `go tool mage faceModels`, os dois modelos de rostos, dos repositórios do OpenCV no mesmo site.
+- **A internet só é usada no build:** `go tool mage llama` clona o llama.cpp do GitHub e `go tool mage models` baixa os dois modelos e o projetor de visão do modelo de geração do Hugging Face, `go tool mage speechModels`, o modelo de fala, e `go tool mage faceModels`, os dois modelos de rostos, dos repositórios do OpenCV no mesmo site.
 - **`cade init` e `cade doctor` olham nomes, não conteúdo:** o init lista as pastas de perfil e confere quais têm `History`, `places.sqlite` ou IndexedDB do Teams, e procura `.git` sob o diretório que você indicar; o doctor lê os primeiros bytes dos modelos e dos históricos (as assinaturas `GGUF` e `SQLite format 3`) e abre o banco só para leitura.
 - **Tudo fica num arquivo SQLite**, legível só pelo seu usuário (permissão `600`, pasta `700`).
 - **O banco não é cifrado, a menos que você rode `cade encrypt`.** Sem isso, quem estiver logado como você, ou tiver o seu disco, consegue lê-lo. Use criptografia de disco de qualquer jeito ([Criptografia](#criptografia)).
@@ -25,9 +26,10 @@ O cade lê seus commits, histórico do navegador, arquivos e mensagens do Teams,
 | `~/.local/share/cade/cade.db.before-v*`, `cade.db.before-rekey-*` | cópia salva antes de uma migração de esquema que reescreve dados, ou antes do `schema-check --rekey`; mesmo conteúdo do banco | `600` |
 | `~/.local/share/cade/cade.db.before-encrypt-*`, `cade.db.before-decrypt-*`, `cade.db.converting` | cópia salva pelo `cade encrypt` (cifrada) ou pelo `cade decrypt` (em texto puro), e o banco enquanto um deles o reescreve; mesmo conteúdo do banco | `600` |
 | `~/.local/share/cade/cade.db.key.cred` (Linux), `%LOCALAPPDATA%\cade\cade.db.key.dpapi` (Windows) | a chave do banco, selada pelo `systemd-creds` ou pela DPAPI, depois do `cade encrypt`; no macOS é o item `cade-database` do Keychain | `600` |
-| `~/.config/cade/config.json` | suas identidades de commit, se você as listar (`git_identities`), e quais repositórios, históricos, pastas, perfis do Teams e diretórios de IndexedDB ler | `600` |
+| `~/.config/cade/config.json` | suas identidades de commit, se você as listar (`git_identities`), e quais repositórios, históricos, pastas, perfis do Teams e diretórios de IndexedDB ler, e o que o `cade sync` manda (`sync`) | `600` |
 | `~/.config/cade/idb-schemas/` | um schema por aplicativo: nomes de bancos e stores, caminhos dos campos e seus tipos, as condições que você ou o modelo escreveram (como valores de tipo de mensagem); nenhuma mensagem, nome ou id. `history/` guarda as revisões substituídas, `*.candidate.json` as recusadas | `600` |
 | `~/.local/share/cade/cade.db.before-rekey-*` | cópia salva antes de o `schema-check --rekey` renomear UIDs; mesmo conteúdo do banco | `600` |
+| o arquivo que você indica no `cade sync pack` | eventos para outro computador, cifrados ([Vários computadores](#vários-computadores)) | `600` |
 | `~/.local/share/cade/models/` | os dois modelos e o projetor de visão (arquivos públicos) | — |
 | `~/.local/state/cade/ingest-state.json` | o `ingest` em andamento ou o último: argumentos (fonte e alvos), etapa, última linha de progresso e erro | `600` |
 | `~/.local/state/cade/ingest.log` | saída do último `ingest start`: linhas de progresso com os alvos, o relatório, erros; substituído a cada execução em segundo plano | `600` |
@@ -160,6 +162,41 @@ Desligado por padrão; o `cade init` pergunta, e `sources.faces` liga, junto com
 - Avisos do sistema, chamadas e mensagens apagadas ficam de fora. Uma mensagem apagada no celular depois de ingerida **continua** no cade até `cade forget`; um banco mais novo não a remove.
 - As regras para dados sensíveis abaixo valem: saúde, religião ou política podem estar na mensagem de qualquer pessoa.
 
+## Vários computadores
+
+O `cade sync` junta os bancos dos seus próprios computadores ([#124](https://github.com/Chipskein/cade/issues/124)). Ele só roda quando você o chama, e não há servidor no meio. Como usar está no [CONFIGURATION](docs/CONFIGURATION.pt-BR.md#vários-computadores).
+
+- **O outro computador passa a guardar uma cópia do que você manda,** inclusive o que outras pessoas escreveram, disseram ou onde elas aparecem. Sincronize só com computadores seus: um notebook do trabalho pode ser lido pela empresa, e o seu histórico pessoal estaria nele. Confira as regras da sua organização antes de levar mensagens do [Teams](#teams) para um computador pessoal.
+- **O que sai:** os eventos das fontes em `sync.sources` (nenhuma por padrão), com o texto, os metadados, as descrições, as transcrições, os vetores e as datas e tamanhos das versões anteriores de um arquivo. Os arquivos não são copiados, só o que o cade guarda deles. Cada lado escolhe o que manda.
+- **O que sai mesmo com `sync.sources` vazio:** o nome (`sync.computer_name`, ou o nome do sistema) e um id aleatório de cada computador, o nome do modelo de embedding dele, até onde cada um chegou, e os ids dos eventos e rostos que você esqueceu, para que sejam esquecidos lá também.
+- **Rostos são dado biométrico** e só vão com `sync.faces` ligado nos dois computadores (padrão desligado).
+- **O que chega passa pelo mascaramento de segredos deste computador** (`ingest.redact`, ligado por padrão), faça o outro o que fizer.
+
+| Caminho | O que o protege |
+|---|---|
+| `cade sync ssh` | o seu `ssh`, com as chaves dele e a conferência do outro host. O cade não abre porta nem guarda senha |
+| `cade sync lan` | TLS 1.3, em que cada computador só aceita a chave que guardou quando você os pareou. O pareamento usa um código que vale 5 minutos e nunca é enviado. Ele recusa endereços de fora da rede local, não resolve nomes e não anuncia nada. A porta só fica aberta enquanto o `cade sync lan listen` ou o `cade sync lan pair` roda |
+| `cade sync pack` | AES-256-GCM, com uma chave aleatória de 256 bits que você digita uma vez no outro computador. O arquivo é conferido inteiro antes de qualquer coisa dele ser guardada. O tamanho e a data dele ficam visíveis para quem tiver o arquivo |
+
+- **As chaves ficam no banco:** a dos pacotes e a que identifica este computador na rede local. Quem lê o banco as lê, então [cifre-o](#criptografia) se outras pessoas alcançam o seu disco. Não deixe a chave dos pacotes junto deles.
+- **Um banco cifrado é enviado decifrado dentro da conexão protegida.** O outro banco só é cifrado se você rodou o `cade encrypt` lá também.
+- **Tirar um computador:** `cade sync lan unpair NOME` impede que ele conecte pela rede local, e tirar a chave dele do `authorized_keys` faz o mesmo no SSH. O que ele já recebeu continua lá: rode o `cade forget` nele, ou apague o banco dele.
+
+### Esquecer em todos os computadores
+
+| Comando | Nos outros computadores |
+|---|---|
+| `cade forget --uid`, `--match`, `--person` | os eventos são apagados lá na próxima sincronização deles, e um pacote antigo não os traz de volta |
+| `cade forget FONTE` | nada muda, e a próxima sincronização traz os eventos de volta para cá; o comando avisa |
+| `cade forget FONTE --everywhere` | os eventos são apagados lá na próxima sincronização deles. O `cade ingest` não os traz de volta em nenhum computador |
+| `cade forget --person`, para os rostos da pessoa | os rostos são esquecidos lá também, mesmo com `sync.faces` desligado |
+| `cade faces forget` | nada muda; rode em cada computador |
+| retenção (`ingest.retention`) | nada muda; cada computador tem a sua |
+
+- **Um forget só chega a um computador quando ele sincroniza.** Até lá, e num computador que você nunca mais sincronizar, os dados continuam.
+- **O que você esqueceu antes da primeira versão com sync** continua esquecido aqui, mas não é repassado, porque o cade não guardou de qual fonte era. O `cade sync status` diz quantos são; rode o mesmo `cade forget` nos outros computadores.
+- **O que fica para lembrar um forget:** de um evento, o id, a fonte e o computador de onde veio. De um rosto, o SHA-256 da foto e onde ele estava nela, sem os 128 números nem um nome.
+
 ## O que o modelo local vê
 
 Os modelos rodam dentro do processo, pelo llama.cpp.
@@ -203,13 +240,13 @@ Os modelos rodam dentro do processo, pelo llama.cpp.
 - A descrição e o texto visível de uma imagem ficam uma vez por imagem (pelo SHA-256), como representações da imagem (`representations`), e no texto de cada evento que a contém, para a busca: um arquivo de imagem, uma mensagem do Teams com a imagem ou uma foto do WhatsApp ligada ao arquivo de mesmo nome. O `forget` da última cópia da imagem os apaga; enquanto outra cópia, ou uma mensagem que mostra a imagem, estiver guardada, ela os mantém. O `cade reindex --captions` substitui as descrições no lugar, zerando o texto antigo. O vetor de uma representação (`representation_vectors`) sai junto com ela; nada grava um vetor ainda. A transcrição de um áudio é guardada e apagada do mesmo jeito, e o `cade reindex --transcripts` a substitui. Os quadros e a fala de um vídeo são guardados como imagens e como um áudio, então vale o mesmo para eles.
 - O `forget` não apaga as cópias de migração e de rekey (`cade.db.before-v*`, `cade.db.before-rekey-*`), que ainda guardam o que ele apagou: ele termina listando-as, com data e tamanho, e o `cade forget --backups` as apaga depois de perguntar (ou com `--yes`), nunca o banco. O `cade doctor` também as mostra.
 - Cópias feitas fora do cade não são afetadas: backups, snapshots, ou saídas de `cade ask --json` que você salvou.
-- `forget --uid` e `forget --match` confirmado removem o evento, pedaços, embeddings, índices de palavras e pessoas e histórico do arquivo; só o UID e a data da remoção ficam para impedir a reingestão. `forget <fonte>` limpa essa lista de UIDs esquecidos. A retenção vem desligada; configure `ingest.retention.max_age_days` por fonte para ativá-la.
+- `forget --uid` e `forget --match` confirmado removem o evento, pedaços, embeddings, índices de palavras e pessoas e histórico do arquivo; só o UID, a fonte e a data da remoção (e, para um arquivo de outro computador, qual) ficam, para impedir a reingestão e repassar o forget. `forget <fonte>` limpa essa lista de UIDs esquecidos, a menos que este banco já tenha sincronizado: os outros ainda podem ter esses eventos. A retenção vem desligada; configure `ingest.retention.max_age_days` por fonte para ativá-la.
 
 ## Dados pessoais e leis de privacidade
 
 O cade não escolhe uma lei por você. Esta seção compara o que ele faz com os direitos e deveres que a LGPD e o GDPR europeu têm em comum, e lista o que falta. Não é aconselhamento jurídico.
 
-- **Quem trata os dados é você, na sua máquina.** Nada chega ao projeto nem a mais ninguém. As duas leis deixam de fora o tratamento feito por uma pessoa para fins exclusivamente particulares (LGPD art. 4º, I; GDPR art. 2(2)(c)); mensagens de trabalho não são exclusivamente particulares, então as regras da sua organização valem para elas (veja [Teams](#teams)).
+- **Quem trata os dados é você, nas suas máquinas.** Nada chega ao projeto nem a mais ninguém. As duas leis deixam de fora o tratamento feito por uma pessoa para fins exclusivamente particulares (LGPD art. 4º, I; GDPR art. 2(2)(c)); mensagens de trabalho não são exclusivamente particulares, então as regras da sua organização valem para elas (veja [Teams](#teams)).
 - **Há dados de outras pessoas:** remetentes de mensagens, autores de commits, nomes em títulos de páginas e conversas, pessoas nos seus arquivos e imagens, e o que elas dizem nas suas gravações.
 
 ### Dados pessoais por fonte
@@ -230,13 +267,13 @@ O cade não escolhe uma lei por você. Esta seção compara o que ele faz com os
 |---|---|---|
 | Transparência | esta página; o `cade init` pergunta antes de cada fonte | — |
 | Minimização | Teams, imagens, PDFs, áudios, vídeos, rostos, `sources.storage_origins` e `sources.request_cache_urls` vêm desligados ou vazios; mascaramento de segredos; parâmetros de credencial tirados das URLs; padrões de arquivos ignorados; cookies e sessionStorage nunca são lidos ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
-| Finalidade | só busca local: sem rede em tempo de execução, sem telemetria, e o modelo não tem ferramentas | — |
+| Finalidade | só busca local: sem telemetria, o modelo não tem ferramentas, e os dados só vão para os seus próprios computadores, quando você roda o `cade sync` | — |
 | Limite de guarda | `ingest.retention.max_age_days` por fonte | desligado por padrão, por escolha: o histórico é o objetivo |
 | Acesso e portabilidade | `ask`, `timeline`, `tasks` e as listagens mostram os dados; `cade export` escreve tudo em JSON Lines, um evento por linha com os derivados (pessoas, entidades, relações, descrições, transcrições, onde está cada rosto e de quem é), sem vetores | — |
 | Correção | uma mensagem ou arquivo editado substitui o texto guardado na próxima ingestão | o cade nunca edita o texto: corrija a fonte e ingira de novo |
-| Eliminação | `forget` por fonte, UID, texto e período, com `secure_delete`, as palavras apagadas eliminadas dos índices de palavras, compactação e o WAL esvaziado; `forget --person NOME` apaga tudo sobre uma pessoa (o que ela mandou ou escreveu, as mensagens que a @mencionam, os chats só com ela e o rosto dela nas suas fotos, mas não as fotos) depois de listar, e `export --person NOME` entrega isso a ela antes | as cópias de migração e de rekey guardam o que foi esquecido até o `cade forget --backups`; o `forget` e o `doctor` as listam, mas nada as apaga sozinho; os números dos embeddings apagados ficam no arquivo até o `cade compact` |
+| Eliminação | `forget` por fonte, UID, texto e período, com `secure_delete`, as palavras apagadas eliminadas dos índices de palavras, compactação e o WAL esvaziado; `forget --person NOME` apaga tudo sobre uma pessoa (o que ela mandou ou escreveu, as mensagens que a @mencionam, os chats só com ela e o rosto dela nas suas fotos, mas não as fotos) depois de listar, e `export --person NOME` entrega isso a ela antes; o que é esquecido também é esquecido nos seus outros computadores quando eles sincronizam ([quais comandos](#esquecer-em-todos-os-computadores)) | um computador que não sincroniza mais mantém a cópia dele; as cópias de migração e de rekey guardam o que foi esquecido até o `cade forget --backups`; o `forget` e o `doctor` as listam, mas nada as apaga sozinho; os números dos embeddings apagados ficam no arquivo até o `cade compact` |
 | Exclusão na origem | uma edição substitui o texto | uma mensagem apagada no app fica até o `forget`; um cache expirado não tem como avisar o cade de que ela foi apagada |
-| Segurança | arquivos só do dono, sem rede, cópias temporárias removidas, criptografia do banco opt-in (`cade encrypt`) | o banco só é cifrado se você ligar; exportações, a saída do `ask --json` e as cópias temporárias continuam em texto puro ([Criptografia](#criptografia)) |
+| Segurança | arquivos só do dono, sem rede fora do `cade sync lan`, que é cifrado e só entre computadores pareados, cópias temporárias removidas, criptografia do banco opt-in (`cade encrypt`) | o banco só é cifrado se você ligar; exportações, a saída do `ask --json` e as cópias temporárias continuam em texto puro ([Criptografia](#criptografia)) |
 | Dados sensíveis (LGPD art. 11, GDPR art. 9) | guardados como qualquer texto; nunca detectados, rotulados ou deduzidos | regras abaixo |
 | Dados biométricos | só rostos, e só com `sources.faces` ligado ([Rostos](#rostos)), pelas regras abaixo; uma transcrição diz o que foi dito, não de quem é a voz | o cade não tem como consultar as pessoas das suas fotos: isso cabe a você |
 
@@ -248,4 +285,4 @@ Valem para o trabalho que acrescenta dados pessoais, a começar por pessoas como
 2. **Nada sensível é deduzido.** O cade nunca deduz saúde, religião, política, etnia, vida sexual ou traços parecidos, e nunca pede isso a um modelo. Uma entidade de pessoa guarda só o que uma fonte diz: nomes e ids encontrados nos eventos.
 3. **Biometria fica à parte.** Vetores de rosto ficam numa tabela própria, nunca no texto do evento nem na descrição da imagem, nunca chegam ao modelo de geração e só são comparados com rostos dos seus próprios arquivos. Um rosto só ganha nome por você.
 4. **O que é derivado acompanha o evento.** O `forget` de um evento apaga as entidades, relações, representações e vetores de rosto que vieram só dele, e uma pessoa que fica sem evento é apagada. As entidades seguem esta regra desde a migração 15 (#20), e os rostos desde a 22 (#23).
-5. **As mesmas regras locais:** sem rede, arquivos só do dono, e a exportação ([#85](https://github.com/Chipskein/cade/issues/85)) inclui os dados derivados, para que você veja tudo o que está guardado sobre uma pessoa.
+5. **As mesmas regras locais:** nada sai, a não ser para os seus próprios computadores pelo `cade sync`, e os rostos só com uma opção própria; arquivos só do dono, e a exportação ([#85](https://github.com/Chipskein/cade/issues/85)) inclui os dados derivados, para que você veja tudo o que está guardado sobre uma pessoa.

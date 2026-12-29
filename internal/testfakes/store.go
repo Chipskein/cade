@@ -161,6 +161,24 @@ func (f *FakeEventStore) DeleteEvent(_ context.Context, uid string) (bool, error
 	return true, f.FailWith
 }
 
+// ForgetEvents deletes the events one by one, as DeleteEvent.
+func (f *FakeEventStore) ForgetEvents(ctx context.Context, uids []string, progress storage.ForgetProgress) (int, error) {
+	removed := 0
+	for i, uid := range uids {
+		deleted, err := f.DeleteEvent(ctx, uid)
+		if err != nil {
+			return removed, err
+		}
+		if deleted {
+			removed++
+		}
+		if progress != nil {
+			progress(i + 1)
+		}
+	}
+	return removed, nil
+}
+
 // RekeyEvents renames stored UIDs and carries forgotten marks, like the
 // real store, and records the changes it was given.
 func (f *FakeEventStore) RekeyEvents(_ context.Context, changes map[string]string) (storage.RekeyReport, error) {

@@ -36,6 +36,7 @@ func runDoctor(ctx context.Context, env commandEnv, args []string) error {
 		return err
 	}
 	env.renderDaemon(ctx, cfg)
+	env.renderSyncs(database.SyncedComputers)
 	unfinished, err := env.renderLastIngest()
 	if err != nil {
 		return err

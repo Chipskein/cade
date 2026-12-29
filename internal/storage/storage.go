@@ -95,7 +95,9 @@ type EventStore interface {
 	// DeleteSource removes every event (and embedding) of source, returning
 	// how many were removed; used to re-ingest after a collector changes.
 	DeleteSource(ctx context.Context, source event.Source) (int, error)
+	// DeleteEvent is ForgetEvents of one event; false when it is not stored.
 	DeleteEvent(ctx context.Context, uid string) (bool, error)
+	EventForgetter
 	// RekeyEvents gives stored events new UIDs (old to new), keeping their
 	// content, vectors and forgotten marks; an event whose new UID is
 	// already stored is left as is and counted as a conflict. The
@@ -169,8 +171,9 @@ type LexicalQuery struct {
 }
 
 // FileModification is one version of a file: when it was saved and its
-// size.
+// size. Computer is where the file is; zero means here (#124).
 type FileModification struct {
+	Computer   event.Computer
 	Path       string
 	ModifiedAt time.Time
 	Size       int64
@@ -264,6 +267,8 @@ type DatabaseState struct {
 	ReindexPending  bool
 	// VectorSlots measures the vector blocks, for `cade compact`.
 	VectorSlots VectorSlots
+	// SyncedComputers are the user's other computers (#124).
+	SyncedComputers []SyncedComputer
 }
 
 // ThresholdCalibration pairs the retrieval distance gates with the

@@ -29,6 +29,7 @@ import (
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/imagepreview"
 	"github.com/chipskein/cade/internal/ingestrun"
+	"github.com/chipskein/cade/internal/lanlink"
 	"github.com/chipskein/cade/internal/llm/llamacpp"
 	"github.com/chipskein/cade/internal/localsocket"
 	"github.com/chipskein/cade/internal/modeldaemon"
@@ -37,6 +38,7 @@ import (
 	"github.com/chipskein/cade/internal/privatefile"
 	"github.com/chipskein/cade/internal/procctl"
 	"github.com/chipskein/cade/internal/rootfs"
+	"github.com/chipskein/cade/internal/sshlink"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/storage/sqlitestore"
 	"github.com/chipskein/cade/internal/transcription"
@@ -92,6 +94,7 @@ func productionToolkit() cli.Toolkit {
 		Now:                time.Now,
 		IngestRuns:         ingestRunTools(),
 		Daemon:             daemonTools(),
+		Sync:               cli.SyncTools{SSH: sshlink.ExecStarter{Stderr: os.Stderr}, LAN: lanlink.SystemNetwork{}, Hostname: os.Hostname},
 	}
 }
 

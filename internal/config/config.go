@@ -31,6 +31,7 @@ type Config struct {
 	Audio        AudioConfig     `json:"audio"`
 	Faces        FacesConfig     `json:"faces"`
 	Daemon       DaemonConfig    `json:"daemon"`
+	Sync         SyncConfig      `json:"sync"`
 }
 
 type IngestConfig struct {
@@ -248,6 +249,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Daemon.validate(); err != nil {
+		return err
+	}
+	if err := c.Sync.validate(); err != nil {
 		return err
 	}
 	if err := c.Ingest.Background.validate(c.Sources.Images); err != nil {

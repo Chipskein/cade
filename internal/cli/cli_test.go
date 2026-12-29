@@ -21,12 +21,14 @@ import (
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/ingest"
 	"github.com/chipskein/cade/internal/ingest/filesource"
+	"github.com/chipskein/cade/internal/lanlink"
 	"github.com/chipskein/cade/internal/listing"
 	"github.com/chipskein/cade/internal/modeldaemon"
 	"github.com/chipskein/cade/internal/pacing"
 	"github.com/chipskein/cade/internal/pdffile"
 	"github.com/chipskein/cade/internal/queryplan"
 	"github.com/chipskein/cade/internal/rootfs"
+	"github.com/chipskein/cade/internal/sshlink"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/testfakes"
 	"github.com/chipskein/cade/internal/timeline"
@@ -139,6 +141,13 @@ type fakeWorld struct {
 	identifyError  error
 	// daemonClock paces the waits for the daemon.
 	daemonClock pacing.Clock
+	// ssh reaches another computer; openReal, when set, opens a real
+	// database instead of store (#124).
+	ssh sshlink.Starter
+	lan lanlink.Network
+	// drawn is the byte the random source repeats.
+	drawn    string
+	openReal func(ctx context.Context) (storage.EventStore, error)
 }
 
 // keyReplacement is one ReplaceDatabaseKey call.
@@ -152,7 +161,7 @@ func newFakeWorld() *fakeWorld {
 	cfg.Sources.GitRepositories = []string{"/repo"}
 	return &fakeWorld{
 		store: testfakes.NewFakeEventStore(), embedder: &testfakes.FakeEmbedder{},
-		generator: &testfakes.FakeGenerator{}, cfg: cfg, files: testfakes.NewFakeFileSystem(),
+		generator: &testfakes.FakeGenerator{}, cfg: cfg, drawn: "k", files: testfakes.NewFakeFileSystem(),
 		runState: &testfakes.FakeRunStateFile{}, runLock: &testfakes.FakeIngestLock{}, processes: &testfakes.FakeProcesses{StartedPID: 4321},
 		stopRequests: &testfakes.FakeStopRequests{},
 		pacingClock:  &testfakes.FakePacingClock{Current: cliNow},
@@ -178,7 +187,7 @@ func (w *fakeWorld) toolkit() Toolkit {
 			return w.replaceError
 		},
 		PassphraseTerminal: w.passphrases,
-		Random:             strings.NewReader(strings.Repeat("k", 64)),
+		Random:             strings.NewReader(strings.Repeat(w.drawn, 64)),
 		Getenv:             func(name string) string { return w.env[name] },
 		RootFS:             w.files,
 		HomeDir:            func() (string, error) { return "/home/ana", nil },
@@ -219,13 +228,17 @@ func (w *fakeWorld) toolkit() Toolkit {
 			Stops: w.stopRequests, Clock: w.pacingClock, Detached: w.detached, PID: 1234},
 		Daemon: DaemonTools{Endpoint: w.daemonEndpoint, Lock: w.daemonLock, LogPath: "/state/cade/daemon.log", Processes: w.processes,
 			Clock: w.daemonClock, After: modeldaemon.SystemAfterFunc, Identify: w.identifyFake, PID: 1234},
+		Sync: SyncTools{SSH: w.ssh, LAN: w.lan, Hostname: func() (string, error) { return "fake-host", nil }},
 	}
 }
 
-func (w *fakeWorld) openStore(_ context.Context, _ string, key []byte, _ func(string)) (storage.EventStore, error) {
+func (w *fakeWorld) openStore(ctx context.Context, _ string, key []byte, _ func(string)) (storage.EventStore, error) {
 	w.openedKey = key
 	if w.openError != nil {
 		return nil, w.openError
+	}
+	if w.openReal != nil {
+		return w.openReal(ctx)
 	}
 	return w.store, nil
 }

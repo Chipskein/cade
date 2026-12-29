@@ -10,6 +10,17 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 ## Em desenvolvimento (v0.3.0)
 
+### Vários computadores (#124)
+
+- **`cade sync`** junta o que os seus próprios computadores guardam, e o `ask` de um acha o que outro ingeriu, mesmo com o outro desligado. São três caminhos: `cade sync ssh`, pelo seu `ssh`; `cade sync lan`, entre dois computadores pareados por um código na rede local; e `cade sync pack` / `unpack`, um arquivo cifrado. Cada um manda só o que mudou ([CONFIGURATION](docs/CONFIGURATION.pt-BR.md#vários-computadores)).
+- **Nada é enviado até você escolher:** `sync.sources` vem vazio, e os rostos precisam também do `sync.faces` nos dois computadores.
+- **A promessa de rede mudou:** o `cade sync lan` é o único comando que abre uma conexão, com um computador pareado na rede local. O binário passa a levar o `net` e o `crypto/tls` do Go por causa dele; o `net/http` continua fora, e um teste mantém a lista fechada ([PRIVACY](PRIVACY.pt-BR.md#vários-computadores)).
+- **Um arquivo de outro computador** aparece como `notebook:/home/voce/notas.md`, separado do que tem o mesmo caminho aqui.
+- **O `forget` chega aos outros computadores** na próxima sincronização deles com `--uid`, `--match` e `--person`. O `cade forget FONTE` vale só para este computador e diz isso; `--everywhere` apaga em todos.
+- **O `cade doctor` e o `cade sync status`** mostram os outros computadores e a última troca.
+- **Custo:** 10 mil eventos são 8,0 MB com os vetores e levam 4,9 s para guardar; anotar o que mudou soma uns 23 µs por evento ingerido; o binário cresce 4,8 MB ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#sincronizar-computadores-124)).
+- **Atualização:** a migração 23 acrescenta o registro do que mudou e separa as edições de arquivos por computador, com uma cópia `cade.db.before-v23-<data>` antes; a migração 24 acrescenta o mesmo para os rostos. Nenhum id de evento muda, e não é preciso `forget`, `ingest` nem `reindex`. O que você esqueceu antes de atualizar não é repassado aos outros computadores: o `cade sync status` diz quantos eventos são.
+
 ### Teams: mensagens no store renomeado
 
 - **Corrigido:** em dezembro de 2026 o Teams web passou a guardar as mensagens num store chamado `replychains-2`, e só as poucas que ficaram em `replychains` eram lidas, então o `cade ingest teams` não achava quase nada novo. Agora os dois stores são lidos, e uma mensagem nos dois conta uma vez. As que ficaram de fora entram no próximo `ingest`, até onde o navegador ainda as guarda.
@@ -47,6 +58,8 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **Cerca de 1,3 s a menos** quando o modelo interpreta a pergunta (medido numa RTX 3060 a 120 W): cada token da resposta dele é conferido sozinho contra a gramática, e o vocabulário inteiro só é conferido quando a gramática o recusa. A interpretação é a mesma.
 
 ### Sem código de rede no binário
+
+Depois disso, o `cade sync lan` trouxe uma parte de volta, de propósito ([acima](#vários-computadores-124)).
 
 - **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.
 

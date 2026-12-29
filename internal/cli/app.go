@@ -147,6 +147,8 @@ type Toolkit struct {
 	IngestRuns IngestRunTools
 	// Daemon keeps the models loaded between asks.
 	Daemon DaemonTools
+	// Sync reaches the user's other computers; no other command uses it.
+	Sync SyncTools
 }
 
 // DetachedIngestVariable is set in the environment of the process that
@@ -263,6 +265,7 @@ func subcommands() map[string]subcommand {
 		"decrypt":      runDecrypt,
 		daemonCommand:  runDaemon,
 		facesCommand:   runFaces,
+		syncCommand:    runSync,
 		"version":      runVersion,
 	}
 }

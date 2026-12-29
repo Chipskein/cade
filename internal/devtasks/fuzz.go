@@ -7,12 +7,14 @@ type fuzzTarget struct {
 	pkg, name string
 }
 
-// fuzzTargets cover the Teams cache parsers; what a run finds lands in
+// fuzzTargets cover the Teams cache parsers and what another computer sends
+// in a sync (#124); what a run finds lands in
 // testdata/fuzz/ and is replayed by every `go tool mage test`.
 var fuzzTargets = []fuzzTarget{
 	{"leveldbraw", "FuzzJournalBatches"}, {"leveldbraw", "FuzzDecodeBatch"}, {"leveldbraw", "FuzzTableEntries"},
 	{"leveldbraw", "FuzzBlockEntries"}, {"v8value", "FuzzDecode"}, {"indexeddb", "FuzzDecodeKeyPrefix"},
 	{"indexeddb", "FuzzDecodeRecords"}, {"ingest/teamssource", "FuzzCollectReplyChain"}, {"smclone", "FuzzDecode"},
+	{"syncdata", "FuzzReader"},
 }
 
 // Fuzz runs each target for FUZZTIME, stopping at the first failure.

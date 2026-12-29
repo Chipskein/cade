@@ -118,3 +118,12 @@ func TestRefsOfImageFileNamesTheFileAndItsImage(t *testing.T) {
 		t.Fatalf("expected %+v, got %+v", want, got)
 	}
 }
+
+func TestRefsOfAFileElsewhereAreNotTheSamePathHere(t *testing.T) {
+	here := event.Event{Source: event.SourceFile, Metadata: event.File{Path: "/home/ana/notas.md"}.Metadata()}
+	there := here.OnComputer(event.Computer{ID: "9f2c", Name: "notebook"})
+	want := []Ref{{Type: TypeFile, Key: "9f2c:/home/ana/notas.md", Name: "notas.md", Role: RoleSubject}}
+	if got := RefsOf(there); !slices.Equal(got, want) {
+		t.Fatalf("expected %+v, got %+v", want, got)
+	}
+}

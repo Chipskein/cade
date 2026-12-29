@@ -184,3 +184,13 @@ func TestFindNumbersFacesFromTheLeftInFractions(t *testing.T) {
 		t.Fatalf("first face = %+v, want the one on the left as fractions", faces[0])
 	}
 }
+
+func TestSamePlaceForgivesASmallDifference(t *testing.T) {
+	box := Box{X: 0.1, Y: 0.1, Width: 0.2, Height: 0.2}
+	if !box.SamePlace(Box{X: 0.11, Y: 0.1, Width: 0.2, Height: 0.21}) {
+		t.Error("expected two searches of one face to match")
+	}
+	if box.SamePlace(Box{X: 0.25, Y: 0.1, Width: 0.2, Height: 0.2}) {
+		t.Error("expected a neighbor's face apart")
+	}
+}
