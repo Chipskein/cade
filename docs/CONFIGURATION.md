@@ -57,6 +57,8 @@
 | `faces.detector_path` | YuNet ONNX file, which finds the faces; only `ingest` loads it, on the CPU. |
 | `faces.recognizer_path` | SFace ONNX file, which turns each face into the numbers that are compared; likewise. |
 | `daemon.idle_minutes` | Minutes without an `ask` after which `cade daemon` ends and frees its memory (default `10`; `0` = only on `cade daemon stop`). |
+| `sync.sources` | Sources whose events `cade sync` sends to your other computers, such as `["git", "file"]` (default none: nothing is sent until you choose). |
+| `sync.computer_name` | How your other computers show this one (default: the system's host name). |
 | `retrieval.top_k` | Number of events considered as evidence. |
 | `retrieval.max_distance` | Relevance cutoff for unfiltered questions. |
 | `retrieval.max_best_distance` | Required best hit quality for answers. |

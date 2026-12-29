@@ -98,6 +98,7 @@ func Defaults() Config {
 		Audio:   defaultAudio(),
 		Faces:   defaultFaces(),
 		Daemon:  DaemonConfig{IdleMinutes: defaultDaemonIdleMinutes},
+		Sync:    SyncConfig{Sources: []string{}},
 	}
 }
 
