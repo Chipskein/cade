@@ -102,26 +102,28 @@ func TestSessionAnswersAsTheModelsDo(t *testing.T) {
 	}
 }
 
-func TestEachAskStartsFromAnEmptyPromptAndWaitsItsTurn(t *testing.T) {
+func TestAnAskWaitsItsTurnAndFindsAnEmptyPrompt(t *testing.T) {
 	d := startDaemon(t, &forgettingGenerator{})
 	first := d.connect(t)
-	waiting := make(chan error, 1)
+	served := make(chan *Session, 1)
 	go func() {
 		second, err := Connect(context.Background(), d.endpoint, testIdentity)
-		if err == nil {
-			err = second.Close()
+		if err != nil {
+			t.Errorf("expected the second ask served, got %v", err)
 		}
-		waiting <- err
+		served <- second
 	}()
 	select {
-	case err := <-waiting:
-		t.Fatalf("expected the second ask to wait, got %v", err)
+	case <-served:
+		t.Fatal("expected the second ask to wait for the first")
 	case <-time.After(20 * time.Millisecond):
 	}
 	first.Close()
-	if err := <-waiting; err != nil || d.generator.forgotten != 2 {
-		t.Fatalf("expected the second ask served from an empty prompt, got %d resets (err %v)", d.generator.forgotten, err)
+	second := <-served
+	if d.generator.forgotten != 1 {
+		t.Fatalf("expected the prompt emptied once before the second ask, got %d", d.generator.forgotten)
 	}
+	second.Close()
 }
 
 func TestConnectRefusesOtherModelsAndNoDaemon(t *testing.T) {

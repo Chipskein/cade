@@ -73,8 +73,8 @@ func (s *Server) currentStatus() Status {
 	return status
 }
 
-// takeModels waits for the ask before this one, then starts from an empty
-// prompt memory, as a process of its own would.
+// takeModels waits for the ask before this one, which left the prompt memory
+// as empty as a process of its own would find it.
 func (c *conversation) takeModels(ctx context.Context, wanted Identity) {
 	switch {
 	case wanted != c.server.identity:
@@ -83,7 +83,6 @@ func (c *conversation) takeModels(ctx context.Context, wanted Identity) {
 		c.fail("this connection already has the models, expected one ask per connection")
 	case c.waitTurn(ctx):
 		c.server.asks.Add(1)
-		c.server.models.Generator.ForgetPrompt()
 		c.send(response{Kind: kindReady})
 	}
 }
@@ -100,10 +99,13 @@ func (c *conversation) waitTurn(ctx context.Context) bool {
 	return c.asking
 }
 
+// returnModels empties the prompt memory now, not when the next ask comes:
+// the question and its evidence must not wait there meanwhile.
 func (c *conversation) returnModels() {
 	if !c.asking {
 		return
 	}
+	c.server.models.Generator.ForgetPrompt()
 	<-c.server.turn
 	c.server.idle.end()
 }
