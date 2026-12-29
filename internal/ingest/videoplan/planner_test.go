@@ -109,8 +109,8 @@ func TestPlanDescribesWhatChangesUpToTheLimit(t *testing.T) {
 	if second.Video.FramesStatus != event.CaptionPending || world.reader.Opened != 1 {
 		t.Errorf("second video = %+v after opening %d", second.Video, world.reader.Opened)
 	}
-	if tally := world.planner.Tally(); tally != (Tally{Read: 1, Pending: 1}) {
-		t.Errorf("tally = %+v", tally)
+	if tally := world.planner.Tally(); tally != (Tally{Read: 1, Pending: 1}) || world.planner.Planned() != 2 {
+		t.Errorf("tally = %+v after %d videos", tally, world.planner.Planned())
 	}
 }
 

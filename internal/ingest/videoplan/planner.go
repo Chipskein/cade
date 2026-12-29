@@ -51,6 +51,7 @@ type Planner struct {
 	// admitted are the videos the models worked on: one read by both counts
 	// once towards the run's limit.
 	admitted map[string]bool
+	planned  int
 }
 
 // NewPlanner plans against store.
@@ -63,6 +64,10 @@ func NewPlanner(store Store, reader videofile.Reader, settings Settings, logger 
 
 // Readings are the videos planned so far, for the file collector.
 func (p *Planner) Readings() ingest.VideoReadings { return p.readings }
+
+// Planned is how many times a video was dealt with, once for each track, for
+// a progress line.
+func (p *Planner) Planned() int { return p.planned }
 
 // Tally is what the run did so far.
 func (p *Planner) Tally() Tally {
@@ -204,6 +209,7 @@ func (p *Planner) planVideo(ctx context.Context, video candidate, track Track) e
 	}
 	reading.Text, reading.Video.PartStarts = event.VideoText(reading.Video.Frames, reading.Speech)
 	p.readings[video.absolutePath] = reading
+	p.planned++
 	return nil
 }
 
