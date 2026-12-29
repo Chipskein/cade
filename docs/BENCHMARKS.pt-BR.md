@@ -257,6 +257,23 @@ Cinza: modelo, prompt decodificado inteiro. Azul: modelo com o estado salvo. Ver
 - **Estado salvo:** um arquivo de 98 MB em `~/.cache/cade/prompt-state/`, gravado na primeira pergunta que vai ao modelo.
 - **Regras:** leem 69 das 155 perguntas da suíte de plano. Uma listagem ou relatório de tarefas lido por elas nem carrega modelo.
 
+## `ask` com os modelos carregados (#109)
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'LoadedAsk|ColdAsk$' -benchtime 10x ./internal/benchmarks` (3x com o cache frio) e o mesmo sem `,cuda` (3x e 2x), com `CADE_TEST_EMBEDDING_MODEL` e `CADE_TEST_GENERATION_MODEL` (saída bruta em `bench/daemon.txt` e `bench/daemon-cpu.txt`) · 2026-12-29 · `a04623d` · GPU a 120 W
+
+O que um daemon com os dois modelos na memória economizaria, do início ao primeiro token. A regra para implementá-lo foi definida antes de medir: pelo menos 50% menos tempo na GPU com o cache quente.
+
+| Até o primeiro token | Cache frio | Cache quente | Modelos carregados | Corte (quente) |
+|---|---:|---:|---:|---:|
+| GPU, pergunta lida pelas regras | 7,81 s | 1,80 s | 0,39 s | **−78%** |
+| GPU, pergunta lida pelo modelo | 7,82 s | 2,38 s | 0,97 s | **−59%** |
+| CPU, pergunta lida pelas regras | 17,3 s | 11,0 s | 10,0 s | −9% |
+| CPU, pergunta lida pelo modelo | 27,0 s | 17,4 s | 18,3 s | nenhum |
+
+- **GPU:** a carga é a maior parte de um `ask` quente, então o daemon passa na regra. Parado, ele ocupa 2,2 GB de memória da GPU e 1,5–1,7 GB de RAM.
+- **CPU:** quase todo o tempo é o modelo lendo o texto, o que um daemon não evita. Ali não vale 2,5–2,8 GB de RAM.
+- **Atalho da gramática:** antes dele, uma pergunta lida pelo modelo levava 3,96 s com o cache quente e 2,62 s com os modelos carregados, um corte de só 34%.
+
 ## Banco de dados
 
 > `go tool mage bench` (`internal/storage/sqlitestore`) · 2026-10-01 · `1cce1cd` · banco em tmpfs, com eventos sintéticos, vetores `int8` (#66). Estes números não dependem de CPU ou GPU.

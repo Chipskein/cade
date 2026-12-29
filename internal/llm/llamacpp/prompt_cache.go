@@ -38,6 +38,19 @@ func (c *promptCache) reset() {
 	c.tokens = nil
 }
 
+// ForgetPrompt empties the memory, so the next reply is the one a generator
+// just loaded would give: a reused prefix is decoded in other batches, and
+// the rounding that changes can change the sampled text. A generator that
+// serves several `cade ask` calls it between them (#109).
+//
+//	generator.ForgetPrompt()
+func (g *Generator) ForgetPrompt() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.loaded.clearMemory()
+	g.cache.reset()
+}
+
 // commonPrefix is the length of the longest shared prefix of a and b.
 func commonPrefix[T comparable](a, b []T) int {
 	shared := 0

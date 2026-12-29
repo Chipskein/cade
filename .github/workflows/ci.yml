@@ -81,8 +81,13 @@ jobs:
   macos:
     # macOS on Apple Silicon (#53): the plain build is the Metal one. Nobody
     # on the project has a Mac, so this job is how the port is checked.
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 40
+    env:
+      # The oldest macOS the binary opens on. Without it, that is the
+      # runner's own version, and a newer runner drops older Macs. Keep in
+      # step with release.yml.
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@v5
 
@@ -101,7 +106,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/llama.cpp
-          key: llama-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.llama }}-portable
+          key: llama-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.llama }}-portable-macos${{ env.MACOSX_DEPLOYMENT_TARGET }}
 
       - name: Install the llama.cpp build tools
         if: steps.llama-cache.outputs.cache-hit != 'true'
@@ -126,6 +131,12 @@ jobs:
         run: |
           go tool mage cpu
           ./bin/cade version | tee /dev/stderr | grep -q "Metal build"
+
+      - name: The binary opens on the oldest supported macOS
+        run: |
+          build=$(vtool -show-build bin/cade)
+          echo "$build"
+          grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" <<< "$build"
 
   windows:
     # Windows x86-64 with MinGW (#54): cgo needs gcc, which MSYS2's UCRT64

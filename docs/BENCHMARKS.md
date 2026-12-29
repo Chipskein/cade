@@ -257,6 +257,23 @@ Grey: model, whole prompt decoded. Blue: model with saved state. Green: rules.
 - **Saved state:** a 98 MB file in `~/.cache/cade/prompt-state/`, written on the first question that goes to the model.
 - **Rules:** they read 69 of the 155 questions of the plan suite. A task listing or report read by them does not even load a model.
 
+## `ask` with the models kept loaded (#109)
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'LoadedAsk|ColdAsk$' -benchtime 10x ./internal/benchmarks` (3x with a cold cache) and the same without `,cuda` (3x and 2x), with `CADE_TEST_EMBEDDING_MODEL` and `CADE_TEST_GENERATION_MODEL` (raw output in `bench/daemon.txt` and `bench/daemon-cpu.txt`) · 2026-12-29 · `a04623d` · GPU at 120 W
+
+What a daemon that keeps both models in memory would save, from start to the first token. The rule for building it was set before measuring: at least 50% less time on the GPU with a warm cache.
+
+| To the first token | Cold cache | Warm cache | Models loaded | Cut (warm) |
+|---|---:|---:|---:|---:|
+| GPU, question read by the rules | 7.81 s | 1.80 s | 0.39 s | **−78%** |
+| GPU, question read by the model | 7.82 s | 2.38 s | 0.97 s | **−59%** |
+| CPU, question read by the rules | 17.3 s | 11.0 s | 10.0 s | −9% |
+| CPU, question read by the model | 27.0 s | 17.4 s | 18.3 s | none |
+
+- **GPU:** loading is most of a warm `ask`, so the daemon passes the rule. It holds 2.2 GB of GPU memory and 1.5–1.7 GB of RAM while idle.
+- **CPU:** almost all the time is the model reading the text, which a daemon does not avoid. It is not worth 2.5–2.8 GB of RAM there.
+- **Grammar shortcut:** before it, a question read by the model took 3.96 s warm and 2.62 s with the models loaded, a cut of only 34%.
+
 ## Database
 
 > `go tool mage bench` (`internal/storage/sqlitestore`) · 2026-10-01 · `1cce1cd` · database on tmpfs, synthetic events, `int8` vectors (#66). These numbers do not depend on CPU or GPU build.

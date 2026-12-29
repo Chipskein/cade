@@ -24,6 +24,10 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **Build:** o driver da SQLite agora traz o amalgamation do sqlite3mc (SQLite 3.53.4, a mesma de antes), baixado pelo `go tool mage` e conferido pelo SHA-256. Um banco em texto puro, e os arquivos dos navegadores e do WhatsApp, abrem como antes. Dependência nova: `golang.org/x/term` (frase-senha sem eco).
 - Sem migração do banco.
 
+### `ask` mais rápido nas perguntas lidas pelo modelo (#109)
+
+- **Cerca de 1,3 s a menos** quando o modelo interpreta a pergunta (medido numa RTX 3060 a 120 W): cada token da resposta dele é conferido sozinho contra a gramática, e o vocabulário inteiro só é conferido quando a gramática o recusa. A interpretação é a mesma.
+
 ### Sem código de rede no binário
 
 - **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.

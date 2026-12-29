@@ -38,7 +38,8 @@ func (g *Generator) GenerateStructured(ctx context.Context, messages []llm.ChatM
 	if err := g.ingestPrompt(ctx, tokens, llm.GenerationProgress{}); err != nil {
 		return "", err
 	}
-	return g.sampleReply(ctx, sampler, maxTokens, llm.GenerationProgress{})
+	pick := func() C.llama_token { return g.pickWithGrammar(sampler) }
+	return g.sampleReply(ctx, pick, maxTokens, llm.GenerationProgress{})
 }
 
 // newGrammarSampler chains the grammar (which masks tokens that would break

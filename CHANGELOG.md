@@ -24,6 +24,10 @@ What changed in each version, the schema migrations, and what each migration rew
 - **Build:** the SQLite driver now carries the sqlite3mc amalgamation (SQLite 3.53.4, the same as before), downloaded by `go tool mage` and checked by its SHA-256. A plain database, and the browsers' and WhatsApp's files, open as before. New dependency: `golang.org/x/term` (passphrase without echo).
 - No database migration.
 
+### Faster `ask` for questions the model reads (#109)
+
+- **About 1.3 s less** when the model interprets the question (measured on an RTX 3060 at 120 W): each token of its reply is checked against the grammar alone, and the whole vocabulary is only checked when the grammar refuses it. The interpretation is the same.
+
 ### No network code in the binary
 
 - **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
