@@ -71,7 +71,7 @@ func (env commandEnv) askWithStore(ctx context.Context, cfg config.Config, store
 }
 
 func (env commandEnv) answerForQuery(ctx context.Context, models *askModels, query queryplan.Query, session *askSession) error {
-	if _, err := models.loadedGenerator(); err != nil {
+	if _, err := models.loadedGenerator(ctx); err != nil {
 		return err
 	}
 	answerer, err := models.answerer(ctx)

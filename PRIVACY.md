@@ -11,6 +11,7 @@ cade reads your commits, browser history, files and Teams messages, so it holds 
 ## In short
 
 - **Nothing leaves the machine at run time.** The binary has no network code: Go's `net` and `net/http` are not linked (on Windows, a system library brings in the address type of `net`, without the functions that connect, listen or resolve names), and llama.cpp is built without its downloader. There is no telemetry.
+- **The daemon is opt-in and local:** `cade daemon` lends the loaded models to `cade ask` through a socket only your user can open (a named pipe on Windows), which other machines cannot reach. It empties the model's memory after each question, though pieces of the text may remain in the process's memory until it ends. It never writes them to disk and never opens the database.
 - **Network is used only at build time:** `go tool mage llama` clones llama.cpp from GitHub and `go tool mage models` downloads the two models and the generation model's vision projector from Hugging Face.
 - **`cade init` and `cade doctor` look at names, not content:** init lists profile directories and checks which of them hold a `History`, `places.sqlite` or Teams IndexedDB, and looks for `.git` under the directory you name; doctor reads the first bytes of the models and histories (the `GGUF` and `SQLite format 3` signatures) and opens the database read-only.
 - **Everything is in one SQLite file**, readable only by your user account (mode `600`, directory `700`).

@@ -42,6 +42,13 @@ type ClosableGenerator interface {
 	Close() error
 }
 
+// LoadedGenerator is a generator this process holds. The daemon empties its
+// prompt between two asks (#109).
+type LoadedGenerator interface {
+	ClosableGenerator
+	ForgetPrompt()
+}
+
 // Toolkit supplies every external dependency a command may need. Models
 // are loaded lazily, so `timeline` never pays for them.
 type Toolkit struct {
@@ -82,7 +89,7 @@ type Toolkit struct {
 	// Build is what this binary was built from (`cade version`).
 	Build         buildinfo.Info
 	LoadEmbedder  func(settings config.EmbeddingConfig, logger *slog.Logger) (ClosableEmbedder, error)
-	LoadGenerator func(settings config.ModelConfig, logger *slog.Logger) (ClosableGenerator, error)
+	LoadGenerator func(settings config.ModelConfig, logger *slog.Logger) (LoadedGenerator, error)
 	// LoadImageDescriber loads the generation model with its vision
 	// projector; only `ingest` with images on calls it.
 	LoadImageDescriber func(generation config.ModelConfig, vision config.VisionConfig, logger *slog.Logger) (imagecaption.ClosableDescriber, error)
@@ -125,6 +132,8 @@ type Toolkit struct {
 	Now       func() time.Time
 	// IngestRuns follows, stops and detaches `ingest` runs.
 	IngestRuns IngestRunTools
+	// Daemon keeps the models loaded between asks.
+	Daemon DaemonTools
 }
 
 // DetachedIngestVariable is set in the environment of the process that
@@ -239,6 +248,7 @@ func subcommands() map[string]subcommand {
 		"compact":      runCompact,
 		"encrypt":      runEncrypt,
 		"decrypt":      runDecrypt,
+		daemonCommand:  runDaemon,
 		"version":      runVersion,
 	}
 }

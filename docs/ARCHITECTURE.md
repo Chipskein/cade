@@ -93,6 +93,7 @@ flowchart TD
         pdffile["pdffile<br/>páginas e escaneados, sobre<br/>spfdtextextractor (#108)"]
         ingestrun["ingestrun<br/>estado e trava do ingest (#41)"]
         pacing["pacing<br/>descanso dos modelos (#41)"]
+        modeldaemon["modeldaemon<br/>modelos carregados entre<br/>perguntas (#109)"]
     end
 
     subgraph portas["Interfaces do núcleo"]
@@ -106,6 +107,7 @@ flowchart TD
         sqlitestore["storage/sqlitestore<br/>(SQLite, sqlite-vec, FTS5)"]
         imagepreview["imagepreview<br/>prévia de imagem citada<br/>(programa chafa, opcional)"]
         procctl["procctl<br/>processo fora do terminal,<br/>parada e prioridade (#41)"]
+        localsocket["localsocket<br/>socket unix ou named pipe,<br/>sem o pacote net (#109)"]
     end
 
     main --> cli
@@ -115,6 +117,7 @@ flowchart TD
     main --> config
     main --> imagepreview
     main --> procctl
+    main --> localsocket
 
     cli --> doctor
     cli --> discovery
@@ -127,6 +130,9 @@ flowchart TD
     cli --> provenance
     cli --> ingestrun
     cli --> pacing
+    cli --> modeldaemon
+    modeldaemon --> llm
+    modeldaemon --> localsocket
     cli --> idbdiscovery
     idbdiscovery --> idbmap
     idbdiscovery --> webstore
@@ -453,6 +459,19 @@ Uma pergunta sem esses campos não passa por nada disso.
 Depois disso, `generate` monta o prompt (`rag/prompt.go`): eventos que dão ordens ao assistente são marcados como não confiáveis e vão sem o texto (`rag/injection.go`), e mensagens sem conteúdo ("ok", "valeu") já ficaram de fora (`rag/chatter.go`).
 
 ---
+
+### Com o `cade daemon` (#109)
+
+O daemon serve **modelos, não perguntas**: o `ask` continua abrindo o banco, buscando e imprimindo, e só `Embed`, `Generate` e `GenerateStructured` atravessam o socket. Por isso o daemon nunca vê o banco nem a chave dele, e o `--json` sai do mesmo código.
+
+- **Onde entra:** no primeiro modelo de que o `ask` precisa, `askModels.borrowModels` tenta um `modeldaemon.Session`, que implementa as mesmas interfaces do `llm`. Sem daemon, ou com um que responderia diferente, o `ask` carrega os próprios modelos.
+- **`modeldaemon.Identity`:** versão do cade, caminho, tamanho, data e configuração dos dois modelos. O daemon só atende um `ask` com a identidade igual à dele.
+- **Protocolo:** uma mensagem JSON por linha, e uma conexão por `ask`. Os textos vão em base64, porque uma string JSON trocaria UTF-8 inválido. Fechar a conexão (Ctrl-C) cancela a geração.
+- **Uma pergunta por vez:** a seguinte espera, porque o gerador tem uma memória só. Ao fim de cada uma, `ForgetPrompt` a esvazia, e a próxima começa como num processo novo.
+- **`localsocket`:** chama o sistema direto (`golang.org/x/sys`), porque o pacote `net` levaria código de rede para o binário; o `TestBinaryHasNoNetworkCode` confere isso. No unix é um socket `600` numa pasta `700`; no Windows, um named pipe cujo dono e único usuário permitido é quem o criou.
+- **Trava:** `ingestrun.FileLock` com `ForDaemon` garante um daemon só, e é o que permite remover o socket que um processo morto deixou.
+
+Para comparar as respostas com e sem o daemon, faça as duas perguntas no mesmo minuto: o prompt leva a data e a hora.
 
 ## `cade timeline` e `cade tasks`
 

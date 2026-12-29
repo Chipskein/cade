@@ -91,6 +91,7 @@ func Defaults() Config {
 		UI:      UIConfig{Language: "auto", DateOrder: "auto"},
 		Ingest:  defaultIngest(),
 		Vision:  VisionConfig{ProjectorPath: defaultVisionProjectorPath, ContextTokens: visionContextTokens},
+		Daemon:  DaemonConfig{IdleMinutes: defaultDaemonIdleMinutes},
 	}
 }
 

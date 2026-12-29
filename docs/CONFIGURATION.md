@@ -37,6 +37,7 @@
 | `generation.gpu_layers` | GPU layers for generation (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
 | `vision.projector_path` | Vision projector (mmproj GGUF) of the generation model; loaded only by `ingest` to describe images. |
 | `vision.context_tokens` | Generation context while describing an image (default 2048: a 1024 px image, the prompt and the description). |
+| `daemon.idle_minutes` | Minutes without an `ask` after which `cade daemon` ends and frees its memory (default `10`; `0` = only on `cade daemon stop`). |
 | `retrieval.top_k` | Number of events considered as evidence. |
 | `retrieval.max_distance` | Relevance cutoff for unfiltered questions. |
 | `retrieval.max_best_distance` | Required best hit quality for answers. |
@@ -233,6 +234,25 @@ cade decrypt   # back to plain text; removes the key from the vault
 - **Scheduled ingestion:** the systemd timer reads `systemd-creds` without a graphical session. With a passphrase, put `CADE_DB_PASSPHRASE` in the service's environment (`systemctl --user edit cade-ingest.service`), since the timer has no terminal to type it on.
 - **Copies:** `cade encrypt` and `cade decrypt` take a full copy first (`cade.db.before-encrypt-*`, encrypted; `cade.db.before-decrypt-*`, plain), need free space for two copies of the database, and hold the ingestion lock while they run. Copies from before `cade encrypt` stay in plain text: it lists them, `cade doctor` warns while any is left, and `cade forget --backups` deletes them.
 - **Before the first ingestion,** `cade encrypt` creates the database already encrypted, so nothing is ever written in plain text.
+
+## Keeping the models loaded for `ask`
+
+Each `cade ask` loads both models and frees them at the end. `cade daemon` keeps them loaded between questions:
+
+```sh
+cade daemon start    # loads both models in the background and returns when ready
+cade daemon status   # pid, since when, how many questions; `cade doctor` shows it too
+cade daemon stop     # ends it and frees the memory
+cade daemon run      # the same without leaving the terminal
+```
+
+- **When it pays off:** on a GPU, where it cuts 59–78% of the time to the first token and holds ~2.2 GB of GPU memory ([BENCHMARKS](BENCHMARKS.md#ask-with-the-models-kept-loaded-109)). On a CPU it saves almost nothing.
+- **Opt-in:** nothing starts it but you. It ends after `daemon.idle_minutes` without a question (default 10).
+- **The answers do not change:** `ask` opens the database, searches and prints as before, and only the model calls go to the daemon. Each question starts from an empty model memory.
+- **One question at a time:** a second `ask` waits for the first.
+- **After changing** the models, their settings or cade's version, `ask` warns, ignores the daemon and loads its own models, until you restart it.
+- **Memory for `ingest`:** it loads its own models, daemon or not. On a small GPU, run `cade daemon stop` first.
+- **Files:** the lock, the log and the socket (`daemon.lock`, `daemon.log`, `daemon.sock`) are in `~/.local/state/cade` (or under `$XDG_STATE_HOME`). Windows uses a named pipe instead of the socket.
 
 ## Background ingestion
 

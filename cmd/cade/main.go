@@ -27,6 +27,8 @@ import (
 	"github.com/chipskein/cade/internal/imagepreview"
 	"github.com/chipskein/cade/internal/ingestrun"
 	"github.com/chipskein/cade/internal/llm/llamacpp"
+	"github.com/chipskein/cade/internal/localsocket"
+	"github.com/chipskein/cade/internal/modeldaemon"
 	"github.com/chipskein/cade/internal/pacing"
 	"github.com/chipskein/cade/internal/pdffile"
 	"github.com/chipskein/cade/internal/privatefile"
@@ -80,6 +82,7 @@ func productionToolkit() cli.Toolkit {
 		DateOrder:          cli.DateOrderFromEnv(os.Getenv),
 		Now:                time.Now,
 		IngestRuns:         ingestRunTools(),
+		Daemon:             daemonTools(),
 	}
 }
 
@@ -94,6 +97,22 @@ func ingestRunTools() cli.IngestRunTools {
 		Clock:     pacing.SystemClock{},
 		Detached:  os.Getenv(cli.DetachedIngestVariable) == "1",
 		PID:       os.Getpid(),
+	}
+}
+
+func daemonTools() cli.DaemonTools {
+	dir := ingestRunDir()
+	return cli.DaemonTools{
+		Endpoint:  localsocket.PathEndpoint(dir.DaemonSocketPath()),
+		Lock:      ingestrun.FileLock{Dir: dir, ForDaemon: true},
+		LogPath:   dir.DaemonLogPath(),
+		Processes: procctl.System{},
+		Clock:     pacing.SystemClock{},
+		After:     modeldaemon.SystemAfterFunc,
+		Identify: func(cfg config.Config) (modeldaemon.Identity, error) {
+			return modeldaemon.IdentityOf(buildinfo.Read(), cfg)
+		},
+		PID: os.Getpid(),
 	}
 }
 
@@ -156,7 +175,7 @@ func loadEmbedder(settings config.EmbeddingConfig, logger *slog.Logger) (cli.Clo
 	return llamacpp.LoadEmbedder(opts)
 }
 
-func loadGenerator(settings config.ModelConfig, logger *slog.Logger) (cli.ClosableGenerator, error) {
+func loadGenerator(settings config.ModelConfig, logger *slog.Logger) (cli.LoadedGenerator, error) {
 	opts := modelOptions(settings)
 	opts.Logger, opts.PromptStateDir = logger, promptStateDir()
 	return llamacpp.LoadGenerator(opts)

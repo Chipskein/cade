@@ -10,6 +10,7 @@ import (
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/doctor"
 	"github.com/chipskein/cade/internal/ingestrun"
+	"github.com/chipskein/cade/internal/modeldaemon"
 )
 
 // runDoctor checks the models, SQLite, the database and the configured
@@ -34,11 +35,26 @@ func runDoctor(ctx context.Context, env commandEnv, args []string) error {
 	if err := env.renderDatabaseCopies(cfg.DatabasePath); err != nil {
 		return err
 	}
+	env.renderDaemon(ctx, cfg)
 	unfinished, err := env.renderLastIngest()
 	if err != nil {
 		return err
 	}
 	return doctorVerdict(env.stdout, findings, language, unfinished)
+}
+
+// renderDaemon says whether an `ask` would find its models loaded (#109). Not
+// running is as fine as running, so it is never a problem.
+func (env commandEnv) renderDaemon(ctx context.Context, cfg config.Config) {
+	severity, summary := "—", env.language.pick("parado (`cade daemon start` deixa os modelos carregados)", "not running (`cade daemon start` keeps the models loaded)")
+	status, err := modeldaemon.ReadStatus(ctx, env.toolkit.Daemon.Endpoint)
+	if err == nil {
+		severity, summary = severityLabel(doctor.SeverityOK, env.language), env.daemonSummary(status)
+	}
+	fmt.Fprintf(env.stdout, "%-6s %-22s %s\n", severity, "daemon", summary)
+	if err == nil && !env.servesConfig(status, cfg) {
+		fmt.Fprintf(env.stdout, "%-29s → %s\n", "", env.staleDaemonAdvice())
+	}
 }
 
 // dayLength turns an age into days for the last ingestion's line.

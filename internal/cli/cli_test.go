@@ -21,6 +21,8 @@ import (
 	"github.com/chipskein/cade/internal/ingest"
 	"github.com/chipskein/cade/internal/ingest/filesource"
 	"github.com/chipskein/cade/internal/listing"
+	"github.com/chipskein/cade/internal/modeldaemon"
+	"github.com/chipskein/cade/internal/pacing"
 	"github.com/chipskein/cade/internal/pdffile"
 	"github.com/chipskein/cade/internal/queryplan"
 	"github.com/chipskein/cade/internal/rootfs"
@@ -115,6 +117,13 @@ type fakeWorld struct {
 	replaceError    error
 	passphrases     *testfakes.FakePassphraseTerminal
 	env             map[string]string
+	// daemonEndpoint and daemonLock back `cade daemon`; identifyError fails
+	// the look at the model files.
+	daemonEndpoint *testfakes.FakeLocalEndpoint
+	daemonLock     *testfakes.FakeIngestLock
+	identifyError  error
+	// daemonClock paces the waits for the daemon.
+	daemonClock pacing.Clock
 }
 
 // keyReplacement is one ReplaceDatabaseKey call.
@@ -134,6 +143,8 @@ func newFakeWorld() *fakeWorld {
 		pacingClock:  &testfakes.FakePacingClock{Current: cliNow},
 		keyVault:     &testfakes.FakeKeyVault{Place: "the fake vault"},
 		passphrases:  &testfakes.FakePassphraseTerminal{}, env: map[string]string{},
+		daemonEndpoint: &testfakes.FakeLocalEndpoint{}, daemonLock: &testfakes.FakeIngestLock{},
+		daemonClock: &testfakes.FakePacingClock{Current: cliNow},
 	}
 }
 
@@ -180,6 +191,8 @@ func (w *fakeWorld) toolkit() Toolkit {
 		DateOrder:     w.dateOrder,
 		IngestRuns: IngestRunTools{State: w.runState, Lock: w.runLock, LogPath: "/state/cade/ingest.log", Processes: w.processes,
 			Stops: w.stopRequests, Clock: w.pacingClock, Detached: w.detached, PID: 1234},
+		Daemon: DaemonTools{Endpoint: w.daemonEndpoint, Lock: w.daemonLock, LogPath: "/state/cade/daemon.log", Processes: w.processes,
+			Clock: w.daemonClock, After: modeldaemon.SystemAfterFunc, Identify: w.identifyFake, PID: 1234},
 	}
 }
 
@@ -228,7 +241,7 @@ func (w *fakeWorld) writeConfig(path string, cfg config.Config) error {
 	return nil
 }
 
-func (w *fakeWorld) loadGenerator(config.ModelConfig, *slog.Logger) (ClosableGenerator, error) {
+func (w *fakeWorld) loadGenerator(config.ModelConfig, *slog.Logger) (LoadedGenerator, error) {
 	w.generatorLoads++
 	if w.generatorLoadError != nil {
 		return nil, w.generatorLoadError
@@ -262,8 +275,12 @@ func (w *fakeWorld) sources(cfg config.Config, captions ingest.ImageCaptions, pd
 }
 
 func (w *fakeWorld) run(args ...string) (int, string, string) {
+	return w.runContext(context.Background(), args...)
+}
+
+func (w *fakeWorld) runContext(ctx context.Context, args ...string) (int, string, string) {
 	var stdout, stderr strings.Builder
-	code := Run(context.Background(), args, &stdout, &stderr, w.toolkit())
+	code := Run(ctx, args, &stdout, &stderr, w.toolkit())
 	return code, stdout.String(), stderr.String()
 }
 

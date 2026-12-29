@@ -14,6 +14,10 @@ const (
 	stateFileName = "ingest-state.json"
 	lockFileName  = "ingest.lock"
 	logFileName   = "ingest.log"
+
+	daemonLockFileName   = "daemon.lock"
+	daemonLogFileName    = "daemon.log"
+	daemonSocketFileName = "daemon.sock"
 )
 
 // Owner-only, like the database: the state and the log name the targets.
@@ -64,6 +68,11 @@ func DefaultDir(goos string, getenv func(string) string, homeDir func() (string,
 func (d Dir) StatePath() string { return filepath.Join(string(d), stateFileName) }
 func (d Dir) LockPath() string  { return filepath.Join(string(d), lockFileName) }
 func (d Dir) LogPath() string   { return filepath.Join(string(d), logFileName) }
+
+// The files of `cade daemon` (#109).
+func (d Dir) DaemonLockPath() string   { return filepath.Join(string(d), daemonLockFileName) }
+func (d Dir) DaemonLogPath() string    { return filepath.Join(string(d), daemonLogFileName) }
+func (d Dir) DaemonSocketPath() string { return filepath.Join(string(d), daemonSocketFileName) }
 
 // Create makes the directory, owner-only.
 func (d Dir) Create() error {

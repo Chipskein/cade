@@ -24,8 +24,10 @@ What changed in each version, the schema migrations, and what each migration rew
 - **Build:** the SQLite driver now carries the sqlite3mc amalgamation (SQLite 3.53.4, the same as before), downloaded by `go tool mage` and checked by its SHA-256. A plain database, and the browsers' and WhatsApp's files, open as before. New dependency: `golang.org/x/term` (passphrase without echo).
 - No database migration.
 
-### Faster `ask` for questions the model reads (#109)
+### Faster `ask` (#109)
 
+- **`cade daemon start`** (opt-in) keeps both models loaded between questions. On an RTX 3060 at 120 W with a warm cache, the first token comes in 0.4 s instead of 1.8 s for a question read by the rules, and in 1.0 s instead of 2.4 s for one the model reads. It holds ~2.2 GB of GPU memory and ends after `daemon.idle_minutes` (10) without a question. On a CPU it saves almost nothing ([BENCHMARKS](docs/BENCHMARKS.md#ask-with-the-models-kept-loaded-109)).
+- **`cade daemon status`, `stop` and `run`**; `cade doctor` shows whether it runs. The answers are the same with and without it, and the binary still has no network code. On Windows it uses a named pipe, checked by the CI but not yet on a real installation.
 - **About 1.3 s less** when the model interprets the question (measured on an RTX 3060 at 120 W): each token of its reply is checked against the grammar alone, and the whole vocabulary is only checked when the grammar refuses it. The interpretation is the same.
 
 ### No network code in the binary

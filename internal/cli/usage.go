@@ -32,6 +32,10 @@ Comandos:
   ask [--source F] [--from D] [--to D] [--no-filters] [--json] PERGUNTA
                                         pergunta em linguagem natural (inclusive
                                         sobre tarefas: "quais tarefas finalizei?")
+  daemon start|status|stop              mantém os modelos carregados para o ask responder
+                                        mais rápido (~2 GB de memória da GPU); encerra
+                                        sozinho após daemon.idle_minutes sem perguntas
+  daemon run                            o mesmo sem sair do terminal
   tasks [--all] [DATA] [DATA_FIM]       tarefas trabalhadas (links de tarefa); PR aberto
                                         significa visita à criação, sem saber aprovação/merge
   reindex                               recalcula os vetores com o modelo de embedding
@@ -113,6 +117,10 @@ Commands:
   ask [--source S] [--from D] [--to D] [--no-filters] [--json] QUESTION
                                         natural-language question, in English or
                                         Portuguese (also about tasks: "which tasks did I finish?")
+  daemon start|status|stop              keeps the models loaded so ask answers sooner
+                                        (~2 GB of GPU memory); ends by itself after
+                                        daemon.idle_minutes without questions
+  daemon run                            the same without leaving the terminal
   tasks [--all] [DATE] [END_DATE]       tasks worked on (task links); PR opened means a
                                         visit to its creation page; approval/merge unknown
   reindex                               recomputes vectors with the configured

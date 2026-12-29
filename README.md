@@ -51,6 +51,7 @@ cade timeline yesterday
 cade timeline --around UID   # 2h before and after an event (UID from `ask --json`)
 cade tasks today
 cade ask "what did I work on yesterday?"
+cade daemon start       # optional: keeps the models loaded, so ask answers sooner on a GPU
 cade ask "the report about the database migration"   # with sources.pdfs: cites the file and the page
 cade compact            # after a large forget: returns the deleted vectors' space
 cade export > cade.jsonl     # everything cade keeps, one event per line
