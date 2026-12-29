@@ -187,8 +187,10 @@ func CitedInstant(hit storage.ScoredEvent) (time.Duration, bool) {
 	return starts[part-1], true
 }
 
-// clock writes an instant as a player shows it: 12:40, or 1:02:03.
-func clock(instant time.Duration) string {
+// Clock writes an instant as a player shows it: 12:40, or 1:02:03.
+//
+//	rag.Clock(760 * time.Second) // "12:40"
+func Clock(instant time.Duration) string {
 	seconds := int(instant.Seconds())
 	hours, minutes := seconds/3600, seconds/60%60
 	if hours == 0 {
@@ -206,7 +208,7 @@ func chunkNote(hit storage.ScoredEvent, wording NoteWording) string {
 		return filepath.Base(hit.Event.File().Path) + ", " + fmt.Sprintf(wording.Page, page)
 	}
 	if instant, known := CitedInstant(hit); known {
-		return filepath.Base(hit.Event.File().Path) + ", " + clock(instant)
+		return filepath.Base(hit.Event.File().Path) + ", " + Clock(instant)
 	}
 	if hit.ChunkCount <= 1 {
 		return ""

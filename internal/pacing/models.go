@@ -69,3 +69,34 @@ func (p *PacedDescriber) DescribeImage(ctx context.Context, image llm.RGBImage, 
 }
 
 func (p *PacedDescriber) Close() error { return p.inner.Close() }
+
+// ClosableTranscriber is a speech model that must be released.
+type ClosableTranscriber interface {
+	llm.Transcriber
+	Close() error
+}
+
+// PacedTranscriber rests after every part of an audio.
+type PacedTranscriber struct {
+	inner ClosableTranscriber
+	cycle *DutyCycle
+}
+
+// NewPacedTranscriber paces inner with cycle.
+//
+//	transcriber = pacing.NewPacedTranscriber(transcriber, cycle)
+func NewPacedTranscriber(inner ClosableTranscriber, cycle *DutyCycle) *PacedTranscriber {
+	return &PacedTranscriber{inner: inner, cycle: cycle}
+}
+
+func (p *PacedTranscriber) TranscribeAudio(ctx context.Context, samples []float32, maxTokens int) (string, error) {
+	var reply string
+	err := p.cycle.Run(ctx, func() error {
+		var transcribeErr error
+		reply, transcribeErr = p.inner.TranscribeAudio(ctx, samples, maxTokens)
+		return transcribeErr
+	})
+	return reply, err
+}
+
+func (p *PacedTranscriber) Close() error { return p.inner.Close() }

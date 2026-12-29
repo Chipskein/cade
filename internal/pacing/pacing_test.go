@@ -99,3 +99,16 @@ func TestPacedDescriberRestsAfterEachImage(t *testing.T) {
 		t.Fatal("expected Close to close the inner describer")
 	}
 }
+
+func TestPacedTranscriberRestsAfterEachPart(t *testing.T) {
+	clock := &testfakes.FakePacingClock{Current: pacingNow, Step: time.Second}
+	inner := &testfakes.FakeTranscriber{Replies: []string{"bom dia"}}
+	transcriber := NewPacedTranscriber(inner, NewDutyCycle(50, clock))
+	reply, err := transcriber.TranscribeAudio(context.Background(), []float32{0}, 8)
+	if err != nil || reply != "bom dia" || len(clock.Slept) != 1 {
+		t.Fatalf("expected the reply and one rest, got %q (err %v) after %v", reply, err, clock.Slept)
+	}
+	if transcriber.Close() != nil || !inner.Closed {
+		t.Fatal("expected Close to close the inner transcriber")
+	}
+}
