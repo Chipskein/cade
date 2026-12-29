@@ -1,0 +1,18 @@
+# cade ask with both models kept loaded (#109) — 2026-12-29, commit a04623d, CPU build
+## go test -tags sqlite_fts5 -run '^$' -bench 'LoadedAsk|ColdAsk$/page=warm/planner=(rules|model\+state)' -benchtime 3x ./internal/benchmarks, then -run '^$' -bench 'ColdAsk$/page=cold/planner=(rules|model\+state)' -benchtime 2x
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/benchmarks
+cpu: AMD Ryzen 5 5500                               
+BenchmarkLoadedAsk/planner=model+state-12         	       3	18282858004 ns/op	      2478 rss_MB
+BenchmarkLoadedAsk/planner=rules-12               	       3	10002100202 ns/op	      2771 rss_MB
+BenchmarkColdAsk/page=warm/planner=model+state-12 	       3	17443214716 ns/op
+BenchmarkColdAsk/page=warm/planner=rules-12       	       3	10994186275 ns/op
+PASS
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/benchmarks
+cpu: AMD Ryzen 5 5500                               
+BenchmarkColdAsk/page=cold/planner=model+state-12         	       2	27006973244 ns/op
+BenchmarkColdAsk/page=cold/planner=rules-12               	       2	17343327266 ns/op
+PASS
