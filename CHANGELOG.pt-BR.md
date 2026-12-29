@@ -24,8 +24,10 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **Build:** o driver da SQLite agora traz o amalgamation do sqlite3mc (SQLite 3.53.4, a mesma de antes), baixado pelo `go tool mage` e conferido pelo SHA-256. Um banco em texto puro, e os arquivos dos navegadores e do WhatsApp, abrem como antes. Dependência nova: `golang.org/x/term` (frase-senha sem eco).
 - Sem migração do banco.
 
-### `ask` mais rápido nas perguntas lidas pelo modelo (#109)
+### `ask` mais rápido (#109)
 
+- **`cade daemon start`** (opt-in) mantém os dois modelos carregados entre as perguntas. Numa RTX 3060 a 120 W com o cache quente, o primeiro token sai em 0,4 s em vez de 1,8 s numa pergunta lida pelas regras, e em 1,0 s em vez de 2,4 s numa lida pelo modelo. Ele ocupa ~2,2 GB de memória da GPU e encerra depois de `daemon.idle_minutes` (10) sem perguntas. Na CPU quase não economiza ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)).
+- **`cade daemon status`, `stop` e `run`**; o `cade doctor` mostra se ele está rodando. As respostas são as mesmas com e sem ele, e o binário continua sem código de rede. No Windows ele usa um named pipe, conferido pelo CI, mas ainda não numa instalação de verdade.
 - **Cerca de 1,3 s a menos** quando o modelo interpreta a pergunta (medido numa RTX 3060 a 120 W): cada token da resposta dele é conferido sozinho contra a gramática, e o vocabulário inteiro só é conferido quando a gramática o recusa. A interpretação é a mesma.
 
 ### Sem código de rede no binário

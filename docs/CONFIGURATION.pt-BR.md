@@ -235,6 +235,25 @@ cade decrypt   # volta para texto puro; tira a chave do cofre
 - **Cópias:** o `cade encrypt` e o `cade decrypt` tiram antes uma cópia completa (`cade.db.before-encrypt-*`, cifrada; `cade.db.before-decrypt-*`, em texto puro), precisam de espaço livre para duas cópias do banco e seguram a trava da ingestão enquanto rodam. As cópias de antes do `cade encrypt` continuam em texto puro: ele as lista, o `cade doctor` avisa enquanto sobrar alguma e o `cade forget --backups` as apaga.
 - **Antes da primeira ingestão,** o `cade encrypt` cria o banco já cifrado, então nada é gravado em texto puro.
 
+## Modelos carregados para o `ask`
+
+Cada `cade ask` carrega os dois modelos e os libera no fim. O `cade daemon` os mantém carregados entre as perguntas:
+
+```sh
+cade daemon start    # carrega os dois modelos em segundo plano e volta quando estiver pronto
+cade daemon status   # pid, desde quando, quantas perguntas; o `cade doctor` também mostra
+cade daemon stop     # encerra e libera a memória
+cade daemon run      # o mesmo sem sair do terminal
+```
+
+- **Quando compensa:** na GPU, onde corta 59–78% do tempo até o primeiro token e ocupa ~2,2 GB de memória da GPU ([BENCHMARKS](BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)). Na CPU quase não economiza.
+- **Opt-in:** só você o inicia. Ele encerra depois de `daemon.idle_minutes` sem perguntas (padrão 10).
+- **As respostas não mudam:** o `ask` abre o banco, busca e imprime como antes, e só as chamadas aos modelos vão para o daemon. Cada pergunta começa com a memória do modelo vazia.
+- **Uma pergunta por vez:** um segundo `ask` espera o primeiro.
+- **Depois de mudar** os modelos, as configurações deles ou a versão do cade, o `ask` avisa, ignora o daemon e carrega os próprios modelos, até você reiniciá-lo.
+- **Memória para o `ingest`:** ele carrega os próprios modelos, com ou sem o daemon. Numa GPU pequena, rode `cade daemon stop` antes.
+- **Arquivos:** a trava, o log e o socket (`daemon.lock`, `daemon.log`, `daemon.sock`) ficam em `~/.local/state/cade` (ou sob `$XDG_STATE_HOME`). O Windows usa um named pipe no lugar do socket.
+
 ## Ingestão em segundo plano
 
 Uma ingestão longa (a primeira, uma pasta com milhares de imagens) pode rodar por horas sem prender um terminal nem a máquina inteira:

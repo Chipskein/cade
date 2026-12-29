@@ -235,6 +235,25 @@ cade decrypt   # back to plain text; removes the key from the vault
 - **Copies:** `cade encrypt` and `cade decrypt` take a full copy first (`cade.db.before-encrypt-*`, encrypted; `cade.db.before-decrypt-*`, plain), need free space for two copies of the database, and hold the ingestion lock while they run. Copies from before `cade encrypt` stay in plain text: it lists them, `cade doctor` warns while any is left, and `cade forget --backups` deletes them.
 - **Before the first ingestion,** `cade encrypt` creates the database already encrypted, so nothing is ever written in plain text.
 
+## Keeping the models loaded for `ask`
+
+Each `cade ask` loads both models and frees them at the end. `cade daemon` keeps them loaded between questions:
+
+```sh
+cade daemon start    # loads both models in the background and returns when ready
+cade daemon status   # pid, since when, how many questions; `cade doctor` shows it too
+cade daemon stop     # ends it and frees the memory
+cade daemon run      # the same without leaving the terminal
+```
+
+- **When it pays off:** on a GPU, where it cuts 59–78% of the time to the first token and holds ~2.2 GB of GPU memory ([BENCHMARKS](BENCHMARKS.md#ask-with-the-models-kept-loaded-109)). On a CPU it saves almost nothing.
+- **Opt-in:** nothing starts it but you. It ends after `daemon.idle_minutes` without a question (default 10).
+- **The answers do not change:** `ask` opens the database, searches and prints as before, and only the model calls go to the daemon. Each question starts from an empty model memory.
+- **One question at a time:** a second `ask` waits for the first.
+- **After changing** the models, their settings or cade's version, `ask` warns, ignores the daemon and loads its own models, until you restart it.
+- **Memory for `ingest`:** it loads its own models, daemon or not. On a small GPU, run `cade daemon stop` first.
+- **Files:** the lock, the log and the socket (`daemon.lock`, `daemon.log`, `daemon.sock`) are in `~/.local/state/cade` (or under `$XDG_STATE_HOME`). Windows uses a named pipe instead of the socket.
+
 ## Background ingestion
 
 A long ingestion (a first run, a folder of thousands of images) can run for hours without holding a terminal or the whole machine:

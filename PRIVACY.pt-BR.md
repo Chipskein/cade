@@ -11,6 +11,7 @@ O cade lê seus commits, histórico do navegador, arquivos e mensagens do Teams,
 ## Resumo
 
 - **Nada sai da máquina durante o uso.** O binário não tem código de rede: `net` e `net/http` do Go não entram no build (no Windows, uma biblioteca do sistema traz o tipo de endereço do `net`, sem as funções que conectam, escutam ou resolvem nomes), e o llama.cpp é compilado sem o downloader. Não há telemetria.
+- **O daemon é opt-in e local:** o `cade daemon` empresta os modelos carregados ao `cade ask` por um socket que só o seu usuário abre (um named pipe no Windows), fora do alcance de outras máquinas. Ele esvazia a memória do modelo depois de cada pergunta, mas pedaços do texto podem continuar na memória do processo até ele encerrar. Ele nunca grava esse texto em disco e nunca abre o banco.
 - **A rede só é usada no build:** `go tool mage llama` clona o llama.cpp do GitHub e `go tool mage models` baixa os dois modelos e o projetor de visão do modelo de geração do Hugging Face.
 - **`cade init` e `cade doctor` olham nomes, não conteúdo:** o init lista as pastas de perfil e confere quais têm `History`, `places.sqlite` ou IndexedDB do Teams, e procura `.git` sob o diretório que você indicar; o doctor lê os primeiros bytes dos modelos e dos históricos (as assinaturas `GGUF` e `SQLite format 3`) e abre o banco só para leitura.
 - **Tudo fica num arquivo SQLite**, legível só pelo seu usuário (permissão `600`, pasta `700`).
