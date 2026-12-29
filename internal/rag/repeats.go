@@ -3,6 +3,7 @@ package rag
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/chipskein/cade/internal/event"
@@ -16,10 +17,21 @@ import (
 // (redundancy 0.17 on the retrieval suite). Answers keep one hit per
 // thing the user would call the same; listings still show every visit.
 
-// repeatKey is that thing: the page's URL, the file's path, the commit,
-// the message (the provenance locator), within its source.
+// repeatKey is that thing: the page's URL, the file's path or the commit
+// (the provenance locator), within its source, or what a message says.
 func repeatKey(ev event.Event) string {
+	if ev.Source == event.SourceTeams && ev.Content != "" {
+		return messageKey(ev)
+	}
 	return string(ev.Source) + "|" + provenance.Of(ev).Locator
+}
+
+// messageKey is the whole stored text, which names the sender and the
+// conversation, and the pictures: "já te retorno" sent twice took two
+// top_k slots and pushed the request out (#127), while two pictures under
+// one caption are two things.
+func messageKey(ev event.Event) string {
+	return strings.Join(append([]string{string(ev.Source), ev.Content}, ev.ImageURLs()...), "|")
 }
 
 // collapseRepeats keeps the closest hit of each key, in order, counting
