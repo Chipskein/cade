@@ -169,3 +169,18 @@ func TestInitAsksAboutVideosOnlyWithImagesOrAudio(t *testing.T) {
 		t.Fatalf("expected no video question without images and audio, got %q", stdout)
 	}
 }
+
+func TestInitAsksAboutFacesOnlyWithImagesAndSaysWhatTheyAre(t *testing.T) {
+	world := initWorld("n\n\n\n~/fotos\n\ns\nn\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.Faces || world.writtenCfg.Sources.Video || !strings.Contains(stdout, "dados biométricos") {
+		t.Fatalf("expected faces on after the warning, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n~/fotos\n\nn\nn\nn\ns\ns\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.Faces || strings.Contains(stdout, "dados biométricos") {
+		t.Fatalf("expected no face question without images, got %q", stdout)
+	}
+	world = initWorld("n\n\n\n~/fotos\n\ns\n")
+	if world.run("init"); world.writtenCfg.Sources.Faces {
+		t.Fatal("expected faces off when the question is not answered")
+	}
+}

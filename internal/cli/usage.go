@@ -59,12 +59,21 @@ Comandos:
                                         o que já saiu da fonte (ex.: cache do Teams
                                         expirado) não volta
   forget --person NOME                  apaga tudo sobre uma pessoa (o que ela mandou,
-                                        menções e chats só com ela), depois de listar
+                                        menções, chats só com ela e o rosto dela, mas
+                                        não as fotos), depois de listar
   forget --backups                      apaga as cópias do banco (antes de migrações),
                                         que ainda guardam o que foi esquecido
   export [--source F] [--from D --to D] tudo o que o cade guarda, em JSON Lines
                                         (um evento por linha, com os derivados);
                                         --person NOME: só o que é sobre ela
+  faces                                 quantos rostos foram achados nas fotos e quantos
+                                        têm nome (com sources.faces ligado)
+  faces show FOTO                       os rostos de uma foto, numerados da esquerda
+  faces name NOME FOTO[#N]              diz de quem é o rosto (N, se a foto tem vários)
+  faces similar FOTO[#N]                os rostos mais parecidos com ele
+  faces review [NOME]                   mostra rostos parecidos com os que têm nome, para
+                                        você confirmar ou rejeitar um a um
+  faces forget [--yes]                  apaga todos os rostos e nomes; as fotos ficam
   teams-schema DIR...                   estrutura (sem valores) de um IndexedDB
                                         do Chrome, p/ desenhar o ingestor do Teams
   schema-discover --name N [--force] [--print] DIR
@@ -149,12 +158,21 @@ Commands:
                                         what left the source (e.g. an expired Teams
                                         cache) does not come back
   forget --person NAME                  deletes everything about a person (what they
-                                        sent, mentions, chats with only them), after listing
+                                        sent, mentions, chats with only them and their face,
+                                        but not the photos), after listing
   forget --backups                      deletes the database copies (before migrations),
                                         which still hold what was forgotten
   export [--source S] [--from D --to D] everything cade keeps, as JSON Lines
                                         (one event per line, with what was derived);
                                         --person NAME: only what is about them
+  faces                                 how many faces were found in the photos and how
+                                        many have a name (with sources.faces on)
+  faces show PHOTO                      the faces of a photo, numbered from the left
+  faces name NAME PHOTO[#N]             says whose the face is (N, if the photo has several)
+  faces similar PHOTO[#N]               the faces most like it
+  faces review [NAME]                   shows faces like the named ones, for you to
+                                        confirm or reject one by one
+  faces forget [--yes]                  deletes every face and name; the photos stay
   teams-schema DIR...                   structure (no values) of a Chrome IndexedDB,
                                         to design the Teams ingestor
   schema-discover --name N [--force] [--print] DIR
