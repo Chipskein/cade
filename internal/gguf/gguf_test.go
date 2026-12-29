@@ -82,3 +82,22 @@ func TestReadStringMetadataRejectsBadMagic(t *testing.T) {
 		t.Fatal("expected an error for a non-GGUF file")
 	}
 }
+
+func TestReadUint32MetadataSkipsOtherKinds(t *testing.T) {
+	var buf bytes.Buffer
+	buf.Write(magic[:])
+	writeUint32(&buf, 3)
+	writeUint64(&buf, 0)
+	writeUint64(&buf, 2)
+	writeString(&buf, "general.size_label")
+	writeUint32(&buf, uint32(typeString))
+	writeString(&buf, "334M")
+	writeString(&buf, "clip.vision.projection_dim")
+	writeUint32(&buf, uint32(typeUint32))
+	writeUint32(&buf, 2560)
+
+	got, err := ReadUint32Metadata(&buf, "clip.vision.projection_dim", "general.size_label")
+	if err != nil || len(got) != 1 || got["clip.vision.projection_dim"] != 2560 {
+		t.Fatalf("expected only projection_dim 2560, got %+v (err %v)", got, err)
+	}
+}
