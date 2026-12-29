@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/chipskein/cade/internal/entity"
+	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/listing"
 	"github.com/chipskein/cade/internal/storage"
 )
@@ -55,6 +56,17 @@ func (s *Store) PeopleWithFaces(ctx context.Context, name string) ([]string, err
 		return nil, fmt.Errorf("find people with faces named %q: %w", name, err)
 	}
 	return collectStrings(rows)
+}
+
+// EventsShowingPerson lists the events the person was confirmed to appear in.
+func (s *Store) EventsShowingPerson(ctx context.Context, personKey string) ([]event.Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+eventColumns+` FROM events WHERE events.id IN (
+		SELECT event_id FROM event_entities JOIN entities ON entities.id = entity_id WHERE role = `+appearsRole+` AND type = ? AND entity_key = ?)
+		ORDER BY occurred_at, id`, string(entity.TypePerson), personKey)
+	if err != nil {
+		return nil, fmt.Errorf("read the events showing %q: %w", personKey, err)
+	}
+	return collectEvents(rows)
 }
 
 // ForgetFacesOf deletes the person's confirmed faces, whole: the vector is

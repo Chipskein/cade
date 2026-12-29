@@ -157,6 +157,17 @@ func (f *FakeEventStore) PeopleWithFaces(_ context.Context, name string) ([]stri
 	return slices.Compact(keys), f.FailWith
 }
 
+// EventsShowingPerson lists the events of the images with the person's face.
+func (f *FakeEventStore) EventsShowingPerson(_ context.Context, personKey string) ([]event.Event, error) {
+	var showing []event.Event
+	for _, ev := range f.Events {
+		if slices.ContainsFunc(f.appearing(ev), func(link storage.EntityLink) bool { return link.Key == personKey }) {
+			showing = append(showing, ev)
+		}
+	}
+	return showing, f.FailWith
+}
+
 // ForgetFacesOf deletes the person's faces, keeping the images searched.
 func (f *FakeEventStore) ForgetFacesOf(_ context.Context, personKey string) (int, error) {
 	removed := 0

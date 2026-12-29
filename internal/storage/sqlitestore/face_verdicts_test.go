@@ -119,3 +119,18 @@ func TestForgetFacesOfAPersonLeavesThePhotoAndTheOthers(t *testing.T) {
 		t.Errorf("images to search = %+v, %v; the face would come back", images, err)
 	}
 }
+
+func TestEventsShowingAPersonAreOnlyTheConfirmed(t *testing.T) {
+	ctx, store := context.Background(), openTestStore(t)
+	found := saveScanned(t, store, "/fotos/a.jpg", "h1", faceAt(0), faceAt(50))
+	saveScanned(t, store, "/fotos/b.jpg", "h2", faceAt(1))
+	judge(t, store, found[0].ID, "João Silva", storage.FaceConfirmed)
+	judge(t, store, found[1].ID, "João Silva", storage.FaceRejected)
+	events, err := store.EventsShowingPerson(ctx, "joao silva")
+	if err != nil || len(events) != 1 || events[0].UID != photoUID("/fotos/a.jpg") {
+		t.Fatalf("events = %+v, %v", events, err)
+	}
+	if events, err := store.EventsShowingPerson(ctx, "ana"); err != nil || len(events) != 0 {
+		t.Errorf("events of nobody = %+v, %v", events, err)
+	}
+}

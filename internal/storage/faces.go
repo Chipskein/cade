@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 
+	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/face"
 )
 
@@ -80,6 +81,9 @@ type FaceIndex interface {
 	// PeopleWithFaces lists the full name keys, among people with a
 	// confirmed face, that a typed name matches as whole words.
 	PeopleWithFaces(ctx context.Context, name string) ([]string, error)
+	// EventsShowingPerson lists the events showing an image with a face
+	// confirmed as the person's, oldest first.
+	EventsShowingPerson(ctx context.Context, personKey string) ([]event.Event, error)
 	// ForgetFacesOf deletes the faces confirmed as the person's, returning
 	// how many. Their images stay searched, so the faces do not come back.
 	ForgetFacesOf(ctx context.Context, personKey string) (int, error)
