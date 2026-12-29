@@ -174,12 +174,39 @@ func CitedPage(hit storage.ScoredEvent) (int, bool) {
 	return chunking.PageOf(hit.Event.Content, hit.Chunk.Start), true
 }
 
+// CitedInstant is when, in an audio, the part that hit matched starts (#59).
+// Like a page, only a matched chunk has one.
+//
+//	if instant, known := rag.CitedInstant(hit); known { ... }
+func CitedInstant(hit storage.ScoredEvent) (time.Duration, bool) {
+	starts := hit.Event.Audio().PartStarts
+	part := chunking.PageOf(hit.Event.Content, hit.Chunk.Start)
+	if hit.Chunk.End == 0 || part > len(starts) {
+		return 0, false
+	}
+	return starts[part-1], true
+}
+
+// clock writes an instant as a player shows it: 12:40, or 1:02:03.
+func clock(instant time.Duration) string {
+	seconds := int(instant.Seconds())
+	hours, minutes := seconds/3600, seconds/60%60
+	if hours == 0 {
+		return fmt.Sprintf("%d:%02d", minutes, seconds%60)
+	}
+	return fmt.Sprintf("%d:%02d:%02d", hours, minutes, seconds%60)
+}
+
 // chunkNote names the part of a long event; for files, with the file name,
-// since only the first chunk starts with it. A PDF's page says more than a
-// chunk's position, and the reader can open the file there.
+// since only the first chunk starts with it. A PDF's page, or an audio's
+// instant, says more than a chunk's position: the reader can open the file
+// there.
 func chunkNote(hit storage.ScoredEvent, wording NoteWording) string {
 	if page, known := CitedPage(hit); known {
 		return filepath.Base(hit.Event.File().Path) + ", " + fmt.Sprintf(wording.Page, page)
+	}
+	if instant, known := CitedInstant(hit); known {
+		return filepath.Base(hit.Event.File().Path) + ", " + clock(instant)
 	}
 	if hit.ChunkCount <= 1 {
 		return ""

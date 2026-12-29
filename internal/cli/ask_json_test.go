@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/rag"
@@ -130,5 +131,24 @@ func TestAskJSONLeavesOutThePageOfOtherEvents(t *testing.T) {
 	encoded, err := json.Marshal(answerReportOf(rag.Answer{Evidence: []storage.ScoredEvent{note}}).Evidence[0])
 	if err != nil || strings.Contains(string(encoded), `"page"`) {
 		t.Errorf("encoded = %s, %v", encoded, err)
+	}
+}
+
+func audioEvidence(content, phrase string) storage.ScoredEvent {
+	metadata := event.File{Path: "/voz/reuniao.m4a"}.Metadata()
+	maps.Copy(metadata, event.Audio{Status: event.AudioTranscribed, PartStarts: []time.Duration{0, 760 * time.Second}}.Metadata())
+	start := strings.Index(content, phrase)
+	return storage.ScoredEvent{Event: event.Event{Source: event.SourceFile, Content: content, Metadata: metadata},
+		Chunk: storage.Chunk{Start: start, End: start + len(phrase)}, ChunkCount: 2}
+}
+
+func TestAskJSONGivesTheInstantOfAnAudio(t *testing.T) {
+	content := "reuniao.m4a\nÁudio: bom dia\fo deploy é sexta"
+	for phrase, want := range map[string]string{"bom dia": `"instant_seconds":0`, "deploy": `"instant_seconds":760`} {
+		report := answerReportOf(rag.Answer{Evidence: []storage.ScoredEvent{audioEvidence(content, phrase)}})
+		encoded, err := json.Marshal(report.Evidence[0])
+		if err != nil || !strings.Contains(string(encoded), want) || strings.Contains(string(encoded), `"page"`) {
+			t.Errorf("%q: expected %s and no page, got %s (err %v)", phrase, want, encoded, err)
+		}
 	}
 }
