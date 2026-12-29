@@ -42,6 +42,17 @@ func TestSearchLexicalFindsTextAndIdentifiers(t *testing.T) {
 	}
 }
 
+// Regression (#127): "erro" did not find a screenshot showing "error:"
+// that the model had described as a "falha".
+func TestSearchLexicalFindsWordsByPrefix(t *testing.T) {
+	store := openTestStore(t)
+	mustSave(t, store, commitEvent("a", `falha na senha: error: deployment "api"`, "e5f6a7b8c9"), []float32{1, 0})
+	mustSave(t, store, commitEvent("b", "ferro de passar", "a1b2c3d4e5"), []float32{0, 1})
+	if got := lexicalUIDs(t, store, `"erro"*`); len(got) != 1 || got[0] != "a" {
+		t.Fatalf("expected only the text with error, got %v", got)
+	}
+}
+
 // Privacy: forget, an edit and reindex must leave no searchable terms.
 func TestDeletedTextIsNotSearchable(t *testing.T) {
 	store := openTestStore(t)
