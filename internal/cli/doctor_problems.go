@@ -25,6 +25,8 @@ var problemWordings = map[doctor.Problem]problemWording{
 		"is not a directory; `%s` expects a directory"),
 	doctor.ProblemNotGGUF: fixed("não é um modelo GGUF (download incompleto?); rode `go tool mage models` de novo",
 		"is not a GGUF model (incomplete download?); run `go tool mage models` again"),
+	doctor.ProblemNotONNX: fixed("não é um modelo ONNX (download incompleto?); rode `go tool mage faceModels` de novo",
+		"is not an ONNX model (incomplete download?); run `go tool mage faceModels` again"),
 	doctor.ProblemNotSQLite: fixed("não é um histórico do Chrome (History) nem do Firefox (places.sqlite)",
 		"is not a Chrome (History) or Firefox (places.sqlite) history"),
 	doctor.ProblemNotGitRepository: fixed("não é um repositório git (não tem .git)", "is not a git repository (no .git)"),
@@ -75,17 +77,19 @@ func withSetting(portuguese, english string) problemWording {
 	}
 }
 
-// The tasks that download the models; the speech model has its own, since most
-// people never turn audio on.
+// The tasks that download the models; the speech and face models have their
+// own, since most people never turn audio or faces on.
 const (
 	modelsTask       = "go tool mage models"
 	speechModelsTask = "go tool mage speechModels"
+	faceModelsTask   = "go tool mage faceModels"
 )
 
 // downloadTasks is what fetches each model file.
 var downloadTasks = map[doctor.Subject]string{
 	doctor.SubjectEmbeddingModel: modelsTask, doctor.SubjectGenerationModel: modelsTask, doctor.SubjectVisionProjector: modelsTask,
 	doctor.SubjectSpeechModel: speechModelsTask, doctor.SubjectSpeechProjector: speechModelsTask,
+	doctor.SubjectFaceDetector: faceModelsTask, doctor.SubjectFaceRecognizer: faceModelsTask,
 }
 
 func missingWording(finding doctor.Finding, language Language) string {

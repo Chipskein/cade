@@ -139,6 +139,25 @@ func TestSpeechModelCheckedOnlyWithAudioOn(t *testing.T) {
 	}
 }
 
+func TestFaceModelsCheckedOnlyWithFacesOn(t *testing.T) {
+	cfg := healthyConfig()
+	cfg.Faces = config.FacesConfig{DetectorPath: "/models/page.onnx", RecognizerPath: "/models/sface.onnx"}
+	install := healthyInstall().AddFile(cfg.Faces.DetectorPath, "<html>404").AddFile(cfg.Faces.RecognizerPath, "\x08\x06rest")
+	for _, finding := range Diagnose(install, configPath, cfg, currentDatabase(), Encryption{}) {
+		if finding.Subject == SubjectFaceDetector || finding.Subject == SubjectFaceRecognizer {
+			t.Fatalf("expected no face model check with faces off, got %+v", finding)
+		}
+	}
+	cfg.Sources.Faces = true
+	findings := Diagnose(install, configPath, cfg, currentDatabase(), Encryption{})
+	if got := findingFor(t, findings, SubjectFaceDetector, cfg.Faces.DetectorPath); got.Problem != ProblemNotONNX || got.Setting != "faces.detector_path" {
+		t.Errorf("a web page saved as the model = %+v", got)
+	}
+	if got := findingFor(t, findings, SubjectFaceRecognizer, cfg.Faces.RecognizerPath); got.Problem != ProblemNone {
+		t.Errorf("a good model = %+v", got)
+	}
+}
+
 func TestVisionProjectorPairingMismatchIsWarned(t *testing.T) {
 	cfg := healthyConfig()
 	cfg.Sources.Images = true

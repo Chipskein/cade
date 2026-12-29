@@ -21,6 +21,8 @@ const (
 	SubjectVisionProjector
 	SubjectSpeechModel
 	SubjectSpeechProjector
+	SubjectFaceDetector
+	SubjectFaceRecognizer
 	SubjectKeywordSearch
 	SubjectDatabase
 	SubjectSource
@@ -95,7 +97,7 @@ func Diagnose(fsys fs.FS, configPath string, cfg config.Config, database storage
 	if gates := checkThresholdCalibration(cfg, database); gates.Problem != ProblemNone {
 		findings = append(findings, gates)
 	}
-	// Only `ingest` with images or audio on loads these models; without them
+	// Only `ingest` with images, audio or faces on loads these models; without them
 	// a missing file is not a problem.
 	if cfg.Sources.Images {
 		findings = append(findings, checkVisionProjector(fsys, cfg, generation)...)
@@ -103,6 +105,10 @@ func Diagnose(fsys fs.FS, configPath string, cfg config.Config, database storage
 	if cfg.Sources.Audio {
 		findings = append(findings, checkModel(fsys, SubjectSpeechModel, "audio.model_path", cfg.Audio.ModelPath),
 			checkModel(fsys, SubjectSpeechProjector, "audio.projector_path", cfg.Audio.ProjectorPath))
+	}
+	if cfg.Sources.Faces {
+		findings = append(findings, checkFaceModel(fsys, SubjectFaceDetector, "faces.detector_path", cfg.Faces.DetectorPath),
+			checkFaceModel(fsys, SubjectFaceRecognizer, "faces.recognizer_path", cfg.Faces.RecognizerPath))
 	}
 	return append(findings, checkSources(fsys, cfg.Sources)...)
 }
