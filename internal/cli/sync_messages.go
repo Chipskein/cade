@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/chipskein/cade/internal/storage"
+	"github.com/chipskein/cade/internal/syncdata"
 	"github.com/chipskein/cade/internal/syncsession"
 )
 
@@ -49,21 +50,30 @@ func (env commandEnv) followSync(side syncsession.Side, other string) syncsessio
 	return side
 }
 
-func (env commandEnv) printSynced(result syncsession.Result) {
+// clearStatus erases the line followSync left on a terminal.
+func (env commandEnv) clearStatus() {
 	(&statusLine{out: env.stderr, visible: env.toolkit.StderrIsTerminal}).clear()
+}
+
+func (env commandEnv) printSynced(result syncsession.Result) {
+	env.clearStatus()
 	fmt.Fprintf(env.stdout, "%s: %s.\n", result.With.Label(), syncedCounts(result.Progress, env.language))
 }
 
 // syncedCounts is "12 eventos recebidos, 3 já conhecidos, 1 esquecido, 40 enviados".
 func syncedCounts(progress syncsession.Progress, language Language) string {
-	counts := language.count(progress.Received.Stored, receivedNoun)
-	if known := progress.Received.Known; known > 0 {
+	return receivedCounts(progress.Received, language) + ", " + language.count(progress.Sent, sentNoun)
+}
+
+func receivedCounts(received syncdata.Report, language Language) string {
+	counts := language.count(received.Stored, receivedNoun)
+	if known := received.Known; known > 0 {
 		counts += ", " + language.count(known, alreadyHereNoun)
 	}
-	if forgotten := progress.Received.Forgotten; forgotten > 0 {
+	if forgotten := received.Forgotten; forgotten > 0 {
 		counts += ", " + language.count(forgotten, forgottenByOther)
 	}
-	return counts + ", " + language.count(progress.Sent, sentNoun)
+	return counts
 }
 
 // syncError says what to do about a sync that stopped.

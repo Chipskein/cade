@@ -27,6 +27,9 @@ const (
 	syncEmbedCommand       = "embed"
 	syncStatusCommand      = "status"
 	syncNewIdentityCommand = "new-identity"
+	syncKeyCommand         = "key"
+	syncPackCommand        = "pack"
+	syncUnpackCommand      = "unpack"
 )
 
 func runSync(ctx context.Context, env commandEnv, args []string) error {
@@ -36,13 +39,16 @@ func runSync(ctx context.Context, env commandEnv, args []string) error {
 		syncEmbedCommand:       runSyncEmbed,
 		syncStatusCommand:      runSyncStatus,
 		syncNewIdentityCommand: runSyncNewIdentity,
+		syncKeyCommand:         runSyncKey,
+		syncPackCommand:        runSyncPack,
+		syncUnpackCommand:      runSyncUnpack,
 	}
 	if len(args) > 0 {
 		if command, found := commands[args[0]]; found {
 			return command(ctx, env, args[1:])
 		}
 	}
-	return fmt.Errorf(env.language.pick("use cade sync ssh <destino>, status, embed ou new-identity, recebido %q", "use cade sync ssh <destination>, status, embed or new-identity, got %q"), args)
+	return fmt.Errorf(env.language.pick("use cade sync ssh, pack, unpack, key, status, embed ou new-identity, recebido %q; veja `cade help`", "use cade sync ssh, pack, unpack, key, status, embed or new-identity, got %q; see `cade help`"), args)
 }
 
 // syncJob is the open database and what a sync needs to know of it.

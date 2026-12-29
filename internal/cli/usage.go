@@ -73,6 +73,10 @@ Comandos:
                                         sync.sources; --remote-command CMD se o cade não
                                         está no PATH de lá; --full pede tudo de novo
   sync answer                           o lado que responde, chamado pelo ssh
+  sync pack ARQUIVO [--to NOME]         o mesmo num arquivo cifrado, para um computador que
+                                        o ssh não alcança; --to manda só o que falta nele
+  sync unpack ARQUIVO                   guarda o que veio num pacote
+  sync key [--enter]                    mostra a chave dos pacotes, ou digita a do outro
   sync status                           seus outros computadores e a última troca
   sync embed                            calcula os vetores que não vieram na troca
   sync new-identity NOME                conserta um banco copiado do computador NOME
@@ -182,6 +186,10 @@ Commands:
                                         sync.sources; --remote-command CMD if cade is not
                                         in the PATH there; --full asks for everything again
   sync answer                           the side that answers, called by ssh
+  sync pack FILE [--to NAME]            the same in an encrypted file, for a computer ssh
+                                        does not reach; --to sends only what it lacks
+  sync unpack FILE                      stores what came in a package
+  sync key [--enter]                    shows the packages' key, or types the other's
   sync status                           your other computers and the last sync
   sync embed                            computes the vectors a sync did not bring
   sync new-identity NAME                repairs a database copied from the computer NAME
