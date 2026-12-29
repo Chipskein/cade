@@ -9,7 +9,7 @@
 
 [English](README.md) · **Português**
 
-`cade` é uma CLI local-first para o seu histórico pessoal de atividades: commits git, histórico do navegador, arquivos, PDFs, imagens, gravações de áudio e de vídeo e mensagens do Microsoft Teams, consultados por período ou em linguagem natural. Tudo roda na sua máquina (SQLite + sqlite-vec + llama.cpp) — veja [PRIVACY.pt-BR.md](PRIVACY.pt-BR.md).
+`cade` é uma CLI local-first para o seu histórico pessoal de atividades: commits git, histórico do navegador, arquivos, PDFs, imagens, gravações de áudio e de vídeo e mensagens do Microsoft Teams, consultados por período ou em linguagem natural. Tudo roda na sua máquina (SQLite + sqlite-vec + llama.cpp), e o `cade sync` junta os seus próprios computadores quando você pede — veja [PRIVACY.pt-BR.md](PRIVACY.pt-BR.md).
 
 ## Instalação
 
@@ -42,6 +42,7 @@ Opcional: instale o [`chafa`](https://github.com/hpjansson/chafa) para ver uma p
 | rostos em fotos | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
 | prévia de imagens (`chafa`) | ✓ testado | deve funcionar (`pkg install chafa`) | deve funcionar (Homebrew) | deve funcionar (scoop) |
 | banco cifrado (`cade encrypt`) | ✓ testado (`systemd-creds`, systemd 256+; senão, frase-senha) | frase-senha, não testado | Keychain, não testado | DPAPI, testado no wine |
+| vários computadores (`cade sync`) | ✓ testado (dois bancos numa máquina só) | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
 
 Linux x86-64 é o alvo principal de CI e releases. O macOS em Apple Silicon (Metal) tem um arquivo de release experimental, compilado e testado só nos Macs do GitHub ([#53](https://github.com/Chipskein/cade/issues/53)). O FreeBSD amd64 compila do código-fonte, em CPU ou na GPU pelo Vulkan ([#101](https://github.com/Chipskein/cade/issues/101)), sem CI; foi testado no FreeBSD 15.1. O Windows x86-64 (CPU, MinGW) tem um zip experimental, compilado e testado só nas máquinas Windows do GitHub e no wine ([#54](https://github.com/Chipskein/cade/issues/54)).
 
@@ -64,6 +65,7 @@ cade faces name "Ana" foto.jpg   # com sources.faces: diz de quem é o rosto; o 
 cade ask "em que fotos a Ana aparece?"
 cade compact            # depois de um forget grande: devolve o espaço dos vetores apagados
 cade encrypt            # opt-in: cifra o banco e mostra a chave de recuperação
+cade sync ssh usuario@desktop   # junta o que os seus dois computadores guardam; também pela rede local, ou num arquivo cifrado
 cade export > cade.jsonl     # tudo o que o cade guarda, um evento por linha
 ```
 
@@ -113,10 +115,10 @@ Cited sources:
 
 | | |
 |---|---|
-| [Configuração](docs/CONFIGURATION.pt-BR.md) | Todos os campos de config, comportamento da ingestão de arquivos, como a busca funciona, configuração do Teams, outros aplicativos por schemas de IndexedDB, criptografia do banco, ingestão em segundo plano e agendada. |
+| [Configuração](docs/CONFIGURATION.pt-BR.md) | Todos os campos de config, comportamento da ingestão de arquivos, como a busca funciona, configuração do Teams, outros aplicativos por schemas de IndexedDB, criptografia do banco, sincronização de vários computadores, ingestão em segundo plano e agendada. |
 | [Casos de uso](docs/USECASES.md) | Padrões de consulta e fluxos de trabalho práticos. |
 | [Arquitetura](docs/ARCHITECTURE.md) | Como o código está organizado e como os componentes interagem. |
-| [Benchmarks](docs/BENCHMARKS.pt-BR.md) | Latência de busca, qualidade da recuperação e custo de descrever imagens, transcrever áudios, ler vídeos e achar rostos. |
+| [Benchmarks](docs/BENCHMARKS.pt-BR.md) | Latência de busca, qualidade da recuperação e custo de descrever imagens, transcrever áudios, ler vídeos, achar rostos e sincronizar computadores. |
 | [Desenvolvimento](docs/DEVELOPMENT.pt-BR.md) | Alvos de build, variáveis de ambiente, CI. |
 | [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.pt-BR.md) | O que está planejado e o que mudou. |
 

@@ -266,6 +266,78 @@ cade decrypt   # back to plain text; removes the key from the vault
 - **Copies:** `cade encrypt` and `cade decrypt` take a full copy first (`cade.db.before-encrypt-*`, encrypted; `cade.db.before-decrypt-*`, plain), need free space for two copies of the database, and hold the ingestion lock while they run. Copies from before `cade encrypt` stay in plain text: it lists them, `cade doctor` warns while any is left, and `cade forget --backups` deletes them.
 - **Before the first ingestion,** `cade encrypt` creates the database already encrypted, so nothing is ever written in plain text.
 
+## Several computers
+
+`cade sync` joins what your computers keep ([#124](https://github.com/Chipskein/cade/issues/124)). Afterwards each database answers `ask` by itself, with the others turned off. What leaves the machine, and what protects it on the way, is in [PRIVACY](../PRIVACY.md#several-computers); the cost is in [BENCHMARKS](BENCHMARKS.md#syncing-computers-124).
+
+First choose, in the `config.json` of **each** computer, the sources it sends. With none, it only receives:
+
+```json
+{ "sync": { "sources": ["git", "file"], "computer_name": "notebook" } }
+```
+
+Then use whichever way fits:
+
+| When | Command |
+|---|---|
+| the other computer answers SSH | `cade sync ssh user@desktop` |
+| both are on the same local network | `cade sync lan` |
+| they never meet | `cade sync pack` and `cade sync unpack`, with a file |
+
+All three send only what changed since the last sync. If one is cut short, what arrived is kept, and running it again goes on from there. `ssh` and `lan` go both ways at once; a package goes one way. A sync and an `ingest` do not run at the same time on a computer: whichever comes second stops and says so.
+
+### Through SSH
+
+```sh
+cade sync ssh user@desktop
+cade sync ssh user@desktop --remote-command '~/.local/bin/cade'   # when cade is not in the PATH of an SSH session
+```
+
+- **It runs your `ssh`,** with your `~/.ssh/config`, keys and `known_hosts`, and calls `cade sync answer` on the other side. Only the other computer needs an SSH server.
+- **To allow a key to sync and nothing else,** put this in the `~/.ssh/authorized_keys` of the computer that answers, in one line: `restrict,command="/home/you/.local/bin/cade sync answer" ssh-ed25519 AAAA…`
+- **With the other database encrypted,** its vault is tried first. If the vault does not open in an SSH session, cade asks for the recovery key here and sends it inside the SSH connection.
+
+### On the local network
+
+```sh
+# once, to pair
+cade sync lan pair                    # on one: shows its addresses and a code, good for 5 minutes
+cade sync lan pair 192.168.0.10       # on the other: asks for the code
+
+# to sync
+cade sync lan listen                  # on one: answers the paired computers until Ctrl-C
+cade sync lan desktop                 # on the other: the name of the one that is listening
+cade sync lan desktop --at 192.168.0.23   # when its address changed
+cade sync lan unpair desktop
+```
+
+- **Port 47124/TCP,** or the one in `--port`. A firewall on the computer that listens has to allow it; Windows asks on the first time.
+- **Addresses only, by number:** names are not resolved, and an address outside the local network is refused.
+
+### With a file
+
+```sh
+cade sync key                   # on one: shows the key of the packages, created on first use
+cade sync key --enter           # on the other, once: types that key
+cade sync pack changes.cade     # writes the encrypted file
+cade sync unpack changes.cade   # on the other computer
+```
+
+- **The first package holds everything** in `sync.sources`. After one comes back from the other computer, `--to NAME` packs only what that computer lacks.
+- **A damaged file, or one made with another key, is refused whole.** Unpacking the same file twice changes nothing.
+
+### After a sync
+
+- **A file from another computer** appears with that computer's name: `notebook:/home/you/notes.md`. The same path on two computers is two events. Ingestion never marks another computer's files as deleted.
+- **The same commit or message on both** is one event. A commit keeps the repository path of the computer it was first stored from.
+- **Vectors come along** when both use the same embedding model. Otherwise they are computed here at the end; `cade sync embed` goes on if that is interrupted. On the computer that answers, it runs in the background and writes to `ingest.log`.
+- **`cade sync status`** lists the computers, when each last synced and what this one sends. `cade doctor` shows it too.
+- **`--full`** (`ssh` and `lan`) asks the other side for everything again.
+- **Forgetting:** `cade forget --uid`, `--match` and `--person` reach the other computers on their next sync. `cade forget SOURCE` is for this computer only, unless you add `--everywhere` ([PRIVACY](../PRIVACY.md#forgetting-on-every-computer)).
+- **Faces** go only with `sync.faces` on in both computers and `"file"` in `sync.sources`. When the two name a face differently, the latest answer stays. `cade faces forget` is for this computer only.
+- **A newer cade** on the other side is refused before anything is stored: update this one.
+- **A database copied from another computer** has that one's identity, and the two refuse to sync. On the computer that received the copy, run `cade sync new-identity NAME`, with the name of the original: the files in it become that computer's, the faces found in them are deleted here, and the next `cade ingest file` reads this one's.
+
 ## Keeping the models loaded for `ask`
 
 Each `cade ask` loads both models and frees them at the end. `cade daemon` keeps them loaded between questions:
