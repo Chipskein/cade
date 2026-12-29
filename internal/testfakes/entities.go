@@ -28,7 +28,7 @@ func (f *FakeEventStore) EntitiesOfEvent(_ context.Context, uid string) ([]stora
 	for _, ref := range entity.RefsOf(f.Events[index]) {
 		links = append(links, storage.EntityLink{Entity: f.storedEntity(ref), Role: ref.Role})
 	}
-	return links, f.FailWith
+	return append(links, f.appearing(f.Events[index])...), f.FailWith
 }
 
 // EventsOfEntity lists the events referring to the entity, oldest first.
