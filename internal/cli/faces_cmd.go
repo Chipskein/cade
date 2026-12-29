@@ -16,6 +16,8 @@ const (
 	facesShowCommand    = "show"
 	facesNameCommand    = "name"
 	facesSimilarCommand = "similar"
+	facesReviewCommand  = "review"
+	facesForgetCommand  = "forget"
 )
 
 // similarFacesShown fills a screen; the closest come first.
@@ -29,11 +31,13 @@ func runFaces(ctx context.Context, env commandEnv, args []string) error {
 		facesShowCommand:    runFacesShow,
 		facesNameCommand:    runFacesName,
 		facesSimilarCommand: runFacesSimilar,
+		facesReviewCommand:  runFacesReview,
+		facesForgetCommand:  runFacesForget,
 	}
 	command, found := commands[args[0]]
 	if !found {
-		return fmt.Errorf(env.language.pick("use cade faces, ou cade faces show, name ou similar, recebido %q",
-			"use cade faces, or cade faces show, name or similar, got %q"), args[0])
+		return fmt.Errorf(env.language.pick("use cade faces, ou cade faces show, name, similar, review ou forget, recebido %q",
+			"use cade faces, or cade faces show, name, similar, review or forget, got %q"), args[0])
 	}
 	return command(ctx, env, args[1:])
 }

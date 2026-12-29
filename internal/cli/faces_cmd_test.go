@@ -135,3 +135,9 @@ func TestFacesRefusesAnUnknownCommand(t *testing.T) {
 		t.Error("show without a photo must fail")
 	}
 }
+
+func TestPercentOfUnrelatedFacesIsZero(t *testing.T) {
+	if percentOf(-0.4) != 0 || percentOf(0.8) != 80 {
+		t.Errorf("percents = %v and %v", percentOf(-0.4), percentOf(0.8))
+	}
+}

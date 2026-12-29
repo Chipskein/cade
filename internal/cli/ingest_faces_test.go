@@ -33,7 +33,7 @@ func facesWorld(t *testing.T, facesOn bool) *fakeWorld {
 	world.cfg.Sources.Directories = []string{"/home/ana/fotos"}
 	world.describer = &testfakes.FakeImageDescriber{Reply: "Description: uma foto"}
 	world.faceFinder = &testfakes.FakeFaceFinder{ByShade: map[uint8][]face.Face{
-		1: {testfakes.FaceToward(1)}, 2: {testfakes.FaceToward(0.8), testfakes.FaceToward(0)}}}
+		1: {testfakes.FaceToward(1)}, 2: {testfakes.FaceToward(0.8), testfakes.FaceToward(-1)}}}
 	addImage(t, world, portraitPath, 1)
 	addImage(t, world, partyPath, 2)
 	addImage(t, world, beachPath, 3)

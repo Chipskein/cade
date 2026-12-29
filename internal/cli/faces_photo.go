@@ -175,7 +175,8 @@ func nameSuffix(person string) string {
 	return "  " + person
 }
 
-func percentOf(share float64) float64 { return 100 * share }
+// percentOf shows a similarity below 0, of unrelated faces, as 0.
+func percentOf(share float64) float64 { return 100 * max(share, 0) }
 
 // pictureThirds divides a photo to say where a face is in words.
 const pictureThirds = 3
