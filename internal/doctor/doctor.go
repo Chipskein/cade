@@ -19,6 +19,8 @@ const (
 	SubjectEmbeddingModel
 	SubjectGenerationModel
 	SubjectVisionProjector
+	SubjectSpeechModel
+	SubjectSpeechProjector
 	SubjectKeywordSearch
 	SubjectDatabase
 	SubjectSource
@@ -93,10 +95,14 @@ func Diagnose(fsys fs.FS, configPath string, cfg config.Config, database storage
 	if gates := checkThresholdCalibration(cfg, database); gates.Problem != ProblemNone {
 		findings = append(findings, gates)
 	}
-	// Only `ingest` with images on loads the projector; without them a
-	// missing file is not a problem.
+	// Only `ingest` with images or audio on loads these models; without them
+	// a missing file is not a problem.
 	if cfg.Sources.Images {
 		findings = append(findings, checkVisionProjector(fsys, cfg, generation)...)
+	}
+	if cfg.Sources.Audio {
+		findings = append(findings, checkModel(fsys, SubjectSpeechModel, "audio.model_path", cfg.Audio.ModelPath),
+			checkModel(fsys, SubjectSpeechProjector, "audio.projector_path", cfg.Audio.ProjectorPath))
 	}
 	return append(findings, checkSources(fsys, cfg.Sources)...)
 }

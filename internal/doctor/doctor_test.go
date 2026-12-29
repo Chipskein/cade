@@ -122,6 +122,23 @@ func TestVisionProjectorCheckedOnlyWithImagesOn(t *testing.T) {
 	}
 }
 
+func TestSpeechModelCheckedOnlyWithAudioOn(t *testing.T) {
+	cfg := healthyConfig()
+	cfg.Audio.ModelPath, cfg.Audio.ProjectorPath = "/models/absent-asr.gguf", "/models/absent-asr-mmproj.gguf"
+	for _, finding := range Diagnose(healthyInstall(), configPath, cfg, currentDatabase(), Encryption{}) {
+		if finding.Subject == SubjectSpeechModel || finding.Subject == SubjectSpeechProjector {
+			t.Fatalf("expected no speech model check with audio off, got %+v", finding)
+		}
+	}
+	cfg.Sources.Audio = true
+	findings := Diagnose(healthyInstall(), configPath, cfg, currentDatabase(), Encryption{})
+	model := findingFor(t, findings, SubjectSpeechModel, cfg.Audio.ModelPath)
+	projector := findingFor(t, findings, SubjectSpeechProjector, cfg.Audio.ProjectorPath)
+	if model.Problem != ProblemMissing || model.Setting != "audio.model_path" || projector.Problem != ProblemMissing || projector.Setting != "audio.projector_path" {
+		t.Fatalf("expected both missing files reported with audio on, got %+v and %+v", model, projector)
+	}
+}
+
 func TestVisionProjectorPairingMismatchIsWarned(t *testing.T) {
 	cfg := healthyConfig()
 	cfg.Sources.Images = true

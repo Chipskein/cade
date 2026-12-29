@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"path"
-	"slices"
 
 	"github.com/chipskein/cade/internal/dbkey"
 	"github.com/chipskein/cade/internal/doctor"
@@ -76,12 +75,22 @@ func withSetting(portuguese, english string) problemWording {
 	}
 }
 
-// downloadedModels are the files `go tool mage models` fetches.
-var downloadedModels = []doctor.Subject{doctor.SubjectEmbeddingModel, doctor.SubjectGenerationModel, doctor.SubjectVisionProjector}
+// The tasks that download the models; the speech model has its own, since most
+// people never turn audio on.
+const (
+	modelsTask       = "go tool mage models"
+	speechModelsTask = "go tool mage speechModels"
+)
+
+// downloadTasks is what fetches each model file.
+var downloadTasks = map[doctor.Subject]string{
+	doctor.SubjectEmbeddingModel: modelsTask, doctor.SubjectGenerationModel: modelsTask, doctor.SubjectVisionProjector: modelsTask,
+	doctor.SubjectSpeechModel: speechModelsTask, doctor.SubjectSpeechProjector: speechModelsTask,
+}
 
 func missingWording(finding doctor.Finding, language Language) string {
-	if slices.Contains(downloadedModels, finding.Subject) {
-		return fmt.Sprintf(language.pick("não existe; rode `go tool mage models` ou ajuste `%s`", "does not exist; run `go tool mage models` or set `%s`"), finding.Setting)
+	if task, downloaded := downloadTasks[finding.Subject]; downloaded {
+		return fmt.Sprintf(language.pick("não existe; rode `%s` ou ajuste `%s`", "does not exist; run `%s` or set `%s`"), task, finding.Setting)
 	}
 	return fmt.Sprintf(language.pick("não existe; corrija ou remova de `%s`", "does not exist; fix it or remove it from `%s`"), finding.Setting)
 }
