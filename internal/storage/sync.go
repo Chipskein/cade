@@ -40,11 +40,13 @@ func StreamOf(source event.Source) ChangeStream {
 const EverythingAgain int64 = -1
 
 // ChangeRequest asks for the changes of Stream after position After, for the
-// computer whose id is For: what came from it is left out.
+// computer whose id is For: what came from it is left out, unless Again says it
+// lost what it had.
 type ChangeRequest struct {
 	Stream ChangeStream
 	After  int64
 	For    string
+	Again  bool
 	Limit  int
 }
 
@@ -69,6 +71,8 @@ type FileOrigin struct {
 // with it, so nothing a model derived is derived twice.
 type SyncedEvent struct {
 	Event event.Event
+	// Change is the position of its last write on the computer sending it.
+	Change int64
 	// Origin is set for files only.
 	Origin          FileOrigin
 	Representations []OwnedRepresentation
@@ -110,4 +114,43 @@ type ChangeReader interface {
 	//
 	//	page, err := store.Changes(ctx, storage.ChangeRequest{Stream: "git", For: peer, Limit: 200})
 	Changes(ctx context.Context, request ChangeRequest) (ChangePage, error)
+}
+
+// Receipt is how a stored event got here: Change is its position on the
+// computer From, both zero once it was written here, and FileVersion the
+// version of a file of another computer.
+type Receipt struct {
+	From        string
+	Change      int64
+	FileVersion int64
+}
+
+// SyncBatch stores what another computer sent in one transaction, together
+// with the position it leads to: an interrupted sync never remembers having
+// received what it did not store.
+type SyncBatch interface {
+	StoredEvent(ctx context.Context, uid string) (event.Event, bool, error)
+	IsForgotten(ctx context.Context, uid string) (bool, error)
+	// ReceiptOf says how the stored event uid got here.
+	ReceiptOf(ctx context.Context, uid string) (Receipt, error)
+	// SaveSynced stores synced in place of what has its UID, as received from
+	// the computer whose id is from. A representation already stored stays if
+	// Representation.Supersedes says so.
+	SaveSynced(ctx context.Context, synced SyncedEvent, from string) error
+	// ForgetSynced erases an event the user forgot on the computer from and
+	// remembers it, stored here or not. uid is the event's UID here.
+	ForgetSynced(ctx context.Context, uid string, gone ForgottenEvent, from string) (bool, error)
+	// SetReceived records the position reached in a stream of from.
+	SetReceived(ctx context.Context, from string, stream ChangeStream, change int64) error
+	Commit() error
+	Rollback() error
+}
+
+// ChangeWriter stores what another computer sent.
+type ChangeWriter interface {
+	BeginSync(ctx context.Context) (SyncBatch, error)
+	// FinishSync erases from the disk what the batches forgot or replaced.
+	FinishSync(ctx context.Context, forgotten int) error
+	// Received is how far each stream of a computer was received.
+	Received(ctx context.Context, from string) (map[ChangeStream]int64, error)
 }

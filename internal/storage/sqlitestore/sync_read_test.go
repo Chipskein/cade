@@ -50,7 +50,7 @@ func TestChangesLeaveOutWhatCameFromTheComputerAsking(t *testing.T) {
 	if page := changesOf(t, store, storage.ChangeRequest{Stream: "git", For: "q", Limit: 5}); len(page.Events) != 1 {
 		t.Fatalf("expected it passed on to a third computer, got %+v", page.Events)
 	}
-	if page := changesOf(t, store, storage.ChangeRequest{Stream: "git", After: storage.EverythingAgain, For: "p", Limit: 5}); len(page.Events) != 1 {
+	if page := changesOf(t, store, storage.ChangeRequest{Stream: "git", After: storage.EverythingAgain, Again: true, For: "p", Limit: 5}); len(page.Events) != 1 {
 		t.Fatalf("expected everything for a computer that lost it, got %+v", page.Events)
 	}
 }

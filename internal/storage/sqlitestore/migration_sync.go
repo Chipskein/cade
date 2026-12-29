@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS sync_cursors (
 CREATE TABLE IF NOT EXISTS event_changes (
 	seq           INTEGER PRIMARY KEY AUTOINCREMENT,
 	event_id      INTEGER NOT NULL UNIQUE REFERENCES events(id) ON DELETE CASCADE,
-	received_from TEXT    NOT NULL DEFAULT '' -- the computer it came from, which already has it
+	received_from TEXT    NOT NULL DEFAULT '', -- the computer it came from, which already has it
+	received_seq  INTEGER NOT NULL DEFAULT 0   -- its number there
 )`, `
 CREATE TABLE IF NOT EXISTS forget_changes (
 	seq           INTEGER PRIMARY KEY AUTOINCREMENT,

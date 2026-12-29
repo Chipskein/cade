@@ -67,7 +67,7 @@ func (s *Store) Changes(ctx context.Context, request storage.ChangeRequest) (sto
 
 // withoutEcho leaves out what came from the computer asking, unless it asks
 // for everything again, having lost it.
-const withoutEcho = ` AND (received_from <> ? OR ? = -1)` // storage.EverythingAgain
+const withoutEcho = ` AND (received_from <> ? OR ?)`
 
 func (s *Store) forgottenChanges(ctx context.Context, request storage.ChangeRequest) (storage.ChangePage, error) {
 	self, err := s.InstallationID(ctx)
@@ -75,7 +75,7 @@ func (s *Store) forgottenChanges(ctx context.Context, request storage.ChangeRequ
 		return storage.ChangePage{}, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT seq, source, computer, origin_uid FROM forget_changes WHERE seq > ?`+withoutEcho+` ORDER BY seq LIMIT ?`,
-		request.After, request.For, request.After, request.Limit)
+		request.After, request.For, request.Again, request.Limit)
 	if err != nil {
 		return storage.ChangePage{}, fmt.Errorf("read the events forgotten after change %d: %w", request.After, err)
 	}
@@ -124,7 +124,7 @@ func (s *Store) eventChanges(ctx context.Context, request storage.ChangeRequest)
 func (s *Store) changedEvents(ctx context.Context, request storage.ChangeRequest) ([]changedEvent, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+eventColumns+`, events.id, seq FROM event_changes JOIN events ON events.id = event_id
 		WHERE seq > ? AND events.source = ?`+withoutEcho+` ORDER BY seq LIMIT ?`,
-		request.After, string(request.Stream), request.For, request.After, request.Limit)
+		request.After, string(request.Stream), request.For, request.Again, request.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("read the %s events after change %d: %w", request.Stream, request.After, err)
 	}
@@ -141,7 +141,7 @@ func (s *Store) changedEvents(ctx context.Context, request storage.ChangeRequest
 }
 
 func (s *Store) syncedEvent(ctx context.Context, self string, change changedEvent) (storage.SyncedEvent, error) {
-	synced := storage.SyncedEvent{Event: change.event}
+	synced := storage.SyncedEvent{Event: change.event, Change: change.seq}
 	var err error
 	if synced.Representations, err = s.representationsShownBy(ctx, change.eventID); err != nil {
 		return storage.SyncedEvent{}, err
