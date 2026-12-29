@@ -146,20 +146,28 @@ func evidenceText(hit storage.ScoredEvent) string {
 }
 
 // EvidenceNote joins what a source line adds to the event: whether it gives
-// the assistant orders, which chunk of a long event matched and how many
-// repeats were folded, e.g. "arquitetura.md, trecho 7 de 20; 3 versões,
+// the assistant orders, which chunk of a long event matched, who appears in its
+// picture and how many repeats were folded, e.g. "arquitetura.md, trecho 7 de 20; 3 versões,
 // última em …". The prompt uses PromptWording; the CLI's sources list, the
 // user's language.
 //
 //	note := rag.EvidenceNote(hit, time.Local, rag.EnglishWording)
 func EvidenceNote(hit storage.ScoredEvent, location *time.Location, wording NoteWording) string {
 	var notes []string
-	for _, note := range []string{untrustedMark(hit.Event, wording), chunkNote(hit, wording), RepeatNote(hit, location, wording)} {
+	for _, note := range []string{untrustedMark(hit.Event, wording), chunkNote(hit, wording), appearingNote(hit, wording), RepeatNote(hit, location, wording)} {
 		if note != "" {
 			notes = append(notes, note)
 		}
 	}
 	return strings.Join(notes, "; ")
+}
+
+// appearingNote names the people the user confirmed in the picture.
+func appearingNote(hit storage.ScoredEvent, wording NoteWording) string {
+	if len(hit.Appearing) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(wording.Appearing, strings.Join(hit.Appearing, ", "))
 }
 
 // CitedPage is the page of a PDF that hit matched (#108). Only a matched chunk

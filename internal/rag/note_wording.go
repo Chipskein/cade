@@ -4,7 +4,8 @@ import "github.com/chipskein/cade/internal/event"
 
 // NoteWording words the notes of a source line (EvidenceNote). Format
 // verbs: Chunk takes the chunk's position and count; Page the page number;
-// Repeat the count, the noun and the latest time.
+// Repeat the count, the noun and the latest time;
+// Appearing the names of the people in the picture.
 type NoteWording struct {
 	Untrusted    string
 	Chunk        string
@@ -12,6 +13,7 @@ type NoteWording struct {
 	Repeat       string
 	RepeatNouns  map[event.Source]string
 	OtherRepeats string
+	Appearing    string
 }
 
 // PromptWording is what the model reads: the prompt is in Portuguese and
@@ -24,6 +26,7 @@ var PromptWording = NoteWording{
 	Repeat:       "%d %s, última em %s",
 	RepeatNouns:  map[event.Source]string{event.SourceBrowser: "visitas", event.SourceFile: "versões"},
 	OtherRepeats: "ocorrências",
+	Appearing:    "quem aparece: %s",
 }
 
 // EnglishWording is the sources list shown to an English-speaking user.
@@ -34,4 +37,5 @@ var EnglishWording = NoteWording{
 	Repeat:       "%d %s, latest on %s",
 	RepeatNouns:  map[event.Source]string{event.SourceBrowser: "visits", event.SourceFile: "versions"},
 	OtherRepeats: "occurrences",
+	Appearing:    "who appears: %s",
 }
