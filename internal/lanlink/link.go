@@ -192,7 +192,7 @@ func (l *Listener) letIn(ctx context.Context, plain net.Conn, trusted func([]byt
 	if err != nil {
 		return nil, errors.Join(err, plain.Close())
 	}
-	conn, err := introduce(ctx, tls.Server(plain, l.link.Identity.tlsConfig(trusted)), from)
+	conn, err := l.recognize(ctx, plain, from, trusted)
 	if err != nil {
 		return nil, err
 	}
@@ -200,4 +200,19 @@ func (l *Listener) letIn(ctx context.Context, plain net.Conn, trusted func([]byt
 		return nil, errors.Join(fmt.Errorf("welcome %s: %w", from, err), conn.Close())
 	}
 	return conn, nil
+}
+
+// recognize is introduce for a caller, who must pass trusted. A handshake
+// cancelled meanwhile reports only that, so the verdict is kept apart.
+func (l *Listener) recognize(ctx context.Context, plain net.Conn, from netip.Addr, trusted func([]byte) bool) (*Conn, error) {
+	var stranger bool
+	judge := func(public []byte) bool {
+		stranger = !trusted(public)
+		return !stranger
+	}
+	conn, err := introduce(ctx, tls.Server(plain, l.link.Identity.tlsConfig(judge)), from)
+	if stranger {
+		return nil, errors.Join(ErrNotPaired, err)
+	}
+	return conn, err
 }

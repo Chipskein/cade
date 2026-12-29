@@ -83,6 +83,24 @@ func TestAnUnknownCallerIsRefused(t *testing.T) {
 	}
 }
 
+// Ending `cade sync lan listen` right then said the caller was no cade: the
+// handshake reports the cancellation in place of why it failed.
+func TestARefusalIsStillOneWhenTheListenerIsEnding(t *testing.T) {
+	caller, answerer := newLink(t, 1), newLink(t, 2)
+	listener, address := listening(t, answerer)
+	ctx, end := context.WithCancel(t.Context())
+	defer end()
+	go func() { _, _ = caller.Call(t.Context(), address, answerer.Identity.PublicKey()) }()
+	_, err := listener.Accept(ctx, func([]byte) bool {
+		end()
+		time.Sleep(20 * time.Millisecond) // lets the handshake see the end first
+		return false
+	})
+	if !errors.Is(err, ErrNotPaired) {
+		t.Fatalf("expected the caller refused as not paired, got %v", err)
+	}
+}
+
 func TestSomeoneElseAtTheAddressIsRefused(t *testing.T) {
 	caller, impostor, paired := newLink(t, 1), newLink(t, 2), newLink(t, 3)
 	listener, address := listening(t, impostor)
