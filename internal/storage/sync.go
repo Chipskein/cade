@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"time"
 
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/representation"
@@ -29,6 +30,17 @@ type ChangeStream string
 // ForgottenStream cannot be mistaken for a source, whose name is a file name
 // without extension.
 const ForgottenStream ChangeStream = "/forgotten"
+
+// EveryStream holds the position of the streams that have none of their own.
+const EveryStream ChangeStream = "/every"
+
+// PositionIn is stream's position among positions, 0 before any.
+func PositionIn(positions map[ChangeStream]int64, stream ChangeStream) int64 {
+	if position, named := positions[stream]; named {
+		return position
+	}
+	return positions[EveryStream]
+}
 
 // StreamOf is the stream of source's events.
 func StreamOf(source event.Source) ChangeStream {
@@ -153,4 +165,39 @@ type ChangeWriter interface {
 	FinishSync(ctx context.Context, forgotten int) error
 	// Received is how far each stream of a computer was received.
 	Received(ctx context.Context, from string) (map[ChangeStream]int64, error)
+}
+
+// SyncedComputer is another computer of the user this one has synced or
+// paired with.
+type SyncedComputer struct {
+	event.Computer
+	// Address and PublicKey are set once paired on the local network.
+	Address   string
+	PublicKey []byte
+	// LastSyncAt is zero before the first complete sync.
+	LastSyncAt time.Time
+}
+
+// ComputerIndex remembers the user's other computers.
+type ComputerIndex interface {
+	// Computers lists them by name.
+	Computers(ctx context.Context) ([]SyncedComputer, error)
+	// RecordSync notes a complete sync, and the computer's current name.
+	RecordSync(ctx context.Context, computer event.Computer, at time.Time) error
+	// Acknowledged is how far the computer to said it received each stream of
+	// this one, which RecordAcknowledged keeps.
+	Acknowledged(ctx context.Context, to string) (map[ChangeStream]int64, error)
+	RecordAcknowledged(ctx context.Context, to string, positions map[ChangeStream]int64) error
+	// RenumberChanges gives every change of stream a position after the one
+	// given. The computer from received more than this database ever wrote, so
+	// this one was restored from an older copy: what it lost is asked for
+	// again, and what it writes now is not taken for something already sent.
+	RenumberChanges(ctx context.Context, stream ChangeStream, after int64, from string) error
+}
+
+// SyncStore is what a sync needs of the database.
+type SyncStore interface {
+	ChangeReader
+	ChangeWriter
+	ComputerIndex
 }

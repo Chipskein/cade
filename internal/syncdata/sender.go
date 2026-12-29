@@ -38,7 +38,7 @@ func (s Sender) Send(ctx context.Context, wanted map[storage.ChangeStream]int64,
 	}
 	sent := 0
 	for _, stream := range streams {
-		if err := s.sendStream(ctx, stream, wanted[stream], write, &sent); err != nil {
+		if err := s.sendStream(ctx, stream, storage.PositionIn(wanted, stream), write, &sent); err != nil {
 			return sent, err
 		}
 	}

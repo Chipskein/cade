@@ -108,7 +108,7 @@ func (i *Importer) importBatch(ctx context.Context, batch storage.SyncBatch, nex
 // reach moves the position forward, never back and never over a gap: files can
 // arrive twice, late, or not at all.
 func (i *Importer) reach(ctx context.Context, batch storage.SyncBatch, position Position) error {
-	current := i.positions[position.Stream]
+	current := storage.PositionIn(i.positions, position.Stream)
 	if position.From > current || position.Change <= current {
 		return nil
 	}
