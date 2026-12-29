@@ -97,6 +97,9 @@ flowchart TD
         videoplan["ingest/videoplan<br/>quadros e fala antes do coletor (#60)"]
         framesample["framesample<br/>escolhe os quadros que mudam (#60)"]
         videofile["videofile<br/>mp4, mkv, webm → quadros e som (#60)"]
+        faceindex["faceindex<br/>rostos das fotos já gravadas (#23)"]
+        face["face<br/>YuNet e SFace: rostos e vetores (#23)"]
+        onnxgraph["onnxgraph<br/>executor de ONNX em Go puro (#23)"]
         ingestrun["ingestrun<br/>estado e trava do ingest (#41)"]
         pacing["pacing<br/>descanso dos modelos (#41)"]
         modeldaemon["modeldaemon<br/>modelos carregados entre<br/>perguntas (#109)"]
@@ -104,7 +107,7 @@ flowchart TD
 
     subgraph portas["Interfaces do núcleo"]
         llm["llm<br/>Embedder, Generator,<br/>StructuredGenerator, ImageDescriber,<br/>Transcriber"]
-        storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex, AudioTranscriptIndex,<br/>VideoIndex"]
+        storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex, AudioTranscriptIndex,<br/>VideoIndex, FaceIndex"]
         event["event<br/>Event"]
     end
 
@@ -180,6 +183,11 @@ flowchart TD
     videoplan --> imagecaption
     videoplan --> transcription
     videofile --> audiofile
+    cli --> faceindex
+    faceindex --> face
+    faceindex --> storage
+    face --> onnxgraph
+    face --> imagefile
     transcription --> llm
     imagecaption --> llm
     imagecaption --> storage
@@ -248,6 +256,12 @@ Com `sources.video` ligado, os vídeos (#60) entram nas duas etapas: os quadros 
 - **`framesample` descarta o quadro igual ao anterior** (menos de 2% de uma grade de 64×36 mudou) e, acima do orçamento, o que menos difere do vizinho. O limiar está calibrado em `difference_test.go`.
 - **O texto do evento** intercala quadros e fala na ordem do vídeo, com o separador de páginas; `video_part_starts_ms` guarda o começo de cada parte, e a citação lê dali.
 - **Um vídeo inalterado só é regravado se ganhar uma trilha sem perder a outra** (`ingest/video_advance.go`).
+
+Com `sources.faces` ligado, os rostos (#23) são uma etapa à parte, depois que os eventos foram gravados e o modelo de embedding saiu da memória. O `faceindex.Scanner` percorre as fotos do banco ainda não examinadas, então as ingeridas antes de ligar a opção entram sem `reindex`:
+
+- **Executor de ONNX próprio (`onnxgraph`):** o llama.cpp não lê ONNX, e os dois modelos usam só umas quinze operações. Uma operação desconhecida é erro ao carregar.
+- **A foto é posta em pé antes** (orientação EXIF, `imagefile.DecodeUpright`), porque o detector não acha um rosto deitado. As descrições não usam isso.
+- **O arquivo só vale se o SHA-256 ainda for o da `Image`;** uma foto trocada espera ser reingerida.
 
 ```mermaid
 sequenceDiagram
@@ -573,6 +587,9 @@ flowchart LR
     relations["relationships<br/>origem, relação, destino,<br/>evento de onde saiu"]
     reps["representations<br/>modalidade, tipo, modelo,<br/>revisão, conteúdo"]
     repvec["representation_vectors<br/>(sqlite-vec, int8)<br/>tipo"]
+    scans["face_scans<br/>fotos já examinadas,<br/>modelo"]
+    faces["faces<br/>posição, confiança,<br/>modelo, vetor"]
+    verdicts["face_verdicts<br/>rosto, pessoa,<br/>confirmado ou rejeitado"]
     files["file_modifications<br/>versões anteriores<br/>(data, tamanho)"]
     settings["store_settings<br/>embedding_model,<br/>embedding_dimensions"]
 
@@ -586,6 +603,8 @@ flowchart LR
     entities --> relations
     events --> relations
     entities --> reps --> repvec
+    entities --> scans --> faces --> verdicts
+    entities --> verdicts
 ```
 
 - **Pedaços por texto (#67):** eventos com o mesmo texto e a mesma fonte dividem um conjunto de `chunks`, vetores e entradas no `chunks_fts`; o evento chega a ele pelo `content_hash`. O conjunto é gravado com o primeiro evento do texto e apagado com o último (`releaseText` em `chunks.go`).
@@ -595,6 +614,7 @@ flowchart LR
 - **Entidades (#20):** o que vários eventos citam, uma linha por tipo e chave: uma pessoa pela `listing.NameKey` (as mesmas entradas do `event_people`, sem o título da conversa), um arquivo pelo caminho. `entity.RefsOf(ev)` deriva as entidades do evento; o `SaveEvent`, o `UpdateEvent` e a migração 15 usam a mesma função, então um banco migrado fica igual a um novo, e os coletores não sabem das entidades. O `forget` e uma edição apagam a entidade que fica sem evento (`entities.go`); `storage.EntityIndex` lê os dois sentidos. Uma entidade não tem datas: elas vêm dos eventos.
 - **Relações (#21):** `entity.RelationsOf(ev)` deriva as relações que o evento afirma entre as entidades dele; hoje, o autor de um commit `changed` cada arquivo do commit (o caminho do arquivo é o do repositório mais o do commit, o mesmo `File` da fonte de arquivos). Uma relação é única por origem, relação, destino e evento; a `confidence` fica NULL quando a fonte a afirma. Apagar o evento ou uma das entidades apaga a relação (`ON DELETE CASCADE`). `storage.RelationIndex` lista as relações de saída e de entrada e percorre vários saltos nos dois sentidos com uma CTE recursiva, até `MaxRelationHops` (3).
 - **Representações (#22):** o que um modelo derivou de uma entidade, uma por modalidade e tipo (`internal/representation`), com o modelo e a revisão que a escreveram. Hoje a descrição e o texto visível de uma imagem são representações da entidade `Image` (chave = SHA-256): o store as grava a partir de `event.Image()` ao gravar e editar o evento e guarda o evento sem elas (`event.WithoutImageText`); o texto do evento continua com a descrição, então a busca não muda. `DescribedImage` (reuso pelo hash) e `OutdatedImages` (`reindex --captions`) leem as representações, então o `imagecaption` não sabe da tabela. A transcrição de um áudio segue o mesmo caminho (#59): entidade `Audio` pelo SHA-256, papel `plays`, `event.WithoutTranscript`, `TranscribedAudio` e `OutdatedAudios`. Um vídeo (#60) usa as duas: os quadros descritos são entidades `Image` com o papel `video-frame`, a fala é a entidade `Audio` com o hash do arquivo, e a entidade `Video` (papel `records`) só serve para achar uma cópia pelo hash (`storage.VideoIndex`). O vetor de uma representação fica em `representation_vectors` (vec0, criada pelo primeiro vetor, com a dimensão dele); triggers o apagam junto com a representação ou quando o conteúdo muda, porque o vec0 não tem chave estrangeira. `storage.RepresentationIndex` grava, lista e busca por vetor.
+- **Rostos (#23):** as três tabelas saem em cascata com a entidade `Image`. O `face_scans` registra também a foto sem rosto e a que teve um rosto esquecido, e é por isso que ele não volta. Um rosto confirmado liga a `Person` a cada evento que mostra a foto (papel `appears`, relação `appears_in`); esses vínculos são refeitos a partir de `face_verdicts` quando o evento é regravado. A semelhança é o `vec_distance_cosine` sobre a tabela comum, sem índice vec0, que guardaria números apagados até o `compact`.
 - **Imagens fora de arquivos (#24):** uma mensagem do Teams guarda os endereços das imagens (`image_urls`); com imagens ligadas, o `ingest teams` lê os bytes do cache HTTP do perfil (`chromiumcache.ResponseBodies`), o `imagecaption.Planner.PlanImageBytes` os descreve pelo endereço, e a primeira imagem vira a `event.Image` da mensagem, que mostra a `Image` como um arquivo. Uma foto do WhatsApp só tem o nome do anexo: o store a liga (`shows`) à `Image` do arquivo de imagem guardado cujo caminho termina nesse nome, seja qual for gravado primeiro (`attachment_links.go`, migração 19).
 - **Nome lido do e-mail (#24):** com `ingest.names_from_email`, o pipeline grava em cada commit o `author_alias` (`listing.NameFromEmail`); o índice de pessoas e as entidades o tratam como autor, e o `ingest git` acerta os commits guardados quando a opção muda.
 - **Vizinhos no tempo (#21):** sem tabela. `timeline --around` e o `ask` leem os eventos da janela com `EventsBetween` (`timeline/around.go`, `rag/neighbors.go`).

@@ -63,7 +63,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 35 | [Busca em PDFs](#fase-35--busca-em-pdfs) | [#108](https://github.com/Chipskein/cade/issues/108) | feito | alto | médio |
 | 36 | [Busca em áudios pela transcrição](#fase-36--busca-em-áudios-pela-transcrição) | [#59](https://github.com/Chipskein/cade/issues/59) | feito | alto | alto |
 | 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | feito | médio | alto |
-| 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | a fazer | médio | alto |
+| 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | feito | médio | alto |
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | a fazer | pré-requisito do lançamento | baixo |
 | — | [A definir](#a-definir) | — | em aberto | — | — |
@@ -454,6 +454,7 @@ O processo da v0.1.0 continua:
 - **Problema:** a descrição de uma imagem diz o que ela mostra, não quem está nela. "Todas as imagens em que João aparece" não tem resposta.
 - **Mudança:** detecção e embedding de rostos como representações (fase 28). Uma pessoa é cadastrada a partir de imagens, e cada correspondência sugerida é confirmada ou rejeitada antes de virar a relação `Person` → `appears_in` → `Image` (fase 27). Precisa de outro runtime de inferência e de um modelo com licença compatível com a GPLv3. É dado biométrico: segue as [regras do PRIVACY](../PRIVACY.pt-BR.md#regras-para-dados-sensíveis-e-biométricos), com opt-in e um comando que apaga tudo.
 - **Aceite:** os critérios da issue; os rostos fora por padrão; `forget` cobrindo os rostos; PRIVACY com a seção de dados biométricos.
+- **Resultado** ([BENCHMARKS](BENCHMARKS.pt-BR.md#rostos)): YuNet (MIT) e SFace (Apache-2.0) num executor de ONNX próprio, em Go puro, com vetores ao menos 99,9% parecidos com os do OpenCV; de 0,2 a 0,6 s por foto na CPU, sem GPU. Os rostos ficam em tabelas próprias (migração 22), e não como representações, porque uma foto tem vários rostos e uma entidade guarda uma representação de cada tipo. O `cade faces` dá nome, sugere e apaga; o `ask` acha as fotos de quem foi confirmado, e o `go tool mage eval` não piorou. Ficaram de fora as imagens do Teams, os vídeos, as páginas de PDF e a troca dos modelos com as confirmações mantidas.
 
 ## Fase 39 — Modo daemon do `ask`
 
@@ -535,9 +536,9 @@ Os da [v0.2.0](https://github.com/Chipskein/cade/blob/v0.2.0/docs/ROADMAP.md#cri
 - [ ] recall, MRR e rejeição no teste ficam iguais ou melhores que o baseline da v0.2.0, em todos os tamanhos da curva de escala, e os casos novos de PDF, áudio e vídeo passam;
 - [x] a decisão sobre a criptografia do banco está no PRIVACY (fase 33);
 - [x] o `cade encrypt` (fase 33a) faz backup antes, tem teste de que o banco, o WAL e as cópias novas não têm texto legível, e o `doctor` avisa das cópias antigas em texto puro;
-- [ ] cada fonte nova (PDFs, áudios, vídeos, rostos) vem desligada por padrão, e o PRIVACY diz o que ela extrai e onde fica;
-- [ ] `forget` (por fonte, por evento e por pessoa) apaga as representações novas: texto de PDF, transcrições, quadros e rostos (teste de privacidade);
-- [ ] os rostos seguem as regras para dados biométricos do PRIVACY, com um comando que apaga todos;
+- [x] cada fonte nova (PDFs, áudios, vídeos, rostos) vem desligada por padrão, e o PRIVACY diz o que ela extrai e onde fica;
+- [x] `forget` (por fonte, por evento e por pessoa) apaga as representações novas: texto de PDF, transcrições, quadros e rostos (teste de privacidade);
+- [x] os rostos seguem as regras para dados biométricos do PRIVACY, com um comando que apaga todos;
 - [ ] cada runtime, modelo e biblioteca nova tem a licença compatível com a GPLv3 registrada no LICENSING, em EN e PT;
 - [ ] o custo por página, por minuto de áudio e por minuto de vídeo está no BENCHMARKS, em CPU e GPU, com o comando que o reproduz;
 - [ ] README, PRIVACY e CHANGELOG estão atualizados, em inglês e português;
