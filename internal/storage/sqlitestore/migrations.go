@@ -50,6 +50,7 @@ var schemaMigrations = []migration{
 	{version: 18, description: "image descriptions move from event metadata to representations", backup: true, apply: moveImageTexts},
 	{version: 19, description: "messages linked to the images they attach", apply: linkStoredAttachments},
 	{version: 20, description: "image texts, titles, message texts and file paths stored escaped, restored", backup: true, apply: restoreEscapedText},
+	{version: 21, description: "words of deleted events erased from the keyword indexes", apply: eraseWordsForgottenBefore},
 }
 
 func createForgottenEvents(ctx context.Context, tx *sql.Tx) error {

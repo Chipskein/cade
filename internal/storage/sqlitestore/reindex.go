@@ -145,12 +145,7 @@ func (s *Store) setting(ctx context.Context, key string) (string, error) {
 	return value, nil
 }
 
-// settingWriter is satisfied by both *sql.DB and *sql.Tx.
-type settingWriter interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-func putSetting(ctx context.Context, writer settingWriter, key, value string) error {
+func putSetting(ctx context.Context, writer statementRunner, key, value string) error {
 	_, err := writer.ExecContext(ctx, `INSERT INTO store_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
 	if err != nil {
 		return fmt.Errorf("write setting %q: %w", key, err)
