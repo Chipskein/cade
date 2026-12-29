@@ -27,7 +27,7 @@ var _ llm.Transcriber = (*AudioTranscriber)(nil)
 // LoadAudioTranscriber loads a speech model and its mmproj; both must come
 // from the same release. Call Close to release them.
 //
-//	transcriber, err := llamacpp.LoadAudioTranscriber(llamacpp.ModelOptions{Path: "Qwen3-ASR-0.6B-Q8_0.gguf", ContextTokens: 2048}, "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf")
+//	transcriber, err := llamacpp.LoadAudioTranscriber(llamacpp.ModelOptions{Path: "Qwen3-ASR-1.7B-Q8_0.gguf", ContextTokens: 2048}, "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf")
 func LoadAudioTranscriber(opts ModelOptions, projectorPath string) (*AudioTranscriber, error) {
 	generator, err := LoadGenerator(opts)
 	if err != nil {

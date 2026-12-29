@@ -45,7 +45,7 @@ type Listener struct {
 // NewListener transcribes audios of up to maxDuration as model, the file name
 // kept with each transcript.
 //
-//	listener := transcription.NewListener(audiofile.DecoderReader{}, load, "Qwen3-ASR-0.6B-Q8_0.gguf", 2*time.Hour, logger)
+//	listener := transcription.NewListener(audiofile.DecoderReader{}, load, "Qwen3-ASR-1.7B-Q8_0.gguf", 2*time.Hour, logger)
 //	defer listener.Close()
 func NewListener(reader audiofile.Reader, load Loader, model string, maxDuration time.Duration, logger *slog.Logger) *Listener {
 	return &Listener{reader: reader, load: load, model: model, maxDuration: maxDuration, logger: logger,

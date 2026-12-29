@@ -60,11 +60,11 @@ func (env commandEnv) askSources(prompt *initPrompt, home string, sources config
 		"\nRead the text of the PDFs in these folders, to find them by a sentence? [y/N]: "))
 	sources.Audio = len(sources.Directories) > 0 && prompt.confirm(language.pick(
 		"\nTranscrever os áudios (wav, mp3, flac, ogg, m4a) dessas pastas com um modelo local, para achá-los pelo que foi dito?\n"+
-			"A fala de outras pessoas também vai para o banco. Leva ~1 s por minuto de áudio com GPU e ~12 s em CPU,\n"+
-			"e pede um modelo de 1 GB (`go tool mage speechModels`). [s/N]: ",
+			"A fala de outras pessoas também vai para o banco. Leva ~2 s por minuto de áudio com GPU e ~26 s em CPU,\n"+
+			"e pede um modelo de 2,5 GB (`go tool mage speechModels`). [s/N]: ",
 		"\nTranscribe the audios (wav, mp3, flac, ogg, m4a) in these folders with a local model, to find them by what was said?\n"+
-			"What other people say goes into the database too. Takes ~1 s per minute of audio on a GPU and ~12 s on a CPU,\n"+
-			"and needs a 1 GB model (`go tool mage speechModels`). [y/N]: "))
+			"What other people say goes into the database too. Takes ~2 s per minute of audio on a GPU and ~26 s on a CPU,\n"+
+			"and needs a 2.5 GB model (`go tool mage speechModels`). [y/N]: "))
 	return sources
 }
 

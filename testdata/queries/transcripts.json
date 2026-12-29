@@ -1,6 +1,6 @@
 {
   "aves.wav": {
-    "model": "Qwen3-ASR-0.6B-Q8_0.gguf",
+    "model": "Qwen3-ASR-1.7B-Q8_0.gguf",
     "revision": 1,
     "parts": [
       {
@@ -10,7 +10,7 @@
     ]
   },
   "esqui.m4a": {
-    "model": "Qwen3-ASR-0.6B-Q8_0.gguf",
+    "model": "Qwen3-ASR-1.7B-Q8_0.gguf",
     "revision": 1,
     "parts": [
       {
@@ -20,12 +20,12 @@
     ]
   },
   "lecture.mp3": {
-    "model": "Qwen3-ASR-0.6B-Q8_0.gguf",
+    "model": "Qwen3-ASR-1.7B-Q8_0.gguf",
     "revision": 1,
     "parts": [
       {
         "start_ms": 0,
-        "text": "The governor's office said 19 of the injured were police officers. Aerosmith have canceled their remaining concerts on their tour. The internet combines elements of both mass and interpersonal communication. The ball who was married with two adult children did not leave a big impression on Miller, to whom the story was related. The cabbage juice changes color depending on how acidic, basic, alkaline the chemical is."
+        "text": "The governor's office and 19 of the injured police officers, Aerosmith, have canceled their remaining concerts on their tour. The Internet combines elements of both mass and interpersonal communication. Duval, who was married with two adult children, did not leave a big impression on Miller, to whom the story was related. The cabbage juice changes color depending on how acidic, basic, alkaline the chemical is."
       },
       {
         "start_ms": 26440,
@@ -34,12 +34,12 @@
     ]
   },
   "water.ogg": {
-    "model": "Qwen3-ASR-0.6B-Q8_0.gguf",
+    "model": "Qwen3-ASR-1.7B-Q8_0.gguf",
     "revision": 1,
     "parts": [
       {
         "start_ms": 0,
-        "text": "In some areas, boiling water for a minute is enough, and others several minutes are needed."
+        "text": "In some areas, boiling water for a minute is enough, and in others, several minutes are needed."
       }
     ]
   }

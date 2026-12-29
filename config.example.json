@@ -38,8 +38,8 @@
     "context_tokens": 2048
   },
   "audio": {
-    "model_path": "~/.local/share/cade/models/Qwen3-ASR-0.6B-Q8_0.gguf",
-    "projector_path": "~/.local/share/cade/models/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+    "model_path": "~/.local/share/cade/models/Qwen3-ASR-1.7B-Q8_0.gguf",
+    "projector_path": "~/.local/share/cade/models/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
     "context_tokens": 1024,
     "threads": 0,
     "gpu_layers": -1

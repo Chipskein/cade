@@ -32,9 +32,9 @@ const (
 	generationModelURL = qwen35URL + "/Qwen3.5-2B-Q4_K_M.gguf"
 	visionProjectorURL = qwen35URL + "/mmproj-F16.gguf"
 	rerankerModelURL   = "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/main/bge-reranker-v2-m3-Q4_K_M.gguf"
-	qwen3ASRURL        = "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main"
-	speechModelURL     = qwen3ASRURL + "/Qwen3-ASR-0.6B-Q8_0.gguf"
-	speechProjectorURL = qwen3ASRURL + "/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+	qwen3ASRURL        = "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main"
+	speechModelURL     = qwen3ASRURL + "/Qwen3-ASR-1.7B-Q8_0.gguf"
+	speechProjectorURL = qwen3ASRURL + "/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf"
 	partialSuffix      = ".part"
 )
 
@@ -52,15 +52,15 @@ var modelSources = map[Model]modelSource{
 	GenerationModel: {generationModelURL, "Qwen3.5-2B-Q4_K_M.gguf", EnvGenerationModel},
 	VisionProjector: {visionProjectorURL, "mmproj-Qwen3.5-2B-F16.gguf", EnvVisionProjector},
 	RerankerModel:   {rerankerModelURL, "bge-reranker-v2-m3-Q4_K_M.gguf", EnvRerankerModel},
-	SpeechModel:     {speechModelURL, "Qwen3-ASR-0.6B-Q8_0.gguf", EnvSpeechModel},
-	SpeechProjector: {speechProjectorURL, "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf", EnvSpeechProjector},
+	SpeechModel:     {speechModelURL, "Qwen3-ASR-1.7B-Q8_0.gguf", EnvSpeechModel},
+	SpeechProjector: {speechProjectorURL, "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf", EnvSpeechProjector},
 }
 
 // runtimeModels are what `cade` itself uses, downloaded by `go tool mage models`.
 var runtimeModels = []Model{EmbeddingModel, GenerationModel, VisionProjector}
 
 // speechModels are only for `sources.audio`, off by default, so they are not
-// among runtimeModels: 1 GB most people would never load.
+// among runtimeModels: 2.5 GB most people would never load.
 var speechModels = []Model{SpeechModel, SpeechProjector}
 
 func modelPaths(env Environment, modelsDir string) map[Model]string {

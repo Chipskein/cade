@@ -48,8 +48,8 @@ var (
 	defaultDataDir             = homepath.DataDirFor(runtime.GOOS)
 	defaultGenerationModelPath = defaultDataDir + "/models/Qwen3.5-2B-Q4_K_M.gguf"
 	defaultVisionProjectorPath = defaultDataDir + "/models/mmproj-Qwen3.5-2B-F16.gguf"
-	defaultAudioModelPath      = defaultDataDir + "/models/Qwen3-ASR-0.6B-Q8_0.gguf"
-	defaultAudioProjectorPath  = defaultDataDir + "/models/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+	defaultAudioModelPath      = defaultDataDir + "/models/Qwen3-ASR-1.7B-Q8_0.gguf"
+	defaultAudioProjectorPath  = defaultDataDir + "/models/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf"
 	defaultIndexedDBSchemaDir  = bySystem(configDirsBySystem, xdgConfigDir, runtime.GOOS) + "/idb-schemas"
 )
 
