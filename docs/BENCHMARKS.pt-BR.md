@@ -164,14 +164,16 @@ O `eval.yml` semanal, em CPU, falhava desde 2026-10-05 com recall 0,92, enquanto
 
 ## Busca à medida que o histórico cresce
 
-> `go tool mage evalScale` (`bench/retrieval-scale.txt`) e o mesmo com `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-09-30 · `f4e5379` · CUDA
+> `go tool mage evalScale` (`bench/retrieval-scale.txt`) e o mesmo com `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-12-29 · `be85226` · CUDA (GPU a 120 W)
 
 O conjunto de teste com o corpus aumentado por eventos distratores até 1 mil e 10 mil eventos:
 
 | eventos | `top_k` 6: recall / MRR / rejeição | `top_k` 8: recall / MRR / rejeição |
 |---:|---|---|
-| 1 mil | 0,96 / 0,84 / 1,00 | 0,96 / 0,86 / 1,00 |
-| 10 mil | 0,96 / 0,83 / 1,00 | 0,96 / 0,82 / 1,00 |
+| 1 mil | 0,98 / 0,84 / 1,00 | 0,98 / 0,84 / 1,00 |
+| 10 mil | 0,95 / 0,83 / 1,00 | 0,95 / 0,83 / 1,00 |
+
+A v0.2.0, com 43 perguntas em vez de 53, dava 0,97 / 0,80 / 1,00 e 0,94 / 0,80 / 1,00 com `top_k` 6.
 
 Os distratores são gerados de modelos fixos e são menos variados que um histórico real, então a queda com o tamanho tende a ser maior na prática.
 

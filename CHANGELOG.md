@@ -8,7 +8,17 @@
 
 What changed in each version, the schema migrations, and what each migration rewrites. What is planned next is listed in [docs/ROADMAP.md](docs/ROADMAP.md). The charts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-## Unreleased (v0.3.0)
+## v0.3.0 — 2026-12-29
+
+cade now searches PDFs, audios, videos and faces, joins your own computers, and can encrypt the database.
+
+### Upgrading from v0.2.1
+
+- **The first command migrates the database** (migrations 20 to 24), after writing one copy, `cade.db.before-v20-<date>`: it needs as much free disk as the database. `cade doctor` says what is pending without changing anything. No `reindex`, no new embedding model, and no `forget` + `ingest`, which would lose what the sources no longer have.
+- **Delete the copy** with `cade forget --backups` once the new version works: it still holds what was forgotten.
+- **Nothing new is on by default:** PDFs, audios, videos, faces, the daemon, the encryption and `cade sync` wait for you to turn them on.
+- **`ask --json`** gains `page` and `instant_seconds`, left out when they do not apply.
+- `go tool mage eval` on the RTX 3060 (120 W): the plan fully right on 145 of 169 questions, image description coverage 1.00, and retrieval on the test set (53 questions) recall 1.00, MRR 0.86, rejection 1.00.
 
 ### Several computers (#124)
 
@@ -19,7 +29,7 @@ What changed in each version, the schema migrations, and what each migration rew
 - **`forget` reaches the other computers** on their next sync with `--uid`, `--match` and `--person`. `cade forget SOURCE` is for this computer only and says so; `--everywhere` deletes on all.
 - **`cade doctor` and `cade sync status`** show the other computers and the last sync.
 - **Cost:** 10,000 events are 8.0 MB with their vectors and take 4.9 s to store; recording what changed adds about 23 µs per ingested event; the binary grows by 4.8 MB ([BENCHMARKS](docs/BENCHMARKS.md#syncing-computers-124)).
-- **Upgrading:** migration 23 adds the record of what changed and separates file edits by computer, with one `cade.db.before-v23-<date>` copy first; migration 24 adds the same for faces. No event id changes, and no `forget`, `ingest` or `reindex` is needed. What you forgot before upgrading is not passed on to the other computers: `cade sync status` says how many events that is.
+- **Upgrading:** migration 23 adds the record of what changed and separates file edits by computer, under the same copy as migration 20; migration 24 adds the same for faces. No event id changes, and no `forget`, `ingest` or `reindex` is needed. What you forgot before upgrading is not passed on to the other computers: `cade sync status` says how many events that is.
 
 ### Teams: messages in the renamed store
 
@@ -41,6 +51,7 @@ What changed in each version, the schema migrations, and what each migration rew
 - **Fixed:** with `ingest.redact` on (the default), any metadata text with a "?" was read as an address and stored escaped, or cut: "Bom dia? tudo certo" became "Bom%20dia? tudo certo". It hit image descriptions and visible text (scanned PDF pages included), page titles, Teams message texts and file paths. Only a value that is an address is now treated as one; in any other text, the secret parameters of the addresses it mentions (`example.com/cb?token=…`) are still removed. The text the search reads was right.
 - **What was already stored:** migration 20 restores image descriptions, visible text, page titles, Teams message texts and file paths by itself, on the first command that opens the database, with one `cade.db.before-v20-<date>` copy first. It takes the original from the event's own text (for a path, checked by the event's id) and changes nothing it cannot prove. `cade reindex --captions` is not needed, and would not have fixed them: it skips descriptions by the current model, and scanned pages.
 - **What stays as it was:** the text of a copied or moved image that had reused an already escaped description.
+
 ### Encrypted database (#111)
 
 - **`cade encrypt`** encrypts the database with SQLite3 Multiple Ciphers (chacha20), opt-in. The key is random and kept in the system's vault (`systemd-creds --user` on Linux with systemd 256+, the Keychain on macOS, DPAPI on Windows), or is a passphrase where there is none (FreeBSD, older Linux). It prints a recovery key to keep off the machine; `CADE_DB_RECOVERY_KEY` opens the database where the vault lacks the key. Before the first ingestion it creates the database already encrypted.
@@ -54,7 +65,7 @@ What changed in each version, the schema migrations, and what each migration rew
 ### Faster `ask` (#109)
 
 - **`cade daemon start`** (opt-in) keeps both models loaded between questions. On an RTX 3060 at 120 W with a warm cache, the first token comes in 0.4 s instead of 1.8 s for a question read by the rules, and in 1.0 s instead of 2.4 s for one the model reads. It holds ~2.2 GB of GPU memory and ends after `daemon.idle_minutes` (10) without a question. On a CPU it saves almost nothing ([BENCHMARKS](docs/BENCHMARKS.md#ask-with-the-models-kept-loaded-109)).
-- **`cade daemon status`, `stop` and `run`**; `cade doctor` shows whether it runs. The answers are the same with and without it, and the binary still has no network code. On Windows it uses a named pipe, checked by the CI but not yet on a real installation.
+- **`cade daemon status`, `stop` and `run`**; `cade doctor` shows whether it runs. The answers are the same with and without it, and it uses no network. On Windows it uses a named pipe, checked by the CI but not yet on a real installation.
 - **About 1.3 s less** when the model interprets the question (measured on an RTX 3060 at 120 W): each token of its reply is checked against the grammar alone, and the whole vocabulary is only checked when the grammar refuses it. The interpretation is the same.
 
 ### No network code in the binary

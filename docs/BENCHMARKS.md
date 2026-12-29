@@ -164,14 +164,16 @@ The weekly `eval.yml`, on a CPU, failed from 2026-10-05 with recall 0.92, while 
 
 ## Retrieval as the history grows
 
-> `go tool mage evalScale` (`bench/retrieval-scale.txt`) and the same with `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-09-30 · `f4e5379` · CUDA
+> `go tool mage evalScale` (`bench/retrieval-scale.txt`) and the same with `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-12-29 · `be85226` · CUDA (GPU at 120 W)
 
 The test set with the corpus padded with distractor events up to 1 k and 10 k events:
 
 | events | `top_k` 6: recall / MRR / rejection | `top_k` 8: recall / MRR / rejection |
 |---:|---|---|
-| 1 k | 0.96 / 0.84 / 1.00 | 0.96 / 0.86 / 1.00 |
-| 10 k | 0.96 / 0.83 / 1.00 | 0.96 / 0.82 / 1.00 |
+| 1 k | 0.98 / 0.84 / 1.00 | 0.98 / 0.84 / 1.00 |
+| 10 k | 0.95 / 0.83 / 1.00 | 0.95 / 0.83 / 1.00 |
+
+v0.2.0, with 43 questions instead of 53, gave 0.97 / 0.80 / 1.00 and 0.94 / 0.80 / 1.00 with `top_k` 6.
 
 The distractors are generated from fixed templates and are less varied than a real history, so the drop with size tends to be larger in practice.
 
