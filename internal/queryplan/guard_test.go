@@ -143,6 +143,7 @@ func TestGuardDropsASourceWithoutAudios(t *testing.T) {
 	}{
 		{"which recording talks about traffic?", event.SourceBrowser, ""},
 		{"em qual áudio falam do deploy?", event.SourceGit, ""},
+		{"em qual áudio falamos do deploy?", event.SourceTeams, ""},
 		{"a gravação em que falamos do deploy", event.SourceFile, event.SourceFile},
 		{"que páginas visitei sobre tráfego?", event.SourceBrowser, event.SourceBrowser},
 	}

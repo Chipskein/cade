@@ -75,11 +75,11 @@ func guardGraph(plan Plan, text string) Plan {
 	return plan
 }
 
-// guardAudio drops a source that holds no audio from a question about one: the
-// model took "which recording talks about…" for the browser history (#59).
+// guardAudio drops the source from a question about an audio unless it is the
+// files, the only ones transcribed: the model took "which recording talks
+// about…" for the browser history, and "em qual áudio falamos" for Teams (#59).
 func guardAudio(plan Plan, text string) Plan {
-	source := plan.Source
-	if audioCues.MatchString(text) && (source == event.SourceGit || source == event.SourceBrowser) {
+	if plan.Source != event.SourceFile && audioCues.MatchString(text) {
 		plan.Source = ""
 	}
 	return plan
