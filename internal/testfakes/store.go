@@ -66,6 +66,8 @@ type FakeEventStore struct {
 	Representations       map[storage.EntityKey][]storage.StoredRepresentation
 	RepresentationVectors map[int64][]float32
 	representationCount   int64
+	// Faces back the storage.FaceIndex methods.
+	Faces FakeFaces
 }
 
 // NewFakeEventStore returns an empty store.

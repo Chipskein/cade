@@ -84,11 +84,13 @@ func (a *Answerer) reachedEntities(ctx context.Context, seeds []int64) ([]int64,
 	return reached, nil
 }
 
-// idsOfThings are the ids of the entities that are not people.
+// idsOfThings are the ids of the entities that are neither people nor images. A
+// person is related to an image only by appearing in it: "quem mais mexeu no
+// arquivo do Rui?" is not about the photos of Rui (#23).
 func idsOfThings(entities []storage.ReachedEntity) []int64 {
 	var ids []int64
 	for _, other := range entities {
-		if other.Type != entity.TypePerson {
+		if other.Type != entity.TypePerson && other.Type != entity.TypeImage {
 			ids = append(ids, other.ID)
 		}
 	}

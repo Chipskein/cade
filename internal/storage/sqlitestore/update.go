@@ -56,6 +56,9 @@ func updateEventIn(ctx context.Context, tx *sql.Tx, ev event.Event, chunks []sto
 	if err := rerelateEntities(ctx, tx, eventID, ev); err != nil {
 		return err
 	}
+	if err := appearInEvent(ctx, tx, eventID); err != nil {
+		return err
+	}
 	if err := representImage(ctx, tx, ev); err != nil {
 		return err
 	}

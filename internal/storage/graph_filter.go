@@ -9,6 +9,7 @@ import (
 	"github.com/chipskein/cade/internal/entity"
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/imagefile"
+	"github.com/chipskein/cade/internal/listing"
 	"github.com/chipskein/cade/internal/textnorm"
 )
 
@@ -21,7 +22,8 @@ type GraphFilter struct {
 	Modality entity.Type
 	// Appearing keeps events whose text has every word of each name:
 	// the sender of a message, a person cited in an image's description,
-	// a project on a slide.
+	// a project on a slide. An event also passes for a person whose face the
+	// user confirmed in its image, whom no text names (#23).
 	Appearing []string
 	// EntityIDs keeps events linked to any of these entities, reached by
 	// widening through the relationships.
@@ -53,12 +55,28 @@ func AppearingWords(name string) []string {
 	return words
 }
 
+// AppearingPersonWords are the words of name that the name key of a person in
+// a photo must have. Connectors are left out unless they are all there is:
+// someone can be called "Zé".
+//
+//	storage.AppearingPersonWords("João da Silva") // ["joao", "silva"]
+func AppearingPersonWords(name string) []string {
+	words := strings.Fields(listing.NameKey(name))
+	isConnector := func(word string) bool { return utf8.RuneCountInString(word) < minAppearingWordLength }
+	if long := slices.DeleteFunc(slices.Clone(words), isConnector); len(long) > 0 {
+		return long
+	}
+	return words
+}
+
 // GraphLinks is what Keeps needs from the rest of the store about an
 // event: the entities it links, and the text of the other events showing
-// the same images (the described file a WhatsApp photo was saved as).
+// the same images (the described file a WhatsApp photo was saved as), and the
+// name keys of the people confirmed in them.
 type GraphLinks struct {
 	EntityIDs  []int64
 	ShownTexts []string
+	PeopleKeys []string
 }
 
 // Keeps reports whether ev, linked as links says, passes the filter.
@@ -69,7 +87,7 @@ func (g GraphFilter) Keeps(ev event.Event, links GraphLinks) bool {
 	if len(g.EntityIDs) > 0 && !slices.ContainsFunc(links.EntityIDs, func(id int64) bool { return slices.Contains(g.EntityIDs, id) }) {
 		return false
 	}
-	return appearsAll(ev, links.ShownTexts, g.Appearing)
+	return appearsAll(ev, links, g.Appearing)
 }
 
 // Holds reports whether ev holds an entity of kind: an image file shows an
@@ -81,15 +99,16 @@ func Holds(ev event.Event, kind entity.Type) bool {
 	return kind == entity.TypeImage && imagefile.IsDescribedImage(ev.Attachment())
 }
 
-// appearsAll keeps ev when each name is in its content or in the text of
-// an event showing the same image. It looks in whole texts; the store
+// appearsAll keeps ev when each name is in its content, in the text of an
+// event showing the same image or of someone confirmed in it. It looks in whole texts; the store
 // looks chunk by chunk, which differs only for words split across a long
 // text's chunks. A name without words to look for keeps nothing.
-func appearsAll(ev event.Event, shownTexts, names []string) bool {
-	texts := append([]string{ev.Content}, shownTexts...)
+func appearsAll(ev event.Event, links GraphLinks, names []string) bool {
+	texts := append([]string{ev.Content}, links.ShownTexts...)
 	for _, name := range names {
-		words := AppearingWords(name)
-		if !slices.ContainsFunc(texts, func(text string) bool { return hasEveryWord(paddedWords(text), words) }) {
+		words, personWords := AppearingWords(name), AppearingPersonWords(name)
+		written := slices.ContainsFunc(texts, func(text string) bool { return hasEveryWord(paddedWords(text), words) })
+		if !written && !slices.ContainsFunc(links.PeopleKeys, func(key string) bool { return hasEveryWord(" "+key+" ", personWords) }) {
 			return false
 		}
 	}

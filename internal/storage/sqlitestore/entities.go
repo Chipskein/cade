@@ -70,12 +70,15 @@ func upsertEntity(ctx context.Context, tx *sql.Tx, ref entity.Ref) (int64, error
 
 // relinkEntities replaces the event's links, as an edit replaces its
 // people index entries; a name the edit removed goes with its last event.
+//
+// The people the user confirmed in its image are not derived from the event,
+// so they stay: appearInEvent settles them once the image is linked again.
 func relinkEntities(ctx context.Context, tx *sql.Tx, eventID int64, ev event.Event) error {
 	previous, err := linkedEntityIDs(ctx, tx, eventID)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM event_entities WHERE event_id = ?`, eventID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM event_entities WHERE event_id = ? AND role <> `+appearsRole, eventID); err != nil {
 		return fmt.Errorf("unlink entities of event %q: %w", ev.UID, err)
 	}
 	if err := linkEntities(ctx, tx, eventID, ev); err != nil {

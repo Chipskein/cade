@@ -102,9 +102,7 @@ func (env commandEnv) forgetMatch(ctx context.Context, text, source, from, to st
 // reviewAndDelete lists the events, asks before deleting unless yes, and
 // deletes them; nothing listed, nothing asked.
 func (env commandEnv) reviewAndDelete(ctx context.Context, store storage.EventStore, events []event.Event, yes bool) error {
-	for _, ev := range events {
-		fmt.Fprintf(env.stdout, "%s\t%s\t%s\n", ev.UID, ev.Timestamp.Format("2006-01-02"), ev.Headline())
-	}
+	env.listEvents(events)
 	if len(events) == 0 {
 		return nil
 	}
@@ -113,6 +111,12 @@ func (env commandEnv) reviewAndDelete(ctx context.Context, store storage.EventSt
 		return err
 	}
 	return env.deleteMatches(ctx, store, events)
+}
+
+func (env commandEnv) listEvents(events []event.Event) {
+	for _, ev := range events {
+		fmt.Fprintf(env.stdout, "%s\t%s\t%s\n", ev.UID, ev.Timestamp.Format("2006-01-02"), ev.Headline())
+	}
 }
 
 // confirm asks question on a terminal; yes answers it in scripts.

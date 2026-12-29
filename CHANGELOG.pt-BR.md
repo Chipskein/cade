@@ -55,6 +55,18 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **Corrigido:** o `ask` podia perder o evento certo por muito pouco, e achá-lo ou não conforme os modelos rodassem na GPU ou na CPU. Agora a mesma mensagem do Teams enviada duas vezes ocupa um lugar só entre as fontes; as palavras-chave também acham as palavras que começam por elas ("erro" acha "error" e "erros"); e uma pergunta que cita uma pessoa, uma pasta ou "print" também ordena pelas palavras do assunto. No conjunto de teste, o recall é 1,00 nas duas ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#em-outra-máquina-127)).
 - Sem migração do banco e sem `reindex`.
 
+### Rostos (#23)
+
+- **`sources.faces`** (desligado por padrão; o `cade init` pergunta) acha os rostos nos arquivos de imagem de `sources.directories`. Você diz de quem é um rosto, e o `ask` acha as fotos daquela pessoa: "em que fotos a Ana aparece?". Exige `sources.images`.
+- **Ninguém ganha nome sem você:** `cade faces name "Ana" foto.jpg` dá nome a um rosto, e o `cade faces review` mostra os parecidos, para você confirmar ou rejeitar. `cade faces show` e `similar` listam os rostos de uma foto e os mais próximos de um rosto.
+- **É dado biométrico de outras pessoas.** O [PRIVACY](PRIVACY.pt-BR.md#rostos) diz o que é guardado: a posição do rosto e 128 números, nunca uma imagem dele. Os números não chegam ao modelo de geração nem ao `cade export`.
+- **Apagar:** `cade faces forget` apaga todos os rostos. O `cade forget --person` agora também apaga os rostos confirmados daquela pessoa, mantém as fotos, e eles não voltam no próximo `ingest`. Um rosto sem nome continua guardado, e o comando avisa.
+- **Modelos novos, baixados à parte:** `go tool mage faceModels` baixa o YuNet (MIT) e o SFace (Apache-2.0), 39 MB juntos. Rodam na CPU em Go puro, sem biblioteca nova. O `cade doctor` os confere com os rostos ligados.
+- **Custo:** 0,2 s numa foto sem rosto e 0,6 s numa com seis, numa CPU de 6 núcleos ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#rostos)). O `ingest.max_face_images_per_run` (500) deixa as outras para as próximas execuções.
+- **Limites:** só arquivos de imagem, não imagens do Teams, vídeos ou páginas de PDF. Rostos pequenos numa foto de grupo podem escapar, e duas pessoas podem parecer iguais ao modelo.
+- O `go tool mage eval` não piorou: recall 1,00, MRR 0,86, rejeição 1,00 no conjunto de teste.
+- **Ao atualizar:** a migração 22 só cria tabelas vazias, sem cópia. Sem `reindex`: as fotos já guardadas são examinadas no próximo `ingest` com `sources.faces` ligado.
+
 ### Vídeos (#60)
 
 - **`sources.video`** (desligado por padrão; o `cade init` pergunta) lê os arquivos mp4, m4v, mov, mkv e webm de `sources.directories`, então o `ask` acha um deles pelo que estava na tela ou por uma frase dita, e cita o instante: "reuniao.mp4, 3:15". Os quadros também dependem de `sources.images`, e a fala de `sources.audio`; ligar o outro depois completa os vídeos já guardados.

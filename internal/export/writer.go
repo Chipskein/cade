@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/chipskein/cade/internal/entity"
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/storage"
 )
@@ -19,6 +20,7 @@ type Store interface {
 	EntitiesOfEvent(ctx context.Context, uid string) ([]storage.EntityLink, error)
 	RelationsStatedBy(ctx context.Context, uid string) ([]storage.Relationship, error)
 	RepresentationsOf(ctx context.Context, owner storage.EntityKey) ([]storage.StoredRepresentation, error)
+	FacesOfImage(ctx context.Context, sha256 string) (faces []storage.StoredFace, searched bool, err error)
 }
 
 // Write writes one Record per event filter keeps, in the order they were
@@ -77,7 +79,8 @@ func recordOf(ctx context.Context, store Store, ev event.Event) (Record, error) 
 	return withEntities(ctx, store, record, links)
 }
 
-// withEntities adds the event's entities and their representations.
+// withEntities adds the event's entities, their representations and the faces
+// of the images it shows.
 func withEntities(ctx context.Context, store Store, record Record, links []storage.EntityLink) (Record, error) {
 	for _, link := range links {
 		record.Entities = append(record.Entities, Entity{EntityKey: keyOf(link.Entity), Name: link.Name, Role: string(link.Role)})
@@ -86,6 +89,14 @@ func withEntities(ctx context.Context, store Store, record Record, links []stora
 			return Record{}, err
 		}
 		record.Representations = append(record.Representations, representationsOf(link.Entity, stored)...)
+		if link.Role != entity.RoleShows {
+			continue
+		}
+		faces, _, err := store.FacesOfImage(ctx, link.Key)
+		if err != nil {
+			return Record{}, err
+		}
+		record.Faces = append(record.Faces, facesOf(link.Entity, faces)...)
 	}
 	return record, nil
 }

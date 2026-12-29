@@ -19,6 +19,7 @@ From source (Linux or FreeBSD; Go 1.27+, a C/C++ compiler, `cmake`, `ninja`, `gi
 go tool mage build     # NVIDIA (CUDA Toolkit); `go tool mage cpu` without a GPU
 go tool mage models    # downloads the models to ~/.local/share/cade/models
 go tool mage speechModels   # optional, 2.5 GB: to transcribe audios (sources.audio)
+go tool mage faceModels     # optional, 39 MB: to find people in photos by their faces (sources.faces)
 go tool mage install   # installs to ~/.local/bin
 ```
 
@@ -38,6 +39,7 @@ Optional: install [`chafa`](https://github.com/hpjansson/chafa) to see a preview
 | PDFs | ✓ tested | should work, untested | experimental (CI only) | experimental (CI only) |
 | audios | ✓ tested | should work, untested | experimental (CI only) | experimental (CI only) |
 | videos | ✓ tested | should work, untested | experimental (CI only) | experimental (CI only) |
+| faces in photos | ✓ tested | should work, untested | experimental (CI only) | experimental (CI only) |
 | image preview (`chafa`) | ✓ tested | should work (`pkg install chafa`) | should work (Homebrew) | should work (scoop) |
 | encrypted database (`cade encrypt`) | ✓ tested (`systemd-creds`, systemd 256+; else a passphrase) | passphrase, untested | Keychain, untested | DPAPI, tested under wine |
 
@@ -58,6 +60,8 @@ cade daemon start       # optional: keeps the models loaded, so ask answers soon
 cade ask "the report about the database migration"   # with sources.pdfs: cites the file and the page
 cade ask "in which recording did we talk about Friday's deploy?"   # with sources.audio: cites the file and the instant
 cade ask "which video shows the sales chart?"   # with sources.video: cites the file and the instant
+cade faces name "Ana" photo.jpg   # with sources.faces: says whose face it is; `cade faces review` suggests others
+cade ask "in which photos does Ana appear?"
 cade compact            # after a large forget: returns the deleted vectors' space
 cade export > cade.jsonl     # everything cade keeps, one event per line
 cade encrypt            # opt-in: encrypts the database, prints the recovery key
@@ -112,7 +116,7 @@ Cited sources:
 | [Configuration](docs/CONFIGURATION.md) | All config fields, file ingestion behavior, how search works, Teams setup, other apps through IndexedDB schemas, database encryption, background and scheduled ingestion. |
 | [Use cases](docs/USECASES.md) | Practical query patterns and workflows. |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is organized and how components interact. |
-| [Benchmarks](docs/BENCHMARKS.md) | Search latency, retrieval quality, and the cost of describing images, transcribing audios and reading videos. |
+| [Benchmarks](docs/BENCHMARKS.md) | Search latency, retrieval quality, and the cost of describing images, transcribing audios, reading videos and finding faces. |
 | [Development](docs/DEVELOPMENT.md) | Build targets, environment variables, CI. |
 | [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) | What's planned and what changed. |
 

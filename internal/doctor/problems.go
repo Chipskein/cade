@@ -21,6 +21,7 @@ const (
 	ProblemNotAFile
 	ProblemNotADirectory
 	ProblemNotGGUF
+	ProblemNotONNX
 	ProblemNotSQLite
 	ProblemNotGitRepository
 	ProblemNotLevelDB

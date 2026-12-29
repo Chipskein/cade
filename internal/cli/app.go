@@ -16,6 +16,7 @@ import (
 	"github.com/chipskein/cade/internal/buildinfo"
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/dbkey"
+	"github.com/chipskein/cade/internal/faceindex"
 	"github.com/chipskein/cade/internal/idbmap"
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/ingest"
@@ -112,6 +113,9 @@ type Toolkit struct {
 	AudioReader audiofile.Reader
 	// VideoReader opens the videos of the file source (#60).
 	VideoReader videofile.Reader
+	// LoadFaceFinder loads the two face models; only `ingest` with faces on
+	// calls it (#23).
+	LoadFaceFinder func(settings config.FacesConfig) (faceindex.Finder, error)
 	// LoadTranscriber loads the speech model; only `ingest` with audio on and
 	// `reindex --transcripts` call it.
 	LoadTranscriber func(settings config.AudioConfig, logger *slog.Logger) (transcription.ClosableTranscriber, error)
@@ -258,6 +262,7 @@ func subcommands() map[string]subcommand {
 		"encrypt":      runEncrypt,
 		"decrypt":      runDecrypt,
 		daemonCommand:  runDaemon,
+		facesCommand:   runFaces,
 		"version":      runVersion,
 	}
 }

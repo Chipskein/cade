@@ -41,6 +41,16 @@ func TestSpeechModelsAreDownloadedApart(t *testing.T) {
 	}
 }
 
+func TestFaceModelsAreDownloadedApart(t *testing.T) {
+	world := newTestWorld(t)
+	if err := world.tasks().FaceModels(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(world.fetcher.URLs, " ") != faceDetectorURL+" "+faceRecognizerURL {
+		t.Errorf("downloaded %q, want the detector and the recognizer", world.fetcher.URLs)
+	}
+}
+
 func TestEnsureModelsLeavesNoModelAfterAFailedDownload(t *testing.T) {
 	world := newTestWorld(t)
 	world.fetcher.FailWith = errors.New("connection reset")

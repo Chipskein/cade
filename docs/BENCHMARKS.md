@@ -675,6 +675,22 @@ Measured with the GPU at its default 170 W, not the 120 W of the other sections.
 - **Plan:** 145 of 169 questions fully right; the 165 of before stay at 142. The new miss is "em qual vídeo aparece o gráfico de vendas?", whose topic came back as "vídeo".
 - **Not measured:** real meetings and screen recordings. The clip shows still pictures over a lecture.
 
+## Faces
+
+> `go tool mage evalFaces`, after `go tool mage faceModels` · Ryzen 5 5500, 6 cores · 2026-12-29 · `caf53b0`
+
+| Per photo, decoding included | CPU |
+|---|---:|
+| No face | 0.18 s |
+| Six faces | 0.56 s |
+
+- **No GPU is used:** both models run in pure Go, on the CPU. Finding the faces takes about 80 ms, and each face found about 70 ms more.
+- **Same person or not:** in NASA's photos (`testdata/faces`), two photos of the same person are at least 45% alike, and of different people at most 42%. `cade faces review` suggests from 36%, OpenCV's own threshold, which 1 of the 129 pairs of different people passes: that is why each suggestion is confirmed by you.
+- **Same result as OpenCV:** the 128 numbers are 99.9% to 100% alike to the ones OpenCV computes with the same models.
+- **Nothing found where there is no face:** no false face in the test images (`testdata/images`), and the six people of the crew photo are all found.
+- **Retrieval:** the suite gains a photo that only a confirmed face answers. On the test set, recall 1.00, MRR 0.86 and rejection 1.00, as before; the plan stays at 145 of 169 questions fully right, and image description coverage at 1.00.
+- **Expect worse on your photos.** These are few people, in good light, most of them facing the camera. Children, old photos, profiles and small faces were not measured.
+
 ## Memory
 
 > `go test -tags sqlite_fts5,cuda -run '^$' -bench 'EmbedEvent|PlanQuestion|Answer' -benchtime 5x ./internal/benchmarks` and the same without `,cuda`, with `CADE_TEST_EMBEDDING_MODEL`, `CADE_TEST_GENERATION_MODEL` and `CADE_TEST_VISION_PROJECTOR` pointing at the models · 2026-09-30 · `f4e5379`

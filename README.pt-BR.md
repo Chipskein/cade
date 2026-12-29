@@ -19,6 +19,7 @@ A partir do código-fonte (Linux ou FreeBSD; Go 1.27+, um compilador C/C++, `cma
 go tool mage build     # NVIDIA (CUDA Toolkit); `go tool mage cpu` sem GPU
 go tool mage models    # baixa os modelos em ~/.local/share/cade/models
 go tool mage speechModels   # opcional, 2,5 GB: para transcrever áudios (sources.audio)
+go tool mage faceModels     # opcional, 39 MB: para achar pessoas em fotos pelo rosto (sources.faces)
 go tool mage install   # instala em ~/.local/bin
 ```
 
@@ -38,6 +39,7 @@ Opcional: instale o [`chafa`](https://github.com/hpjansson/chafa) para ver uma p
 | PDFs | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
 | áudios | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
 | vídeos | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
+| rostos em fotos | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
 | prévia de imagens (`chafa`) | ✓ testado | deve funcionar (`pkg install chafa`) | deve funcionar (Homebrew) | deve funcionar (scoop) |
 | banco cifrado (`cade encrypt`) | ✓ testado (`systemd-creds`, systemd 256+; senão, frase-senha) | frase-senha, não testado | Keychain, não testado | DPAPI, testado no wine |
 
@@ -58,6 +60,8 @@ cade daemon start       # opcional: deixa os modelos carregados, e o ask respond
 cade ask "o relatório que fala da migração do banco"   # com sources.pdfs: cita o arquivo e a página
 cade ask "em qual gravação falamos do deploy de sexta?"   # com sources.audio: cita o arquivo e o instante
 cade ask "em qual vídeo aparece o gráfico de vendas?"   # com sources.video: cita o arquivo e o instante
+cade faces name "Ana" foto.jpg   # com sources.faces: diz de quem é o rosto; o `cade faces review` sugere outros
+cade ask "em que fotos a Ana aparece?"
 cade compact            # depois de um forget grande: devolve o espaço dos vetores apagados
 cade encrypt            # opt-in: cifra o banco e mostra a chave de recuperação
 cade export > cade.jsonl     # tudo o que o cade guarda, um evento por linha
@@ -112,7 +116,7 @@ Cited sources:
 | [Configuração](docs/CONFIGURATION.pt-BR.md) | Todos os campos de config, comportamento da ingestão de arquivos, como a busca funciona, configuração do Teams, outros aplicativos por schemas de IndexedDB, criptografia do banco, ingestão em segundo plano e agendada. |
 | [Casos de uso](docs/USECASES.md) | Padrões de consulta e fluxos de trabalho práticos. |
 | [Arquitetura](docs/ARCHITECTURE.md) | Como o código está organizado e como os componentes interagem. |
-| [Benchmarks](docs/BENCHMARKS.pt-BR.md) | Latência de busca, qualidade da recuperação e custo de descrever imagens, transcrever áudios e ler vídeos. |
+| [Benchmarks](docs/BENCHMARKS.pt-BR.md) | Latência de busca, qualidade da recuperação e custo de descrever imagens, transcrever áudios, ler vídeos e achar rostos. |
 | [Desenvolvimento](docs/DEVELOPMENT.pt-BR.md) | Alvos de build, variáveis de ambiente, CI. |
 | [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.pt-BR.md) | O que está planejado e o que mudou. |
 

@@ -29,6 +29,7 @@ type Config struct {
 	Ingest       IngestConfig    `json:"ingest"`
 	Vision       VisionConfig    `json:"vision"`
 	Audio        AudioConfig     `json:"audio"`
+	Faces        FacesConfig     `json:"faces"`
 	Daemon       DaemonConfig    `json:"daemon"`
 }
 
@@ -57,7 +58,10 @@ type IngestConfig struct {
 	MaxAudioMinutes int   `json:"max_audio_minutes"`
 	MaxAudiosPerRun int   `json:"max_audios_per_run"`
 	VideoLimits
-	Background BackgroundConfig `json:"background"`
+	// MaxFaceImagesPerRun bounds how many images one `ingest` searches for
+	// faces; the others wait for the next runs (#23).
+	MaxFaceImagesPerRun int              `json:"max_face_images_per_run"`
+	Background          BackgroundConfig `json:"background"`
 }
 
 // VisionConfig locates the image encoder of the generation model, which
@@ -193,6 +197,10 @@ type SourcesConfig struct {
 	// Video turns on reading the video files of Directories: their pictures
 	// with Images also on, their sound with Audio also on (#60).
 	Video bool `json:"video"`
+	// Faces turns on finding the faces in the image files of Directories, so
+	// the user can say who they are; it needs Images. They are biometric data
+	// of other people: off unless asked for (PRIVACY, rule 1; #23).
+	Faces bool `json:"faces"`
 }
 
 // DefaultPath is $XDG_CONFIG_HOME/cade/config.json (or ~/.config/...).
@@ -258,6 +266,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.validateVideo(); err != nil {
+		return err
+	}
+	if err := c.validateFaces(); err != nil {
 		return err
 	}
 	if !c.Sources.Images {
@@ -341,6 +352,8 @@ func (c Config) expandPaths() (Config, error) {
 	c.Vision.ProjectorPath = homepath.ExpandIn(c.Vision.ProjectorPath, home)
 	c.Audio.ModelPath = homepath.ExpandIn(c.Audio.ModelPath, home)
 	c.Audio.ProjectorPath = homepath.ExpandIn(c.Audio.ProjectorPath, home)
+	c.Faces.DetectorPath = homepath.ExpandIn(c.Faces.DetectorPath, home)
+	c.Faces.RecognizerPath = homepath.ExpandIn(c.Faces.RecognizerPath, home)
 	c.Sources.GitRepositories = expandHomeAll(c.Sources.GitRepositories, home)
 	c.Sources.BrowserHistories = expandHomeAll(c.Sources.BrowserHistories, home)
 	c.Sources.Directories = expandHomeAll(c.Sources.Directories, home)

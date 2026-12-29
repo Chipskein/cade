@@ -12,7 +12,7 @@ cade reads your commits, browser history, files and Teams messages, so it holds 
 
 - **Nothing leaves the machine at run time.** The binary has no network code: Go's `net` and `net/http` are not linked (on Windows, a system library brings in the address type of `net`, without the functions that connect, listen or resolve names), and llama.cpp is built without its downloader. There is no telemetry.
 - **The daemon is opt-in and local:** `cade daemon` lends the loaded models to `cade ask` through a socket only your user can open (a named pipe on Windows), which other machines cannot reach. It empties the model's memory after each question, though pieces of the text may remain in the process's memory until it ends. It never writes them to disk and never opens the database.
-- **Network is used only at build time:** `go tool mage llama` clones llama.cpp from GitHub and `go tool mage models` downloads the two models and the generation model's vision projector from Hugging Face, and `go tool mage speechModels` the speech model.
+- **Network is used only at build time:** `go tool mage llama` clones llama.cpp from GitHub and `go tool mage models` downloads the two models and the generation model's vision projector from Hugging Face, `go tool mage speechModels` the speech model, and `go tool mage faceModels` the two face models, from OpenCV's repositories there.
 - **`cade init` and `cade doctor` look at names, not content:** init lists profile directories and checks which of them hold a `History`, `places.sqlite` or Teams IndexedDB, and looks for `.git` under the directory you name; doctor reads the first bytes of the models and histories (the `GGUF` and `SQLite format 3` signatures) and opens the database read-only.
 - **Everything is in one SQLite file**, readable only by your user account (mode `600`, directory `700`).
 - **The database is not encrypted unless you run `cade encrypt`.** Without it, anyone logged in as you, or with your disk, can read it. Use disk encryption either way ([Encryption](#encryption)).
@@ -118,9 +118,21 @@ Off by default; `cade init` asks, and `sources.video` turns it on. It opens the 
 
 - **What is kept:** a description, with the visible text, of up to 60 pictures per video by default, the words said in it, and the instant of each. The pictures and the sound are decoded in memory and dropped; no copy, thumbnail or temporary file is written.
 - **A screen recording shows what was open,** such as a chat, an e-mail or a password manager. The text on the screen goes into the database, with the same secret masking as any text; a password in no known format is kept.
-- **A recorded meeting shows and quotes other people,** who may not know it is being described and transcribed. Check your organization's rules first, as for [Teams](#teams). cade does not recognize faces or voices; a name is there only if it is on the screen or someone says it.
+- **A recorded meeting shows and quotes other people,** who may not know it is being described and transcribed. Check your organization's rules first, as for [Teams](#teams). cade does not recognize voices, nor faces in a video; a name is there only if it is on the screen or someone says it.
 - **It all runs in the `cade` process,** in Go, with no other program such as ffmpeg.
 - **Deleting:** `cade forget` removes the descriptions, the transcript and their vectors, unless a copy of the same video is still stored. Turning `sources.video` off stops new reading and deletes nothing.
+
+## Faces
+
+Off by default; `cade init` asks, and `sources.faces` turns it on, together with `sources.images`. **This is biometric data of the people in your photos,** who most likely were not asked. Laws such as the LGPD and the GDPR treat it as sensitive: turn it on for your own and your family's photos, and think twice before pointing it at a folder with photos of colleagues or clients.
+
+- **What is searched:** the png, jpeg and webp files of `sources.directories`. Not the pictures in Teams messages, the videos or the pages of a PDF.
+- **What is kept of each face:** where it is in the photo, how sure the model is, and 128 numbers that are close to those of other photos of the same person. No picture of the face is saved. The numbers are in a table of their own (`faces`), as readable as the rest of the database: [encrypt it](#encryption) if others can reach your disk.
+- **Nobody is named without you.** cade says only that two faces look alike. A name comes from `cade faces name`, or from your "yes" in `cade faces review`; a "no" is kept too, so that it does not ask again.
+- **The models can be wrong.** They can find two people alike and miss the same person years apart, and such models are known to be less accurate for some groups of people than for others. Look at the photo before you confirm.
+- **What a confirmed face changes:** the person is linked to the photo and to every event that shows it, so `ask` finds it, and the generation model reads the name next to the photo. It never reads the 128 numbers, and `cade export` leaves them out too.
+- **Nothing else is inferred** from a face: no age, sex, ethnicity or mood.
+- **Deleting:** `cade faces forget` deletes every face, name and mark of what was searched. `cade forget --person NAME` deletes the faces you confirmed as that person's and keeps the photos; the faces do not come back on the next `ingest`. A face you never named is not known to be theirs, so it stays: the command says how many look like them, and `cade faces review NAME` before it settles those. Forgetting a photo, or its source, deletes its faces, unless a copy of it is still stored. Turning `sources.faces` off stops new searches and deletes nothing.
 
 ## Teams
 
@@ -153,6 +165,7 @@ Off by default; `cade init` asks, and `sources.video` turns it on. It opens the 
 The models run in-process through llama.cpp.
 
 - **Vision model** (only with `sources.images` on, during `ingest` and `reindex --captions`): each new image of the configured folders and, with `sources.pdfs` on, each new scanned page of a PDF and, with `sources.video` on, the chosen pictures of each new video, scaled so its longer side is at most 1,024 px, with fixed instructions to describe it and copy its visible text. It sees nothing else, and it is freed before the embedding model loads.
+- **Face models** (only with `sources.faces` on, during `ingest`; they run in Go, not in llama.cpp): each image file not searched yet, at up to 640 px to find the faces, and then each face. They write numbers, not text, and nothing they write reaches another model.
 - **Speech model** (only with `sources.audio` on, during `ingest` and `reindex --transcripts`): the sound of each new audio of the configured folders and, with `sources.video` on, of each new video, in parts of up to 30 seconds. It sees nothing else, and it is freed before the embedding model loads.
 - **Embedding model:** the whole text of each event, in chunks of up to 1,200 characters, when it is ingested (identical text is embedded once), and the search text of each question.
 - **Question interpretation:** only your question, with fixed instructions and examples. Questions the rules read (a period, a source and generic words) never reach the model.
@@ -183,6 +196,7 @@ The models run in-process through llama.cpp.
 - Events with the same text (a page visited several times) share one set of chunks, embeddings and keyword entries. `forget` of one of them deletes that event, its hash or path entry and its date from the embedding; the shared chunks stay while another event has the text, and go with the last one.
 - The people index (`event_people`) holds the names in each message and commit (sender or author, conversation title, first names after "@"), so a question about a person is filtered in the database. It follows the events: an edit replaces an event's names, and `forget` deletes them with the events.
 - Entities (`entities`, `event_entities`) name what several events refer to: a person by the same names the people index keeps (not conversation titles), a file by its path. A person entity holds only a name found in an event, no e-mail or id and nothing inferred, unless you turn on `ingest.names_from_email`: then a commit's author also gets the name its e-mail spells (`fernanda.rocha@…` for "F. Rocha"), in the people index and as an entity. Turning it off deletes those names on the next `cade ingest git`. `forget` and an edit delete an entity once no event refers to it (rule 4 below); while another event does, it keeps the first spelling stored.
+- Faces (`faces`), the photos searched for them (`face_scans`) and your answers (`face_verdicts`) go with the photo's last copy. A person known only by photos goes with the last face you confirmed as theirs. Unlike an embedding, the numbers of a deleted face are zeroed at once.
 - Relations (`relationships`) say that a commit's author changed each of its files: two entities and the event that states it, nothing else. `forget` of the event, or of either entity, deletes the relation.
 - Replaced text, such as an edited message or an older version of a file, is zeroed as well (SQLite `secure_delete`), and its words leave the keyword index when the `ingest` ends. Only the current version of a file is kept; `file_modifications` keeps the date and size of each earlier version, not its text, and `forget file` deletes it.
 - A file deleted from its folder leaves answers but stays in the database (and the timeline) until `cade forget file`. For an image, that includes its description, which a copy of the same image found later reuses.
@@ -206,6 +220,7 @@ cade does not pick a law for you. This section compares what it does with the ri
 | **browser** | every page visited, its title and time | names in page titles (profiles, chats) | yes: health, religion or politics can be inferred from the sites visited |
 | **files** | the text of your files and PDFs, the description of your images and videos and what you say in your audios and videos | whatever the files, PDFs, images, audios and videos hold: names, documents, photos of people, what they said | yes |
 | **teams**, **apps through a schema** and **whatsapp-backup** | your messages | other people's messages, names and ids | yes, whatever people write |
+| **faces** (`faces`), with `sources.faces` on | your face | the faces of the people in your photos, and the names you give them | yes: it is biometric data |
 | **people index** (`event_people`) | your name | names of senders, authors and people mentioned after "@" | no |
 | **entities** (`entities`) | your name, your files' paths | the same names as the people index, without conversation titles; with `ingest.names_from_email` on, the names commit authors' e-mails spell | no |
 
@@ -214,16 +229,16 @@ cade does not pick a law for you. This section compares what it does with the ri
 | Requirement | How cade meets it today | Gap |
 |---|---|---|
 | Transparency | this page; `cade init` asks before each source | — |
-| Minimization | Teams, images, PDFs, audios, videos, `sources.storage_origins` and `sources.request_cache_urls` are off or empty by default; secret masking; URL credential parameters dropped; ignored file globs; cookies and sessionStorage are never read ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
+| Minimization | Teams, images, PDFs, audios, videos, faces, `sources.storage_origins` and `sources.request_cache_urls` are off or empty by default; secret masking; URL credential parameters dropped; ignored file globs; cookies and sessionStorage are never read ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
 | Purpose limitation | local search only: no network at run time, no telemetry, and the model has no tools | — |
 | Storage limitation | `ingest.retention.max_age_days` per source | off by default, by choice: the history is the point |
-| Access and portability | `ask`, `timeline`, `tasks` and listings show the data; `cade export` writes everything as JSON Lines, one event per line with what was derived from it (people, entities, relations, descriptions, transcripts), without vectors | — |
+| Access and portability | `ask`, `timeline`, `tasks` and listings show the data; `cade export` writes everything as JSON Lines, one event per line with what was derived from it (people, entities, relations, descriptions, transcripts, where each face is and whose), without vectors | — |
 | Rectification | an edited message or file replaces the stored text on the next ingestion | cade never edits text itself: correct the source and ingest again |
-| Erasure | `forget` by source, UID, text and period, with `secure_delete`, the deleted words erased from the keyword indexes, compaction and an emptied WAL; `forget --person NAME` erases everything about one person (what they sent or wrote, the messages that @mention them, their one-to-one chats) after listing it, and `export --person NAME` gives it to them first | migration and rekey copies keep forgotten data until `cade forget --backups`; `forget` and `doctor` list them, but nothing deletes them by itself; the numbers of deleted embeddings stay in the file until `cade compact` |
+| Erasure | `forget` by source, UID, text and period, with `secure_delete`, the deleted words erased from the keyword indexes, compaction and an emptied WAL; `forget --person NAME` erases everything about one person (what they sent or wrote, the messages that @mention them, their one-to-one chats, and their face in your photos, but not the photos) after listing it, and `export --person NAME` gives it to them first | migration and rekey copies keep forgotten data until `cade forget --backups`; `forget` and `doctor` list them, but nothing deletes them by itself; the numbers of deleted embeddings stay in the file until `cade compact` |
 | Deletion at the source | an edit replaces the text | a message deleted in the app stays until `forget`; an expired cache cannot tell cade it was deleted |
 | Security | owner-only files, no network, temporary copies removed, opt-in database encryption (`cade encrypt`) | the database is encrypted only if you turn it on; exports, `ask --json` output and temporary copies stay plain ([Encryption](#encryption)) |
 | Sensitive data (LGPD art. 11, GDPR art. 9) | stored like any text; never detected, labelled or inferred | rules below |
-| Biometric data | none: an image description says what a picture shows, not who is in it, and a transcript what was said, not whose voice it is | rules below, before [#23](https://github.com/Chipskein/cade/issues/23) |
+| Biometric data | faces only, and only with `sources.faces` on ([Faces](#faces)), by the rules below; a transcript says what was said, not whose voice it is | cade cannot ask the people in your photos: that is up to you |
 
 ### Rules for sensitive and biometric data
 
@@ -232,5 +247,5 @@ These bind the work that adds personal data, starting with people as entities ([
 1. **Opt-in per kind.** A new kind of personal data (face vectors, anything a person entity holds beyond the names events already have, such as the name read from an e-mail by `ingest.names_from_email`) is off until you turn it on in `cade init` or the configuration. Turning it off stops collecting it, and one command deletes what was kept.
 2. **Nothing sensitive is inferred.** cade never derives health, religion, politics, ethnicity, sex life or similar traits, and never asks a model to. A person entity holds only what a source states: names and ids found in events.
 3. **Biometrics stay apart.** Face vectors live in their own table, never in event text or image descriptions, never reach the generation model, and are compared only with faces from your own files. A face gets a name only from you.
-4. **What is derived follows its event.** `forget` of an event deletes the entities, relations, representations and face vectors that came only from it, and a person left with no event is deleted. Entities follow this since migration 15 (#20).
+4. **What is derived follows its event.** `forget` of an event deletes the entities, relations, representations and face vectors that came only from it, and a person left with no event is deleted. Entities follow this since migration 15 (#20), and faces since migration 22 (#23).
 5. **Same local rules:** no network, owner-only files, and the export ([#85](https://github.com/Chipskein/cade/issues/85)) includes the derived data, so you can see everything kept about a person.

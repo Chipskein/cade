@@ -74,8 +74,12 @@ type fakeWorld struct {
 	language           Language
 	dateOrder          timeline.DateOrder
 	// files, stdin and database back init and doctor.
-	files    testfakes.FakeFileSystem
-	stdin    string
+	files testfakes.FakeFileSystem
+	stdin string
+	// interactive makes stderr a terminal, so questions are asked.
+	interactive bool
+	// preview, when set, makes stdout a terminal that draws pictures with it.
+	preview  func(path string) string
 	database storage.DatabaseState
 	build    buildinfo.Info
 	// realFiles makes the file source walk files with the real collector;
@@ -91,6 +95,9 @@ type fakeWorld struct {
 	videoReader                   *testfakes.FakeVideoReader
 	transcriberLoads              int
 	transcriberOpenAtEmbedderLoad bool
+	// faceFinder backs the face models, loaded faceFinderLoads times.
+	faceFinder      *testfakes.FakeFaceFinder
+	faceFinderLoads int
 	// runState, runLock, processes and pacingClock back the ingest run
 	// tools; detached makes this process the one `ingest start` started.
 	runState     *testfakes.FakeRunStateFile
@@ -176,6 +183,9 @@ func (w *fakeWorld) toolkit() Toolkit {
 		RootFS:             w.files,
 		HomeDir:            func() (string, error) { return "/home/ana", nil },
 		Stdin:              strings.NewReader(w.stdin),
+		StderrIsTerminal:   w.interactive,
+		StdoutIsTerminal:   w.preview != nil,
+		RenderImagePreview: w.preview,
 		Build:              w.build,
 		LoadEmbedder: func(settings config.EmbeddingConfig, _ *slog.Logger) (ClosableEmbedder, error) {
 			w.embedderLoads++
@@ -199,11 +209,12 @@ func (w *fakeWorld) toolkit() Toolkit {
 			w.transcriberLoads++
 			return w.transcriber, nil
 		},
-		StoreReaders: w.storeReaders,
-		SchemaFiles:  idbmap.OSSchemaFiles{},
-		Now:          func() time.Time { return cliNow },
-		Language:     w.language,
-		DateOrder:    w.dateOrder,
+		LoadFaceFinder: w.loadFaceFinder,
+		StoreReaders:   w.storeReaders,
+		SchemaFiles:    idbmap.OSSchemaFiles{},
+		Now:            func() time.Time { return cliNow },
+		Language:       w.language,
+		DateOrder:      w.dateOrder,
 		IngestRuns: IngestRunTools{State: w.runState, Lock: w.runLock, LogPath: "/state/cade/ingest.log", Processes: w.processes,
 			Stops: w.stopRequests, Clock: w.pacingClock, Detached: w.detached, PID: 1234},
 		Daemon: DaemonTools{Endpoint: w.daemonEndpoint, Lock: w.daemonLock, LogPath: "/state/cade/daemon.log", Processes: w.processes,

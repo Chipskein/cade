@@ -71,6 +71,8 @@ Three ways were compared before writing any code. All of them are compatible wit
 | Mage v1.17.2 | Apache-2.0 | a `tool` dependency: it builds cade and is never linked into it (`internal/buildinfo` already skips it) |
 | Models (nomic-embed-text-v2-moe, Qwen3.5-2B and its `mmproj`) | Apache-2.0 | data downloaded apart by `go tool mage models`, never shipped with cade |
 | Speech model (Qwen3-ASR-1.7B and its `mmproj`, #59) | Apache-2.0 | data downloaded apart by `go tool mage speechModels`, never shipped with cade |
+| Face models (YuNet, MIT; SFace, Apache-2.0; both from the OpenCV Zoo, #23) | MIT, Apache-2.0 | data downloaded apart by `go tool mage faceModels`, never shipped with cade |
+| NASA photos in `testdata/faces` (#23) | public domain | test data, with each source in `testdata/faces/cases.json`; not in the binary; NASA does not endorse cade |
 | FLEURS clips in `testdata/audio` (#59) | CC BY 4.0 | test data, attributed in `testdata/README.md`; not in the binary |
 | Qwen2.5-3B-Instruct (old default) | Qwen Research License, non-commercial | no longer downloaded; a config pointing at it runs under that license |
 | NVIDIA CUDA runtime and cuBLAS | proprietary | only the local CUDA build links them; see the exceptions |
@@ -81,6 +83,7 @@ Three ways were compared before writing any code. All of them are compatible wit
 - **GPL-2.0-only code can no longer come in.** It cannot be combined with the GPLv3. "GPL-2.0-or-later" code still can.
 - **sqlite-vec** stays under MIT; its Apache-2.0 option is now also available, but changes nothing.
 - **Models are separate works** and keep their own licenses; a new default model must be checked on its card and in the GGUF's `general.license`, as in phase 18.
+- **SFace's page does not say which photos it was trained on.** The paper names CASIA-WebFace, VGGFace2 and MS-Celeb-1M, sets of photos of public people gathered from the web, some of them withdrawn since by their authors. The Apache-2.0 license of the file does not speak of them. cade ships neither the file nor the photos; whoever downloads it should know.
 
 ## Checking a new dependency
 

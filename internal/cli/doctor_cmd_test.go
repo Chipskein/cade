@@ -92,6 +92,15 @@ func TestDoctorFailsOnMissingSpeechModelWithAudioOn(t *testing.T) {
 	}
 }
 
+func TestDoctorFailsOnMissingFaceModelWithFacesOn(t *testing.T) {
+	world := doctorWorld()
+	world.cfg.Sources.Faces, world.cfg.Faces.DetectorPath = true, "/home/ana/models/yunet.onnx"
+	code, stdout, _ := world.run("doctor")
+	if code != 1 || !strings.Contains(stdout, "detector de rostos") || !strings.Contains(stdout, "rode `go tool mage faceModels` ou ajuste `faces.detector_path`") {
+		t.Fatalf("expected the missing face detector and how to get it, got %d %q", code, stdout)
+	}
+}
+
 func TestDoctorWarnsOnVisionPairingMismatch(t *testing.T) {
 	world := doctorWorld()
 	world.cfg.Sources.Images = true

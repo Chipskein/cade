@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/chipskein/cade/internal/entity"
 	"github.com/chipskein/cade/internal/event"
+	"github.com/chipskein/cade/internal/face"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/storage/sqlitestore"
 	"github.com/chipskein/cade/internal/testcheck"
@@ -114,5 +116,26 @@ func TestWriteEventsWritesTheGivenEventsOnly(t *testing.T) {
 	count, err := WriteEvents(context.Background(), store, &out, store.Events[1:])
 	if records := decode(t, &out); err != nil || count != 1 || len(records) != 1 || records[0].UID != "c2" {
 		t.Fatalf("expected only c2, got %d %+v (err %v)", count, records, err)
+	}
+}
+
+// A face goes out with its place and the name the user gave it, never with the
+// numbers that recognize the person (PRIVACY, rule 5).
+func TestWriteExportsFacesWithoutTheirVectors(t *testing.T) {
+	ctx := context.Background()
+	store := testfakes.NewFakeEventStore()
+	store.Events = []event.Event{imageEvent()}
+	testcheck.NoError(t, store.SaveFaces(ctx, "h1", "m", []face.Face{testfakes.FaceToward(0.123456), testfakes.FaceToward(0)}))
+	testcheck.NoError(t, store.JudgeFace(ctx, store.Faces.Scans["h1"][0].ID, "Ana Prado", storage.FaceConfirmed))
+	var out bytes.Buffer
+	_, err := Write(ctx, store, &out, everything())
+	testcheck.NoError(t, err)
+	if strings.Contains(out.String(), "0.12345") || strings.Contains(strings.ToLower(out.String()), "vector") {
+		t.Errorf("the export holds a vector: %s", out.String())
+	}
+	faces := decode(t, &out)[0].Faces
+	want := Face{Image: EntityKey{Type: string(entity.TypeImage), Key: "h1"}, Number: 1, Box: Box{X: 0.25, Y: 0.25, Width: 0.5, Height: 0.5}, Confidence: 0.9, Person: "Ana Prado"}
+	if len(faces) != 2 || faces[0] != want || faces[1].Person != "" {
+		t.Errorf("faces = %+v", faces)
 	}
 }

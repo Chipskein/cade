@@ -54,18 +54,19 @@ func (env commandEnv) exportFrom(ctx context.Context, cfg config.Config, store s
 	return nil
 }
 
-// exportPerson writes everything about one person (#86).
+// exportPerson writes everything about one person (#86), the photos where they
+// appear included (#23).
 func (env commandEnv) exportPerson(ctx context.Context, name string) error {
 	return env.withStore(ctx, func(_ config.Config, store storage.EventStore) error {
 		readable, supported := store.(export.Store)
 		if !supported {
 			return errors.New(env.language.pick("este banco não pode ser exportado", "this database cannot be exported"))
 		}
-		events, err := env.eventsOfPersonNamed(ctx, store, name)
+		record, err := env.recordOfPerson(ctx, store, name)
 		if err != nil {
 			return err
 		}
-		count, err := export.WriteEvents(ctx, readable, env.stdout, events)
+		count, err := export.WriteEvents(ctx, readable, env.stdout, record.all())
 		if err != nil {
 			return err
 		}

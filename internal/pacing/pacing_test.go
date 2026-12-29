@@ -3,10 +3,12 @@ package pacing
 import (
 	"context"
 	"errors"
+	"image"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/chipskein/cade/internal/face"
 	"github.com/chipskein/cade/internal/llm"
 	"github.com/chipskein/cade/internal/testfakes"
 )
@@ -110,5 +112,14 @@ func TestPacedTranscriberRestsAfterEachPart(t *testing.T) {
 	}
 	if transcriber.Close() != nil || !inner.Closed {
 		t.Fatal("expected Close to close the inner transcriber")
+	}
+}
+
+func TestPacedFaceFinderRestsAfterEachPhoto(t *testing.T) {
+	clock := &testfakes.FakePacingClock{Current: pacingNow, Step: time.Second}
+	inner := &testfakes.FakeFaceFinder{ByShade: map[uint8][]face.Face{0: {testfakes.FaceToward(1)}}}
+	faces, err := NewPacedFaceFinder(context.Background(), inner, NewDutyCycle(50, clock)).Find(image.NewRGBA(image.Rect(0, 0, 1, 1)))
+	if err != nil || len(faces) != 1 || len(clock.Slept) != 1 {
+		t.Fatalf("expected the face and one rest, got %v (err %v) after %v", faces, err, clock.Slept)
 	}
 }

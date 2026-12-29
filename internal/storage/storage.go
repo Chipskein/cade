@@ -204,6 +204,9 @@ type ScoredEvent struct {
 	// most recent of them all. Zero when nothing was folded.
 	Repeats  int
 	LatestAt time.Time
+	// Appearing are the people the user confirmed in the event's image (#23),
+	// whom its text does not name.
+	Appearing []string
 }
 
 // EmbeddingIndex manages the vectors as a whole: which model produced them

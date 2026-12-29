@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// Model is a GGUF file the model-backed tests and evaluations load.
+// Model is a model file (GGUF, or ONNX for the faces) the model-backed tests and evaluations load.
 type Model int
 
 const (
@@ -22,6 +22,10 @@ const (
 	// SpeechModel transcribes audios (#59); SpeechProjector is its mmproj.
 	SpeechModel
 	SpeechProjector
+	// FaceDetector finds faces in a picture and FaceRecognizer turns one into
+	// a vector (#23).
+	FaceDetector
+	FaceRecognizer
 )
 
 const (
@@ -35,7 +39,11 @@ const (
 	qwen3ASRURL        = "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main"
 	speechModelURL     = qwen3ASRURL + "/Qwen3-ASR-1.7B-Q8_0.gguf"
 	speechProjectorURL = qwen3ASRURL + "/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf"
-	partialSuffix      = ".part"
+	// Both come from the OpenCV Zoo, pinned to a commit: a face vector only
+	// compares with others of the very same model.
+	faceDetectorURL   = "https://huggingface.co/opencv/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx"
+	faceRecognizerURL = "https://huggingface.co/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx"
+	partialSuffix     = ".part"
 )
 
 type modelSource struct {
@@ -54,6 +62,8 @@ var modelSources = map[Model]modelSource{
 	RerankerModel:   {rerankerModelURL, "bge-reranker-v2-m3-Q4_K_M.gguf", EnvRerankerModel},
 	SpeechModel:     {speechModelURL, "Qwen3-ASR-1.7B-Q8_0.gguf", EnvSpeechModel},
 	SpeechProjector: {speechProjectorURL, "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf", EnvSpeechProjector},
+	FaceDetector:    {faceDetectorURL, "face_detection_yunet_2023mar.onnx", EnvFaceDetector},
+	FaceRecognizer:  {faceRecognizerURL, "face_recognition_sface_2021dec.onnx", EnvFaceRecognizer},
 }
 
 // runtimeModels are what `cade` itself uses, downloaded by `go tool mage models`.
@@ -62,6 +72,9 @@ var runtimeModels = []Model{EmbeddingModel, GenerationModel, VisionProjector}
 // speechModels are only for `sources.audio`, off by default, so they are not
 // among runtimeModels: 2.5 GB most people would never load.
 var speechModels = []Model{SpeechModel, SpeechProjector}
+
+// faceModels are only for `sources.faces`, off by default (#23).
+var faceModels = []Model{FaceDetector, FaceRecognizer}
 
 func modelPaths(env Environment, modelsDir string) map[Model]string {
 	paths := make(map[Model]string, len(modelSources))
@@ -103,6 +116,11 @@ func (t *Tasks) Models() error {
 // SpeechModels downloads the models `ingest` transcribes audios with.
 func (t *Tasks) SpeechModels() error {
 	return t.EnsureModels(speechModels...)
+}
+
+// FaceModels downloads the models `ingest` finds faces with.
+func (t *Tasks) FaceModels() error {
+	return t.EnsureModels(faceModels...)
 }
 
 // EnsureModels downloads each missing model.
