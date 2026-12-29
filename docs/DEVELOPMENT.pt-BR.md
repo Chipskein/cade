@@ -124,6 +124,16 @@ go tool mage check  # o que a CI roda: fmtCheck, vet, lint e test
 | `clean` | remove `bin/`, `dist/`, `coverage.out` e os builds do llama.cpp |
 | `print NOME` | imprime um valor fixado para chaves de cache da CI (`LLAMA_TAG`, `LLAMA_CMAKE_FLAGS`, …) |
 
+## CI
+
+O `ci.yml` roda em todo push e pull request; o `eval.yml` roda as suítes com os modelos reais uma vez por semana. Medido nas execuções deles no GitHub (#110):
+
+| | Medido | Execução |
+| --- | --- | --- |
+| CI com o cache do llama.cpp quente, os três sistemas em paralelo | 5 min 24 s | `dev` em `ad8e75a`, 2026-12-29 |
+| Um pull request com teste quebrado | vermelho | [38494011657](https://github.com/Chipskein/cade/actions/runs/38494011657), os testes no Windows da #113 |
+| `eval.yml` na CPU do runner | de 49 min a 1 h 21 min | as execuções semanais de 2026-10-05 a 2026-12-28 |
+
 ## Variáveis de ambiente
 
 `PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `SPEECH_MODEL`, `SPEECH_PROJECTOR`, `LLAMA_NATIVE` (`OFF` para um build portátil), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (padrão `1h`), `MODE`, `VERSION`.
