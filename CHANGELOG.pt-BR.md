@@ -18,6 +18,9 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 - **Corrigido:** uma resposta zstd forjada no cache HTTP de um navegador podia derrubar o `ingest` (CVE-2026-116591, no klauspost/compress, atualizado para a v1.20.2). Só afeta a v0.2.0 e a v0.2.1 com `sources.request_cache_urls` preenchido, e só por uma resposta de uma URL nomeada ali. Agora o corpo conta como não decodificado, como qualquer outro corrompido.
 
+### Texto com interrogação guardado escapado
+
+- **Corrigido:** com o `ingest.redact` ligado (o padrão), todo texto do metadado com "?" era lido como um endereço e guardado escapado, ou cortado: "Bom dia? tudo certo" virava "Bom%20dia? tudo certo". Atingia a descrição e o texto visível das imagens (inclusive páginas escaneadas de PDF), o título das páginas, o texto das mensagens do Teams e o caminho dos arquivos. Agora só um valor que é um endereço é tratado como um; em qualquer outro texto, os parâmetros secretos dos endereços que ele cita (`example.com/cb?token=…`) continuam sendo removidos. O texto que a busca lê estava certo.
 ### Banco cifrado (#111)
 
 - **`cade encrypt`** cifra o banco com o SQLite3 Multiple Ciphers (chacha20), opt-in. A chave é aleatória e fica no cofre do sistema (`systemd-creds --user` no Linux com systemd 256+, o Keychain no macOS, a DPAPI no Windows), ou é uma frase-senha onde não há cofre (FreeBSD, Linux mais antigo). Ele mostra uma chave de recuperação para guardar fora da máquina; o `CADE_DB_RECOVERY_KEY` abre o banco onde o cofre não tem a chave. Antes da primeira ingestão, cria o banco já cifrado.
