@@ -190,7 +190,7 @@ func releaseForgotten(ctx context.Context, tx *sql.Tx, source event.Source) erro
 		return fmt.Errorf("look for computers already synced: %w", err)
 	}
 	if !synced {
-		return executeAll(ctx, tx, []string{`DELETE FROM forgotten_events`, `DELETE FROM forget_changes`})
+		return executeAll(ctx, tx, []string{`DELETE FROM forgotten_events`, `DELETE FROM forget_changes`, `DELETE FROM forgotten_faces`})
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM forgotten_events WHERE uid NOT IN (SELECT uid FROM forget_changes)`); err != nil {
 		return fmt.Errorf("release the events forgotten only here: %w", err)

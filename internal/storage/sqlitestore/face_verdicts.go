@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/chipskein/cade/internal/entity"
 	"github.com/chipskein/cade/internal/event"
@@ -17,26 +18,31 @@ import (
 //	err := store.JudgeFace(ctx, stored.ID, "João Silva", storage.FaceConfirmed)
 func (s *Store) JudgeFace(ctx context.Context, faceID int64, name string, verdict storage.FaceVerdict) error {
 	return s.inTransaction(ctx, func(tx *sql.Tx) error {
-		image, err := imageOfFace(ctx, tx, faceID)
-		if err != nil {
-			return err
-		}
-		person, err := upsertEntity(ctx, tx, entity.Ref{Type: entity.TypePerson, Key: listing.NameKey(name), Name: name})
-		if err != nil {
-			return fmt.Errorf("store person %q: %w", name, err)
-		}
-		if verdict == storage.FaceConfirmed {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM face_verdicts WHERE face_id = ? AND verdict = `+confirmed, faceID); err != nil {
-				return fmt.Errorf("replace the person of face id %d: %w", faceID, err)
-			}
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO face_verdicts (face_id, person_id, verdict) VALUES (?, ?, ?)
-			ON CONFLICT (face_id, person_id) DO UPDATE SET verdict = excluded.verdict`, faceID, person, string(verdict))
-		if err != nil {
-			return fmt.Errorf("record face id %d as %s for %q: %w", faceID, verdict, name, err)
-		}
-		return appearInImage(ctx, tx, image)
+		return judgeFace(ctx, tx, faceID, storage.SyncedVerdict{Person: name, Verdict: verdict, JudgedAt: time.Now()})
 	})
+}
+
+func judgeFace(ctx context.Context, tx *sql.Tx, faceID int64, said storage.SyncedVerdict) error {
+	name, verdict, judgedAt := said.Person, said.Verdict, toUnixMillis(said.JudgedAt)
+	image, err := imageOfFace(ctx, tx, faceID)
+	if err != nil {
+		return err
+	}
+	person, err := upsertEntity(ctx, tx, entity.Ref{Type: entity.TypePerson, Key: listing.NameKey(name), Name: name})
+	if err != nil {
+		return fmt.Errorf("store person %q: %w", name, err)
+	}
+	if verdict == storage.FaceConfirmed {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM face_verdicts WHERE face_id = ? AND verdict = `+confirmed, faceID); err != nil {
+			return fmt.Errorf("replace the person of face id %d: %w", faceID, err)
+		}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO face_verdicts (face_id, person_id, verdict, judged_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (face_id, person_id) DO UPDATE SET verdict = excluded.verdict, judged_at = excluded.judged_at`, faceID, person, string(verdict), judgedAt)
+	if err != nil {
+		return fmt.Errorf("record face id %d as %s for %q: %w", faceID, verdict, name, err)
+	}
+	return appearInImage(ctx, tx, image)
 }
 
 func imageOfFace(ctx context.Context, tx *sql.Tx, faceID int64) (int64, error) {
@@ -75,6 +81,10 @@ func (s *Store) EventsShowingPerson(ctx context.Context, personKey string) ([]ev
 func (s *Store) ForgetFacesOf(ctx context.Context, personKey string) (int, error) {
 	const ofPerson = ` = (SELECT id FROM entities WHERE type = ? AND entity_key = ?)`
 	return s.forgetFaces(ctx, func(tx *sql.Tx) (int, error) {
+		if err := rememberFaces(ctx, tx, `faces.id IN (SELECT face_id FROM face_verdicts WHERE verdict = `+confirmed+` AND person_id`+ofPerson+`)`,
+			string(entity.TypePerson), personKey); err != nil {
+			return 0, err
+		}
 		removed, err := deletedRows(ctx, tx, `DELETE FROM faces WHERE id IN (SELECT face_id FROM face_verdicts WHERE verdict = `+confirmed+` AND person_id`+ofPerson+`)`,
 			string(entity.TypePerson), personKey)
 		if err != nil {

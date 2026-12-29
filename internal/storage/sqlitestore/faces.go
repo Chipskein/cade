@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	sqlitevec "github.com/asg017/sqlite-vec-go-bindings/cgo"
 
@@ -107,13 +108,25 @@ func (s *Store) SaveFaces(ctx context.Context, sha256, model string, faces []fac
 		if err != nil {
 			return fmt.Errorf("mark image %q searched for faces, expected it not to be yet: %w", sha256, err)
 		}
-		for i, found := range faces {
-			if err := insertFace(ctx, tx, imageID, i+1, found); err != nil {
-				return fmt.Errorf("store face %d of image %q: %w", i+1, sha256, err)
-			}
-		}
-		return nil
+		return insertFaces(ctx, tx, imageID, sha256, faces)
 	})
+}
+
+// insertFaces leaves out the ones the user forgot, here or on another computer.
+func insertFaces(ctx context.Context, tx *sql.Tx, imageID int64, sha256 string, faces []face.Face) error {
+	forgotten, err := forgottenBoxes(ctx, tx, sha256)
+	if err != nil {
+		return err
+	}
+	for i, found := range faces {
+		if slices.ContainsFunc(forgotten, found.Box.SamePlace) {
+			continue
+		}
+		if err := insertFace(ctx, tx, imageID, i+1, found); err != nil {
+			return fmt.Errorf("store face %d of image %q: %w", i+1, sha256, err)
+		}
+	}
+	return nil
 }
 
 func insertFace(ctx context.Context, tx *sql.Tx, imageID int64, number int, found face.Face) error {

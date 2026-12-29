@@ -29,6 +29,14 @@ func (b Box) overlap(other Box) float64 {
 	return shared / (b.area() + other.area() - shared)
 }
 
+// samePlaceOverlap is more than two people's faces share, and less than two
+// searches of one picture find.
+const samePlaceOverlap = 0.5
+
+// SamePlace reports whether both boxes are of one face of the same picture,
+// searched on two computers.
+func (b Box) SamePlace(other Box) bool { return b.overlap(other) >= samePlaceOverlap }
+
 // landmarkCount is the eyes, the nose and the corners of the mouth.
 const landmarkCount = 5
 

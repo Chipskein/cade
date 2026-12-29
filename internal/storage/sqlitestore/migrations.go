@@ -53,6 +53,7 @@ var schemaMigrations = []migration{
 	{version: 21, description: "words of deleted events erased from the keyword indexes", apply: eraseWordsForgottenBefore},
 	{version: 22, description: "faces found in images and who the user says they are", apply: createFaces},
 	{version: 23, description: "what changed since the last sync, and file edits by computer", backup: true, apply: createSync},
+	{version: 24, description: "what changed in the faces since the last sync, and which were forgotten", apply: createFaceSync},
 }
 
 func createForgottenEvents(ctx context.Context, tx *sql.Tx) error {
