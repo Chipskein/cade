@@ -55,6 +55,18 @@ What changed in each version, the schema migrations, and what each migration rew
 - **Fixed:** `ask` could miss the right event by a hair, and find it or not depending on whether the models ran on a GPU or a CPU. The same Teams message sent twice now takes one place among the sources; keywords also find the words they begin ("erro" finds "error" and "erros"); and a question naming a person, a folder or "print" also ranks by the words of its topic. On the test set, recall is 1.00 on both ([BENCHMARKS](docs/BENCHMARKS.md#on-another-machine-127)).
 - No database migration and no `reindex`.
 
+### Faces (#23)
+
+- **`sources.faces`** (off by default; `cade init` asks) finds the faces in the image files of `sources.directories`. You say whose a face is, and `ask` finds the photos of that person: "in which photos does Ana appear?". It needs `sources.images`.
+- **Nobody is named without you:** `cade faces name "Ana" photo.jpg` names a face, and `cade faces review` shows the ones that look like it, for you to confirm or reject. `cade faces show` and `similar` list the faces of a photo and the ones closest to a face.
+- **This is biometric data of other people.** [PRIVACY](PRIVACY.md#faces) says what is kept: where the face is and 128 numbers, never a picture of it. The numbers never reach the generation model or `cade export`.
+- **Deleting:** `cade faces forget` deletes every face. `cade forget --person` now also deletes the faces confirmed as that person's, keeps the photos, and they do not come back on the next `ingest`. A face you never named stays, and the command says so.
+- **New models, downloaded apart:** `go tool mage faceModels` fetches YuNet (MIT) and SFace (Apache-2.0), 39 MB together. They run on the CPU in pure Go, with no new library. `cade doctor` checks them with faces on.
+- **Cost:** 0.2 s for a photo without faces and 0.6 s for one with six, on a 6-core CPU ([BENCHMARKS](docs/BENCHMARKS.md#faces)). `ingest.max_face_images_per_run` (500) leaves the others for the next runs.
+- **Limits:** only image files, not Teams pictures, videos or PDF pages. Small faces in a group photo can be missed, and two people can look alike to the model.
+- `go tool mage eval` is no worse: recall 1.00, MRR 0.86, rejection 1.00 on the test set.
+- **Upgrading:** migration 22 only adds empty tables, with no copy. No `reindex`: photos already stored are searched on the next `ingest` with `sources.faces` on.
+
 ### Videos (#60)
 
 - **`sources.video`** (off by default; `cade init` asks) reads the mp4, m4v, mov, mkv and webm files of `sources.directories`, so `ask` finds one by what was on the screen or by a sentence said in it, and cites the instant: "meeting.mp4, 3:15". The pictures also need `sources.images`, and the speech `sources.audio`; turning the other on later completes the stored videos.

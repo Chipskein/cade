@@ -675,6 +675,22 @@ O `CADE_FLEURS_DIR` tem `pt_br/` e `en_us/`, cada um com o `test.tsv` do conjunt
 - **Plano:** 145 de 169 perguntas totalmente certas; as 165 de antes seguem em 142. O erro novo é "em qual vídeo aparece o gráfico de vendas?", cujo assunto voltou como "vídeo".
 - **Não medido:** reuniões e gravações de tela de verdade. O clipe mostra imagens paradas sobre uma palestra.
 
+## Rostos
+
+> `go tool mage evalFaces`, depois de `go tool mage faceModels` · Ryzen 5 5500, 6 núcleos · 2026-12-29 · `caf53b0`
+
+| Por foto, com a decodificação | CPU |
+|---|---:|
+| Sem rosto | 0,18 s |
+| Seis rostos | 0,56 s |
+
+- **Não usa GPU:** os dois modelos rodam em Go puro, na CPU. Achar os rostos leva cerca de 80 ms, e cada rosto achado, mais uns 70 ms.
+- **Mesma pessoa ou não:** nas fotos da NASA (`testdata/faces`), duas fotos da mesma pessoa são ao menos 45% parecidas, e de pessoas diferentes, no máximo 42%. O `cade faces review` sugere a partir de 36%, o limiar do próprio OpenCV, que 1 dos 129 pares de pessoas diferentes ultrapassa: por isso é você quem confirma cada sugestão.
+- **Mesmo resultado do OpenCV:** os 128 números são de 99,9% a 100% parecidos com os que o OpenCV calcula com os mesmos modelos.
+- **Nada achado onde não há rosto:** nenhum rosto falso nas imagens de teste (`testdata/images`), e as seis pessoas da foto da tripulação são achadas.
+- **Busca:** a suíte ganha uma foto que só um rosto confirmado responde. No conjunto de teste, recall 1,00, MRR 0,86 e rejeição 1,00, como antes; o plano segue em 145 de 169 perguntas totalmente certas, e a cobertura das descrições de imagem, em 1,00.
+- **Espere mais erros nas suas fotos.** Estas são de poucas pessoas, com boa luz e quase sempre de frente. Crianças, fotos antigas, rostos de perfil e pequenos não foram medidos.
+
 ## Memória
 
 > `go test -tags sqlite_fts5,cuda -run '^$' -bench 'EmbedEvent|PlanQuestion|Answer' -benchtime 5x ./internal/benchmarks` e o mesmo sem `,cuda`, com `CADE_TEST_EMBEDDING_MODEL`, `CADE_TEST_GENERATION_MODEL` e `CADE_TEST_VISION_PROJECTOR` apontando para os modelos · 2026-09-30 · `f4e5379`
