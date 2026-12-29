@@ -1,6 +1,10 @@
 package config
 
-import "runtime"
+import (
+	"runtime"
+
+	"github.com/chipskein/cade/internal/homepath"
+)
 
 // allGPULayers offloads every layer in CUDA builds; both default models
 // together need about 2.3 GB of VRAM.
@@ -32,32 +36,16 @@ func bySystem[T any](values map[string]T, fallback T, goos string) T {
 	return fallback
 }
 
-// xdgDataDir and xdgConfigDir are the XDG defaults, kept on Linux,
-// FreeBSD and macOS.
-const (
-	xdgDataDir   = "~/.local/share/cade"
-	xdgConfigDir = "~/.config/cade"
-)
-
-// dataDirsBySystem: Windows keeps the database and the models in
-// %LOCALAPPDATA%, which is ~/AppData/Local by default (#54).
-var dataDirsBySystem = map[string]string{"windows": "~/AppData/Local/cade"}
+// xdgConfigDir is the XDG default, kept on Linux and FreeBSD.
+const xdgConfigDir = "~/.config/cade"
 
 // configDirsBySystem is where os.UserConfigDir puts config.json, so the
 // IndexedDB schemas stay beside it: %APPDATA% on Windows (#54), and
 // Application Support on macOS, which ignores XDG (#53).
 var configDirsBySystem = map[string]string{"windows": "~/AppData/Roaming/cade", "darwin": "~/Library/Application Support/cade"}
 
-// DataDirFor is where goos keeps the database and the models, with "~"
-// for the home directory; `go tool mage models` downloads there too.
-//
-//	config.DataDirFor("windows") // "~/AppData/Local/cade"
-func DataDirFor(goos string) string {
-	return bySystem(dataDirsBySystem, xdgDataDir, goos)
-}
-
 var (
-	defaultDataDir             = DataDirFor(runtime.GOOS)
+	defaultDataDir             = homepath.DataDirFor(runtime.GOOS)
 	defaultGenerationModelPath = defaultDataDir + "/models/Qwen3.5-2B-Q4_K_M.gguf"
 	defaultVisionProjectorPath = defaultDataDir + "/models/mmproj-Qwen3.5-2B-F16.gguf"
 	defaultIndexedDBSchemaDir  = bySystem(configDirsBySystem, xdgConfigDir, runtime.GOOS) + "/idb-schemas"
@@ -65,7 +53,7 @@ var (
 
 // previousGenerationModelPath is the v0.1.0 default, which Load replaces;
 // only Linux had it.
-const previousGenerationModelPath = xdgDataDir + "/models/qwen2.5-3b-instruct-q4_k_m.gguf"
+const previousGenerationModelPath = "~/.local/share/cade/models/qwen2.5-3b-instruct-q4_k_m.gguf"
 
 // Defaults returns the configuration used when no file overrides it. Paths
 // may start with "~"; Load expands them.

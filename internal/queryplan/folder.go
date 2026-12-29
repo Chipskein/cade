@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/chipskein/cade/internal/config"
+	"github.com/chipskein/cade/internal/homepath"
 )
 
 // folderInQuestion finds a path typed in the question ("na pasta
@@ -29,5 +29,5 @@ func FolderIn(question, home string) string {
 		return ""
 	}
 	path := strings.TrimRight(match[1], folderTrailing)
-	return pathpkg.Clean(filepath.ToSlash(config.ExpandHomeIn(path, home)))
+	return pathpkg.Clean(filepath.ToSlash(homepath.ExpandIn(path, home)))
 }

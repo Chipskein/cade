@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	pathpkg "path"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/chipskein/cade/internal/homepath"
 	"github.com/chipskein/cade/internal/requestcache"
 	"github.com/chipskein/cade/internal/sitestorage"
 )
@@ -312,16 +312,16 @@ func (c Config) expandPaths() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("locate home directory: %w", err)
 	}
-	c.DatabasePath = ExpandHomeIn(c.DatabasePath, home)
-	c.Embedding.ModelPath = ExpandHomeIn(c.Embedding.ModelPath, home)
-	c.Generation.ModelPath = ExpandHomeIn(c.Generation.ModelPath, home)
-	c.Vision.ProjectorPath = ExpandHomeIn(c.Vision.ProjectorPath, home)
+	c.DatabasePath = homepath.ExpandIn(c.DatabasePath, home)
+	c.Embedding.ModelPath = homepath.ExpandIn(c.Embedding.ModelPath, home)
+	c.Generation.ModelPath = homepath.ExpandIn(c.Generation.ModelPath, home)
+	c.Vision.ProjectorPath = homepath.ExpandIn(c.Vision.ProjectorPath, home)
 	c.Sources.GitRepositories = expandHomeAll(c.Sources.GitRepositories, home)
 	c.Sources.BrowserHistories = expandHomeAll(c.Sources.BrowserHistories, home)
 	c.Sources.Directories = expandHomeAll(c.Sources.Directories, home)
 	c.Sources.TeamsIndexedDBDirs = expandHomeAll(c.Sources.TeamsIndexedDBDirs, home)
 	c.Sources.WhatsAppBackups = expandHomeAll(c.Sources.WhatsAppBackups, home)
-	c.Sources.IndexedDBSchemaDir = ExpandHomeIn(c.Sources.IndexedDBSchemaDir, home)
+	c.Sources.IndexedDBSchemaDir = homepath.ExpandIn(c.Sources.IndexedDBSchemaDir, home)
 	c.Sources.IndexedDBDirs = expandHomeInMap(c.Sources.IndexedDBDirs, home)
 	return c, nil
 }
@@ -333,7 +333,7 @@ func ExpandHome(path string) string {
 	if err != nil {
 		return path
 	}
-	return ExpandHomeIn(path, home)
+	return homepath.ExpandIn(path, home)
 }
 
 // ContractHome writes a path under home as "~/...", like the defaults,
@@ -352,21 +352,6 @@ func ContractHome(path, home string) string {
 	return path
 }
 
-// ExpandHomeIn is ExpandHome with a given home directory. The result
-// uses "/", which Windows accepts too, so paths read the same in the
-// database on every system (#54).
-//
-//	config.ExpandHomeIn("~/notes", `C:\Users\me`) // "C:/Users/me/notes" on Windows
-func ExpandHomeIn(path, home string) string {
-	if path == "~" {
-		return filepath.ToSlash(home)
-	}
-	if strings.HasPrefix(path, "~/") {
-		return pathpkg.Join(filepath.ToSlash(home), path[2:])
-	}
-	return path
-}
-
 // expandHomeInMap returns a copy, so the defaults' map is never changed.
 func expandHomeInMap(pathsByName map[string][]string, home string) map[string][]string {
 	expanded := make(map[string][]string, len(pathsByName))
@@ -379,7 +364,7 @@ func expandHomeInMap(pathsByName map[string][]string, home string) map[string][]
 func expandHomeAll(paths []string, home string) []string {
 	expanded := make([]string, len(paths))
 	for i, path := range paths {
-		expanded[i] = ExpandHomeIn(path, home)
+		expanded[i] = homepath.ExpandIn(path, home)
 	}
 	return expanded
 }

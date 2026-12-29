@@ -60,9 +60,9 @@ const (
 	libsqlite3GuardClose = "\n#endif\n"
 )
 
-// driverExtraFiles are copied besides the driver's non-test Go, C and
+// packageExtraFiles are copied besides a package's non-test Go, C and
 // header files.
-var driverExtraFiles = map[string]bool{"go.mod": true, "LICENSE": true}
+var packageExtraFiles = map[string]bool{"go.mod": true, "LICENSE": true}
 
 // EnsureSQLite3MC builds sqlite3mcDir unless it is current.
 func (t *Tasks) EnsureSQLite3MC() error {
@@ -73,7 +73,7 @@ func (t *Tasks) buildSQLite3MC(archive pinnedArchive) error {
 	if stamp, err := os.ReadFile(t.path(sqlite3mcStampFile)); err == nil && string(stamp) == sqlite3mcStamp {
 		return nil
 	}
-	source, err := t.driverSourceDir()
+	source, err := t.moduleSourceDir(goSQLite3Module + "@" + GoSQLite3Version)
 	if err != nil {
 		return err
 	}
@@ -92,10 +92,11 @@ type moduleDownload struct {
 	Dir, Error string
 }
 
-// driverSourceDir downloads the pinned driver into the module cache and
-// returns where it is; the go.mod replace does not stop that download.
-func (t *Tasks) driverSourceDir() (string, error) {
-	module := goSQLite3Module + "@" + GoSQLite3Version
+// moduleSourceDir downloads module ("path@version") into the module cache
+// and returns where it is; a go.mod replace does not stop that download.
+//
+//	source, err := t.moduleSourceDir("github.com/mattn/go-sqlite3@v1.14.52")
+func (t *Tasks) moduleSourceDir(module string) (string, error) {
 	output, err := t.runner.Output(Command{Name: "go", Args: []string{"mod", "download", "-json", module}})
 	if err != nil {
 		return "", fmt.Errorf("download %s: %w", module, err)
@@ -131,7 +132,7 @@ func (t *Tasks) writeDriver(source string, amalgamation *zip.Reader) error {
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		return err
 	}
-	if err := copyDriverFiles(source, target); err != nil {
+	if err := copyPackageFiles(source, target); err != nil {
 		return err
 	}
 	for archived, replaced := range amalgamationFiles {
@@ -142,15 +143,15 @@ func (t *Tasks) writeDriver(source string, amalgamation *zip.Reader) error {
 	return nil
 }
 
-// copyDriverFiles copies the top level of the driver: its examples and
-// tests are not part of the build.
-func copyDriverFiles(source, target string) error {
+// copyPackageFiles copies the build files of one directory of a module,
+// without its tests and subdirectories.
+func copyPackageFiles(source, target string) error {
 	entries, err := os.ReadDir(source)
 	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
-		if entry.IsDir() || !isDriverFile(entry.Name()) {
+		if entry.IsDir() || !isPackageFile(entry.Name()) {
 			continue
 		}
 		if err := copyWritable(filepath.Join(source, entry.Name()), filepath.Join(target, entry.Name())); err != nil {
@@ -160,8 +161,8 @@ func copyDriverFiles(source, target string) error {
 	return nil
 }
 
-func isDriverFile(name string) bool {
-	if driverExtraFiles[name] {
+func isPackageFile(name string) bool {
+	if packageExtraFiles[name] {
 		return true
 	}
 	if strings.HasSuffix(name, "_test.go") {

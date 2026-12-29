@@ -81,7 +81,7 @@ func (f FakeArchiveFetcher) Fetch(_ string, destination io.Writer) error {
 }
 
 // testWorld is a repository root in a temporary directory with the SQLite
-// driver and llama.cpp already built, so tasks go straight to the command
+// driver, brotli and llama.cpp already built, so tasks go straight to the command
 // under test.
 type testWorld struct {
 	root     string
@@ -99,6 +99,7 @@ func newTestWorld(t *testing.T) *testWorld {
 		progress: &bytes.Buffer{}, env: FakeEnvironment{EnvHome: filepath.Join(root, "home"), EnvCudaHome: filepath.Join(root, "cuda")}}
 	world.writeFile(t, cpuBuildDir+"/"+lastLlamaLibrary, "")
 	world.writeFile(t, sqlite3mcStampFile, sqlite3mcStamp)
+	world.writeFile(t, brotliStampFile, brotliStamp)
 	return world
 }
 

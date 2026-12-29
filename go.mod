@@ -19,3 +19,7 @@ tool github.com/magefile/mage
 // The driver with the SQLite3 Multiple Ciphers amalgamation (#111), built by
 // any go tool mage target that compiles (internal/devtasks/sqlite3mc.go).
 replace github.com/mattn/go-sqlite3 => ./third_party/go-sqlite3mc
+
+// brotli without http.go, which would link net/http into cade; built by the
+// same targets (internal/devtasks/brotli.go).
+replace github.com/andybalholm/brotli => ./third_party/brotli

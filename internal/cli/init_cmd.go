@@ -8,6 +8,7 @@ import (
 
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/discovery"
+	"github.com/chipskein/cade/internal/homepath"
 	"github.com/chipskein/cade/internal/rootfs"
 )
 
@@ -120,7 +121,7 @@ func (env commandEnv) printInitSummary(sources config.SourcesConfig) {
 // is under the working directory. It writes "/", as the config and the
 // database keep paths on every system (#54).
 func resolvePath(path, home string) string {
-	absolute, err := filepath.Abs(config.ExpandHomeIn(path, home))
+	absolute, err := filepath.Abs(homepath.ExpandIn(path, home))
 	if err != nil {
 		return path
 	}
