@@ -51,9 +51,9 @@ func (s *Store) DeleteEvent(ctx context.Context, uid string) (bool, error) {
 		return false, err
 	}
 	if source == string(event.SourceFile) {
-		var path string
-		if err := tx.QueryRowContext(ctx, `SELECT json_extract(metadata, '$.path') FROM events WHERE uid=?`, uid).Scan(&path); err == nil {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM file_modifications WHERE path=?`, path); err != nil {
+		var path, computer string
+		if err := tx.QueryRowContext(ctx, `SELECT json_extract(metadata, '$.path'), coalesce(`+metadataField(event.ComputerKey)+`, '') FROM events WHERE uid=?`, uid).Scan(&path, &computer); err == nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM file_modifications WHERE path=? AND computer=?`, path, computer); err != nil {
 				return false, err
 			}
 		}

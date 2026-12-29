@@ -169,8 +169,9 @@ type LexicalQuery struct {
 }
 
 // FileModification is one version of a file: when it was saved and its
-// size.
+// size. Computer is where the file is; zero means here (#124).
 type FileModification struct {
+	Computer   event.Computer
 	Path       string
 	ModifiedAt time.Time
 	Size       int64
