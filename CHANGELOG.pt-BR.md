@@ -18,6 +18,13 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 - **Corrigido:** uma resposta zstd forjada no cache HTTP de um navegador podia derrubar o `ingest` (CVE-2026-116591, no klauspost/compress, atualizado para a v1.20.2). Só afeta a v0.2.0 e a v0.2.1 com `sources.request_cache_urls` preenchido, e só por uma resposta de uma URL nomeada ali. Agora o corpo conta como não decodificado, como qualquer outro corrompido.
 
+### Palavras que o `forget` deixava
+
+- **Corrigido:** o `cade forget` deixava no arquivo do banco as palavras dos eventos apagados, com as posições delas, contra o que a PRIVACY diz: o índice de palavras do SQLite só marca uma entrada apagada e guarda as palavras até que as partes dele se juntem. O texto em si saía, e uma busca não as achava. O `forget`, a retenção, o `compact` e o `reindex` agora juntam os índices, o que soma cerca de 1,6 s aos 9 s ou mais que um `forget` já leva com 270 mil eventos. Os caminhos de arquivo e hashes de commit, guardados num segundo índice, tinham o mesmo problema.
+- **Corrigido:** o mesmo para um texto substituído por uma edição: as palavras antigas saem quando o `ingest` termina.
+- **O que já tinha sido esquecido:** a migração 21 elimina sozinha essas palavras, no primeiro comando que abre o banco. Ela não faz cópia, que as guardaria. As cópias antigas (`cade.db.before-*`) continuam com o que tinham: o `cade forget --backups` as apaga.
+- **O que não muda:** os números dos embeddings apagados ficam nos blocos de vetores até um `cade compact`; a PRIVACY agora diz isso.
+
 ### Texto com interrogação guardado escapado
 
 - **Corrigido:** com o `ingest.redact` ligado (o padrão), todo texto do metadado com "?" era lido como um endereço e guardado escapado, ou cortado: "Bom dia? tudo certo" virava "Bom%20dia? tudo certo". Atingia a descrição e o texto visível das imagens (inclusive páginas escaneadas de PDF), o título das páginas, o texto das mensagens do Teams e o caminho dos arquivos. Agora só um valor que é um endereço é tratado como um; em qualquer outro texto, os parâmetros secretos dos endereços que ele cita (`example.com/cb?token=…`) continuam sendo removidos. O texto que a busca lê estava certo.

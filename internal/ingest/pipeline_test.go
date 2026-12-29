@@ -469,3 +469,11 @@ func TestRunAfterInterruptionStoresTheSameEventsAsAnUninterruptedRun(t *testing.
 		t.Fatalf("expected %s after resuming (3 inserted, 2 already stored), got %s with %+v", want, got, report)
 	}
 }
+
+func TestRunErasesReplacedWordsOnceAtTheEnd(t *testing.T) {
+	store := testfakes.NewFakeEventStore()
+	_, err := newBatchingPipeline(store, 2).Run(context.Background(), fiveEvents(), nil)
+	if err != nil || store.WordErasures != 1 {
+		t.Fatalf("expected one erasure for the whole run, got %d (err %v)", store.WordErasures, err)
+	}
+}

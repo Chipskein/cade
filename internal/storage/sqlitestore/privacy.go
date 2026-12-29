@@ -39,8 +39,12 @@ func restrictPermissions(path string) error {
 
 // compact rewrites the database without the free pages a deletion leaves
 // behind and empties the WAL, so `cade forget` removes the text from disk
-// instead of only unlinking it.
+// instead of only unlinking it. The keyword indexes go first: VACUUM copies
+// their blocks as they are, deleted words included.
 func (s *Store) compact(ctx context.Context) error {
+	if err := eraseDeletedWords(ctx, s.db); err != nil {
+		return err
+	}
 	if _, err := s.db.ExecContext(ctx, `VACUUM`); err != nil {
 		return fmt.Errorf("compact database: %w", err)
 	}

@@ -109,7 +109,10 @@ func (p *Pipeline) Run(ctx context.Context, collector EventCollector, progress P
 	if err := p.markAuthorship(ctx, collector); err != nil {
 		return report, err
 	}
-	return report, p.applyRetention(ctx)
+	if err := p.applyRetention(ctx); err != nil {
+		return report, err
+	}
+	return report, p.store.EraseReplacedWords(ctx)
 }
 
 // collect stores the collector's events in batches, returning the file

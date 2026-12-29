@@ -103,6 +103,10 @@ type EventStore interface {
 	RekeyEvents(ctx context.Context, changes map[string]string) (RekeyReport, error)
 	EventsContaining(ctx context.Context, text string, filter EventFilter) ([]event.Event, error)
 	DeleteBefore(ctx context.Context, source event.Source, before time.Time) (int, error)
+	// EraseReplacedWords removes from the keyword indexes the words that
+	// edits replaced; it costs nothing when there are none. The deletions
+	// above and CompactVectors do it by themselves.
+	EraseReplacedWords(ctx context.Context) error
 	VectorCompactor
 	// EntityIndex and RelationIndex let retrieval widen a question
 	// through the graph (#24).

@@ -58,6 +58,8 @@ type FakeEventStore struct {
 	Slots          storage.VectorSlots
 	CompactedSlots storage.VectorSlots
 	Compactions    int
+	// WordErasures counts the EraseReplacedWords calls.
+	WordErasures int
 	// entityIDs keeps each entity's id once given, as the real store does.
 	entityIDs map[entityIdentity]int64
 	// Representations back the storage.RepresentationIndex methods.
@@ -412,6 +414,11 @@ func (f *FakeEventStore) OutdatedImages(_ context.Context, model string, promptV
 		}
 	}
 	return outdated, f.FailWith
+}
+
+func (f *FakeEventStore) EraseReplacedWords(context.Context) error {
+	f.WordErasures++
+	return f.FailWith
 }
 
 func (f *FakeEventStore) VectorSlots(context.Context) (storage.VectorSlots, error) {
