@@ -44,6 +44,8 @@ type codec struct {
 
 var codecs = []codec{
 	{names: []string{"avc1", "avc3", "V_MPEG4/ISO/AVC"}, open: openH264},
+	{names: []string{"hvc1", "hev1", "V_MPEGH/ISO/HEVC"}, open: openH265},
+	{names: []string{"av01", "V_AV1"}, open: openAV1},
 	{names: []string{"vp08", "V_VP8"}, open: openVP8},
 	{names: []string{"vp09", "V_VP9"}, open: openVP9},
 }
