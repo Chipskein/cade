@@ -171,6 +171,14 @@ func TestSyncWithAComputerNotPaired(t *testing.T) {
 	}
 }
 
+func TestTheCodeIsTypedOnATerminal(t *testing.T) {
+	desktop, _ := lanPair(t)
+	desktop.passphrases.Absent = true
+	if code, _, stderr := desktop.run("sync", "lan", "pair", fakeLANAddress); code != 1 || !strings.Contains(stderr, "em um terminal") {
+		t.Fatalf("expected a terminal asked for, got %d %q", code, stderr)
+	}
+}
+
 // Every command but `cade sync lan` works without the network: PRIVACY
 // promises that nothing else opens a connection (#124).
 func TestNoOtherCommandUsesTheNetwork(t *testing.T) {

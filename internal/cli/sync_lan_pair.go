@@ -51,6 +51,9 @@ func (env commandEnv) pairWith(ctx context.Context, side syncsession.Side, link 
 	if err != nil {
 		return err
 	}
+	if !env.toolkit.PassphraseTerminal.Interactive() {
+		return errors.New(env.language.pick("digite o código em um terminal", "type the code on a terminal"))
+	}
 	typed, err := env.toolkit.PassphraseTerminal.ReadPassphrase(env.language.pick("Código mostrado no outro computador: ", "Code shown on the other computer: "))
 	if err != nil {
 		return err
