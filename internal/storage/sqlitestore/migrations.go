@@ -49,7 +49,7 @@ var schemaMigrations = []migration{
 	{version: 17, description: "representations a model derived from an entity", apply: createRepresentations},
 	{version: 18, description: "image descriptions move from event metadata to representations", backup: true, apply: moveImageTexts},
 	{version: 19, description: "messages linked to the images they attach", apply: linkStoredAttachments},
-	{version: 20, description: "image texts and file paths stored escaped, restored", backup: true, apply: restoreEscapedText},
+	{version: 20, description: "image texts, titles, message texts and file paths stored escaped, restored", backup: true, apply: restoreEscapedText},
 }
 
 func createForgottenEvents(ctx context.Context, tx *sql.Tx) error {

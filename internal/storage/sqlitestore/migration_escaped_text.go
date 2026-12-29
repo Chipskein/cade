@@ -20,14 +20,14 @@ import (
 // Only one-line texts were damaged: an address cannot hold a line break.
 const lineBreaks = "\n" + chunking.PageSeparator
 
-// restoreEscapedText (schema version 20) puts back the image texts and the
-// file paths stored escaped. A text it cannot prove to be the original stays
-// as it is.
+// restoreEscapedText (schema version 20) puts back the image texts, page
+// titles, message texts and file paths stored escaped. A text it cannot prove
+// to be the original stays as it is.
 func restoreEscapedText(ctx context.Context, tx *sql.Tx) error {
 	if err := restoreRepresentations(ctx, tx); err != nil {
 		return err
 	}
-	return restoreFilePaths(ctx, tx)
+	return forEachStoredEvent(ctx, tx, restoreMetadata)
 }
 
 func restoreRepresentations(ctx context.Context, tx *sql.Tx) error {
@@ -76,30 +76,72 @@ func originalRepresentations(ctx context.Context, tx *sql.Tx) (map[int64]string,
 func originalLine(stored, eventText string) (string, bool) {
 	lines := strings.FieldsFunc(eventText, func(char rune) bool { return strings.ContainsRune(lineBreaks, char) })
 	for _, line := range lines {
-		line = strings.TrimPrefix(line, event.ImageTextLabel)
-		if line != stored && privacy.Text(privacy.URL(line)) == stored {
-			original := privacy.MetadataValue(line)
-			return original, original != stored
+		if original, found := originalOf(stored, strings.TrimPrefix(line, event.ImageTextLabel)); found {
+			return original, true
 		}
 	}
 	return "", false
 }
 
-// restoreFilePaths matters beyond display: `ingest file` compares stored
+// originalOf is candidate as it should have been stored, if the old rule
+// turned it into stored.
+func originalOf(stored, candidate string) (string, bool) {
+	if candidate == stored || privacy.Text(privacy.URL(candidate)) != stored {
+		return "", false
+	}
+	original := privacy.MetadataValue(candidate)
+	return original, original != stored
+}
+
+func restoreMetadata(ctx context.Context, tx *sql.Tx, eventID int64, ev event.Event) error {
+	if ev.Source == event.SourceFile {
+		return restoreFilePath(ctx, tx, eventID, ev)
+	}
+	restored, found := withOriginalText(ev)
+	if !found {
+		return nil
+	}
+	return storeRestoredMetadata(ctx, tx, eventID, restored)
+}
+
+// withOriginalText is ev with its page title or message text restored from
+// the first line of its content, which holds either. No index is derived from
+// them: the names a message mentions are read from the content.
+func withOriginalText(ev event.Event) (event.Event, bool) {
+	firstLine, _, _ := strings.Cut(ev.Content, "\n")
+	visit, message := ev.Visit(), ev.Message()
+	var typed event.Metadata
+	var found bool
+	switch ev.Source {
+	case event.SourceBrowser:
+		visit.Title, found = originalOf(visit.Title, firstLine)
+		typed = visit.Metadata()
+	case event.SourceTeams, event.SourceWhatsApp:
+		message.Text, found = originalOf(message.Text, strings.TrimPrefix(firstLine, message.Sender+": "))
+		typed = message.Metadata()
+	}
+	ev.Metadata = mergeMetadata(ev.Metadata, typed)
+	return ev, found
+}
+
+// restoreFilePath matters beyond display: `ingest file` compares stored
 // paths with the ones on disk, and would mark an escaped one as removed.
-func restoreFilePaths(ctx context.Context, tx *sql.Tx) error {
-	return forEachStoredEvent(ctx, tx, func(ctx context.Context, tx *sql.Tx, eventID int64, ev event.Event) error {
-		escaped := ev.File().Path
-		original, found := originalPath(ev)
-		if !found {
-			return nil
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE OR REPLACE file_modifications SET path = ? WHERE path = ?`, original, escaped); err != nil {
-			return fmt.Errorf("restore path %q in the file history: %w", original, err)
-		}
-		ev.Metadata = mergeMetadata(ev.Metadata, event.Metadata{event.PathKey: original})
-		return storeRestoredPath(ctx, tx, eventID, ev)
-	})
+func restoreFilePath(ctx context.Context, tx *sql.Tx, eventID int64, ev event.Event) error {
+	original, found := originalPath(ev)
+	if !found {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE OR REPLACE file_modifications SET path = ? WHERE path = ?`, original, ev.File().Path); err != nil {
+		return fmt.Errorf("restore path %q in the file history: %w", original, err)
+	}
+	ev.Metadata = mergeMetadata(ev.Metadata, event.Metadata{event.PathKey: original})
+	if err := storeRestoredMetadata(ctx, tx, eventID, ev); err != nil {
+		return err
+	}
+	if err := relinkEntities(ctx, tx, eventID, ev); err != nil {
+		return err
+	}
+	return reindexEventIdentifier(ctx, tx, eventID, ev)
 }
 
 // originalPath undoes the escaping of a file's path; the UID, derived from
@@ -118,16 +160,13 @@ func originalPath(ev event.Event) (string, bool) {
 	return original, original != escaped && event.StableID(event.SourceFile, original) == ev.UID
 }
 
-func storeRestoredPath(ctx context.Context, tx *sql.Tx, eventID int64, ev event.Event) error {
+func storeRestoredMetadata(ctx context.Context, tx *sql.Tx, eventID int64, ev event.Event) error {
 	metadata, err := encodeMetadata(ev.Metadata)
 	if err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE events SET metadata = ? WHERE id = ?`, metadata, eventID); err != nil {
-		return fmt.Errorf("restore the path of event %q: %w", ev.UID, err)
+		return fmt.Errorf("restore the metadata of event %q: %w", ev.UID, err)
 	}
-	if err := relinkEntities(ctx, tx, eventID, ev); err != nil {
-		return err
-	}
-	return reindexEventIdentifier(ctx, tx, eventID, ev)
+	return nil
 }

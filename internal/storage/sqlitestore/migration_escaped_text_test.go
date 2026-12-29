@@ -90,3 +90,27 @@ func TestEscapedFilePathIsRestoredWhenTheUIDProvesIt(t *testing.T) {
 	}
 	assertDescribed(t, store, "h1", "um terminal", "")
 }
+
+func TestEscapedTitlesAndMessageTextsAreRestored(t *testing.T) {
+	store := openTestStore(t)
+	const title, text = "O que é Go? 50% mais - Busca", "Você viu? example.com/cb?token=abc agora"
+	const address = "https://example.com/busca?q=go"
+	visit := event.Event{UID: "v1", Source: event.SourceBrowser, Timestamp: baseTime, Content: title + "\n" + address,
+		Metadata: event.Visit{Browser: "firefox", URL: address, Title: title}.Metadata()}
+	mustSave(t, store, escapedByTheOldRule(visit), nil)
+	message := event.Message{Sender: "Ana Souza", Kind: event.KindChat, Text: text}
+	for uid, source := range map[string]event.Source{"m1": event.SourceTeams, "m2": event.SourceWhatsApp} {
+		mustSave(t, store, escapedByTheOldRule(event.Event{UID: uid, Source: source, Timestamp: baseTime, Content: message.Content(), Metadata: message.Metadata()}), nil)
+	}
+	unproven := event.Event{UID: "v2", Source: event.SourceBrowser, Timestamp: baseTime, Content: "outro\n" + address,
+		Metadata: event.Visit{URL: address, Title: "O%20que? sim"}.Metadata()}
+	mustSave(t, store, unproven, nil)
+	migrateFromVersion19(t, store)
+	want := map[string]string{"v1": title, "v2": "O%20que? sim", "m1": "Você viu? example.com/cb agora", "m2": "Você viu? example.com/cb agora"}
+	for uid, original := range want {
+		stored, _, err := store.StoredEvent(context.Background(), uid)
+		if got := stored.Visit().Title + stored.Message().Text; err != nil || got != original {
+			t.Errorf("%s = %q (err %v), want %q", uid, got, err, original)
+		}
+	}
+}
