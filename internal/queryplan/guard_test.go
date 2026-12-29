@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/chipskein/cade/internal/entity"
+	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/listing"
 )
 
@@ -131,5 +132,45 @@ func TestGuardKeepsRelatedOnlyWithACueAndSomeoneNamed(t *testing.T) {
 	}
 	if guardPlan(Plan{Related: true}, "quem mais mexeu no deploy?").Related {
 		t.Error("expected no widening without someone to start from")
+	}
+}
+
+// Regression: "which recording talks about…" searched the browser history only.
+func TestGuardDropsASourceWithoutAudios(t *testing.T) {
+	cases := []struct {
+		question   string
+		have, want event.Source
+	}{
+		{"which recording talks about traffic?", event.SourceBrowser, ""},
+		{"em qual áudio falam do deploy?", event.SourceGit, ""},
+		{"em qual áudio falamos do deploy?", event.SourceTeams, ""},
+		{"a gravação em que falamos do deploy", event.SourceFile, event.SourceFile},
+		{"que páginas visitei sobre tráfego?", event.SourceBrowser, event.SourceBrowser},
+	}
+	for _, c := range cases {
+		if got := guardPlan(Plan{Source: c.have}, c.question).Source; got != c.want {
+			t.Errorf("guardPlan(%q) source = %q, want %q", c.question, got, c.want)
+		}
+	}
+}
+
+func TestGuardDropsASourceFromWhatIsInAVideo(t *testing.T) {
+	cases := []struct {
+		question   string
+		have, want event.Source
+	}{
+		{"em qual vídeo aparece o gráfico de vendas?", event.SourceBrowser, ""},
+		{"which video shows the sales chart?", event.SourceBrowser, ""},
+		{"o vídeo em que falamos do orçamento", event.SourceTeams, ""},
+		{"o vídeo em que falamos do orçamento", event.SourceFile, event.SourceFile},
+		{"que vídeo que vi no YouTube fala de Kubernetes?", event.SourceBrowser, event.SourceBrowser},
+		{"o vídeo que a Ana mandou no Teams mostrando o erro", event.SourceTeams, event.SourceTeams},
+		{"que vídeos vi ontem?", event.SourceBrowser, event.SourceBrowser},
+		{"que páginas falam de deploy?", event.SourceBrowser, event.SourceBrowser},
+	}
+	for _, c := range cases {
+		if got := guardPlan(Plan{Source: c.have}, c.question).Source; got != c.want {
+			t.Errorf("guardPlan(%q) source = %q, want %q", c.question, got, c.want)
+		}
 	}
 }

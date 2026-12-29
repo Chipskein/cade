@@ -95,7 +95,9 @@ type EventStore interface {
 	// DeleteSource removes every event (and embedding) of source, returning
 	// how many were removed; used to re-ingest after a collector changes.
 	DeleteSource(ctx context.Context, source event.Source) (int, error)
+	// DeleteEvent is ForgetEvents of one event; false when it is not stored.
 	DeleteEvent(ctx context.Context, uid string) (bool, error)
+	EventForgetter
 	// RekeyEvents gives stored events new UIDs (old to new), keeping their
 	// content, vectors and forgotten marks; an event whose new UID is
 	// already stored is left as is and counted as a conflict. The
@@ -103,6 +105,10 @@ type EventStore interface {
 	RekeyEvents(ctx context.Context, changes map[string]string) (RekeyReport, error)
 	EventsContaining(ctx context.Context, text string, filter EventFilter) ([]event.Event, error)
 	DeleteBefore(ctx context.Context, source event.Source, before time.Time) (int, error)
+	// EraseReplacedWords removes from the keyword indexes the words that
+	// edits replaced; it costs nothing when there are none. The deletions
+	// above and CompactVectors do it by themselves.
+	EraseReplacedWords(ctx context.Context) error
 	VectorCompactor
 	// EntityIndex and RelationIndex let retrieval widen a question
 	// through the graph (#24).
@@ -165,8 +171,9 @@ type LexicalQuery struct {
 }
 
 // FileModification is one version of a file: when it was saved and its
-// size.
+// size. Computer is where the file is; zero means here (#124).
 type FileModification struct {
+	Computer   event.Computer
 	Path       string
 	ModifiedAt time.Time
 	Size       int64
@@ -200,6 +207,9 @@ type ScoredEvent struct {
 	// most recent of them all. Zero when nothing was folded.
 	Repeats  int
 	LatestAt time.Time
+	// Appearing are the people the user confirmed in the event's image (#23),
+	// whom its text does not name.
+	Appearing []string
 }
 
 // EmbeddingIndex manages the vectors as a whole: which model produced them
@@ -238,6 +248,12 @@ type DatabaseState struct {
 	Exists bool
 	// FTS5 tells whether this binary's SQLite can build the keyword index.
 	FTS5 bool
+	// Encrypted: the file is encrypted (#111). It is known even when the
+	// key is not, so doctor reports it with the open's error.
+	Encrypted bool
+	// Unreadable: encrypted and inspected without its key, so only
+	// Exists, Encrypted, SizeBytes and FTS5 are known.
+	Unreadable bool
 	// SchemaVersion is the database's; LatestSchemaVersion this binary's.
 	SchemaVersion       int
 	LatestSchemaVersion int
@@ -251,6 +267,8 @@ type DatabaseState struct {
 	ReindexPending  bool
 	// VectorSlots measures the vector blocks, for `cade compact`.
 	VectorSlots VectorSlots
+	// SyncedComputers are the user's other computers (#124).
+	SyncedComputers []SyncedComputer
 }
 
 // ThresholdCalibration pairs the retrieval distance gates with the
@@ -330,6 +348,39 @@ type ImageCaptionIndex interface {
 	// folder whose description another model or prompt version wrote, for
 	// `cade reindex --captions`.
 	OutdatedImages(ctx context.Context, model string, promptVersion int) ([]event.Event, error)
+}
+
+// AudioTranscriptIndex finds a transcript by the audio's content (#59): a
+// moved, renamed or copied audio is not transcribed again.
+type AudioTranscriptIndex interface {
+	// TranscribedAudio returns the audio metadata, with its transcript, of a
+	// transcribed file whose audio has this SHA-256, if any; a file gone from
+	// its folder still counts.
+	TranscribedAudio(ctx context.Context, sha256 string) (event.Audio, bool, error)
+	// OutdatedAudios returns the transcribed audio events still in their
+	// folder whose transcript another model or revision wrote, for
+	// `cade reindex --transcripts`.
+	OutdatedAudios(ctx context.Context, model string, revision int) ([]event.Event, error)
+}
+
+// VideoIndex finds what was read from a video by its content (#60): a moved,
+// renamed or copied video is not described or transcribed again.
+type VideoIndex interface {
+	// WatchedVideo returns the video and the sound of a file event that was
+	// read and holds these bytes, with the text of its pictures and its
+	// transcript, if any; a file gone from its folder still counts.
+	WatchedVideo(ctx context.Context, sha256 string) (WatchedVideo, bool, error)
+	// OutdatedVideos returns the video events still in their folder with a
+	// picture whose description another model or prompt version wrote, for
+	// `cade reindex --captions`.
+	OutdatedVideos(ctx context.Context, model string, promptVersion int) ([]event.Event, error)
+}
+
+// WatchedVideo is a video as stored, whole; Speech has no status when its sound
+// was not listened to.
+type WatchedVideo struct {
+	Video  event.Video
+	Speech event.Audio
 }
 
 // Entity is a stored entity (phase 26, #20): what several events refer

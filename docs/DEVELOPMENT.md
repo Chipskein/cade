@@ -17,7 +17,7 @@ go tool mage models     # downloads the models to ~/.local/share/cade/models
 go tool mage install    # installs bin/cade (building the default one if missing) to ~/.local/bin (override with PREFIX=...)
 ```
 
-`models` downloads the embedding model, the generation model and its vision projector (`mmproj`), which describes images when `sources.images` is on.
+`models` downloads the embedding model, the generation model and its vision projector (`mmproj`), which describes images when `sources.images` is on. The speech model, for `sources.audio`, comes apart with `go tool mage speechModels` (2.5 GB), and the two face models, for `sources.faces`, with `go tool mage faceModels` (39 MB).
 
 Optional at runtime: [`chafa`](https://github.com/hpjansson/chafa) (e.g. `pacman -S chafa`, `apt install chafa`, `brew install chafa`). `cade ask` looks it up on `PATH` and draws each cited png, jpeg or webp under its citation, only when stdout is a terminal. Without it, or when it fails, the citation is printed as before. It is not linked into the binary: building it needs meson and glib, a heavier toolchain than llama.cpp's for a cosmetic feature.
 
@@ -55,7 +55,7 @@ go tool mage models
 go tool mage install
 ```
 
-llama.cpp turns Metal and Accelerate on by default there, with the Metal shaders embedded in the binary. The models still run on the CPU by default (`gpu_layers: 0` on macOS): on GitHub's virtual Macs Metal produced garbage, and nobody has checked a real one. To try Metal, set `embedding.gpu_layers` and `generation.gpu_layers` to `-1`, and please report how it goes. The configuration is `~/Library/Application Support/cade/config.json`; the database and models stay under `~/.local/share/cade`. A downloaded release archive is not signed, so macOS blocks it until you run `xattr -d com.apple.quarantine cade`.
+llama.cpp turns Metal and Accelerate on by default there, with the Metal shaders embedded in the binary. The models still run on the CPU by default (`gpu_layers: 0` on macOS): on GitHub's virtual Macs Metal produced garbage, and nobody has checked a real one. To try Metal, set `embedding.gpu_layers` and `generation.gpu_layers` to `-1`, and please report how it goes. The configuration is `~/Library/Application Support/cade/config.json`; the database and models stay under `~/.local/share/cade`. The release archive needs macOS 14 or later (`MACOSX_DEPLOYMENT_TARGET` in the workflows); a local build targets the macOS it is built on. A downloaded release archive is not signed, so macOS blocks it until you run `xattr -d com.apple.quarantine cade`.
 
 ## Building from source (Windows, x86-64)
 
@@ -75,7 +75,7 @@ The configuration is `%APPDATA%\cade\config.json`; the database and models live 
 ## Installing a release binary (Linux x86-64, CPU)
 
 ```sh
-V=v0.0.0
+V=v0.3.0
 curl -LO https://github.com/Chipskein/cade/releases/download/$V/cade-$V-linux-amd64-cpu.tar.gz
 curl -LO https://github.com/Chipskein/cade/releases/download/$V/cade-$V-linux-amd64-cpu.tar.gz.sha256
 sha256sum -c cade-$V-linux-amd64-cpu.tar.gz.sha256
@@ -88,6 +88,8 @@ The models are not shipped with the binary; download them from a clone of this r
 
 ```sh
 go tool mage models
+go tool mage speechModels   # optional, for sources.audio
+go tool mage faceModels     # optional, for sources.faces
 cade init
 cade doctor
 ```
@@ -112,19 +114,46 @@ go tool mage check  # what CI runs: fmtCheck, vet, lint and test
 | `dist` | release archive and SHA-256 in `dist/` |
 | `llama` / `llamaCuda` / `llamaVulkan` | clones the pinned llama.cpp and builds its libraries (the other targets do it when needed) |
 | `models` | downloads the models to `$MODELS_DIR` (default `~/.local/share/cade/models`) |
+| `speechModels` | downloads the speech model and its projector (2.5 GB), which transcribe audios when `sources.audio` is on |
+| `faceModels` | downloads the two models (39 MB) that find and compare faces when `sources.faces` is on |
 | `test` / `cover` | unit tests / with the per-function coverage table |
 | `fuzz` | the parser fuzz targets, `$FUZZTIME` each (default `30s`) |
 | `testModels` | every test, including the llama.cpp binding against the real models |
 | `eval` | `evalPlan`, `evalCaptions`, `evalRetrieval` and `evalInjection` with the real models |
 | `evalCaptions` | describes the image fixtures (`testdata/images`) and checks the words each description must contain |
+| `evalFaces` | finds and compares the faces of `testdata/faces`, and times a photo; not part of `eval` |
 | `evalScale` / `evalRerank` | scale curve (`$SCALE`, report in `$SCALE_REPORT`) / reranking experiment (phase 17) |
 | `bench` | latency and memory benchmarks |
 | `fmt` / `fmtCheck` / `vet` / `lint` | gofmt, go vet, golangci-lint (`go tool mage print GOLANGCI_LINT_VERSION` is the pinned version) |
 | `clean` | removes `bin/`, `dist/`, `coverage.out` and the llama.cpp builds |
 | `print NAME` | prints a pinned value for CI cache keys (`LLAMA_TAG`, `LLAMA_CMAKE_FLAGS`, …) |
 
+## Trying `cade sync` without a second computer
+
+Two databases with separate `HOME`s behave as two computers, and neither touches your own:
+
+```sh
+export A=$(mktemp -d) B=$(mktemp -d)   # then write a config.json in each .config/cade, with sync.sources and a computer_name
+HOME=$A cade sync key                  # shows the package key
+HOME=$B cade sync key --enter
+HOME=$A cade sync pack $A/changes.cade && HOME=$B cade sync unpack $A/changes.cade
+HOME=$A cade sync lan pair             # answers on 127.0.0.1 too; pair from B in another terminal
+```
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` win over `HOME` when set: unset them first.
+
+## CI
+
+`ci.yml` runs on every push and pull request; `eval.yml` runs the suites with the real models once a week. Measured from their runs on GitHub (#110):
+
+| | Measured | Run |
+| --- | --- | --- |
+| CI with a warm llama.cpp cache, the three systems in parallel | 5 min 24 s | `dev` at `ad8e75a`, 2026-12-29 |
+| A pull request with a broken test | red | [38494011657](https://github.com/Chipskein/cade/actions/runs/38494011657), the Windows tests of #113 |
+| `eval.yml` on the runner's CPU | 49 min to 1 h 21 min | the weekly runs from 2026-10-05 to 2026-12-28 |
+
 ## Environment variables
 
-`PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `LLAMA_NATIVE` (`OFF` for a portable build), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (default `1h`), `MODE`, `VERSION`.
+`PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `SPEECH_MODEL`, `SPEECH_PROJECTOR`, `FACE_DETECTOR`, `FACE_RECOGNIZER`, `LLAMA_NATIVE` (`OFF` for a portable build), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (default `1h`), `MODE`, `VERSION`.
 
 The evaluations and `bench` use the GPU when the CUDA Toolkit is installed; an empty `GO_TAGS` forces the CPU, e.g. `GO_TAGS= go tool mage bench`.

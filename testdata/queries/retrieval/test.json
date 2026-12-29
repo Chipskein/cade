@@ -267,6 +267,16 @@
    "modality": "imagem"
   },
   {
+   "question": "em que fotos a Valentina aparece?",
+   "relevant": [
+    "img-parque"
+   ],
+   "entities": [
+    "Valentina"
+   ],
+   "modality": "imagem"
+  },
+  {
    "question": "imagens do projeto Orion",
    "relevant": [
     "img-orion"
@@ -342,7 +352,16 @@
    "relevant": [
     "t-joao-print"
    ]
-  }
- ],
+  },
+    {"question": "quanto tempo durou a janela de manutenção da migração do banco de pedidos?", "relevant": ["pdf-migracao"], "source": "file", "topic": "migração do banco de pedidos"},
+    {"question": "qual é a vigência do contrato da Transportes Aurora?", "relevant": ["pdf-contrato"], "source": "file", "topic": "contrato da Transportes Aurora"},
+    {"question": "em qual áudio falam de dinossauros que têm penas?", "relevant": ["audio-aves"], "topic": "dinossauros que têm penas"},
+    {"question": "em que gravação comparam a rota de esqui com uma caminhada?", "relevant": ["audio-esqui"], "source": "file", "topic": "rota de esqui e caminhada"},
+    {"question": "where were goats first domesticated?", "relevant": ["audio-lecture"], "topic": "goats first domesticated"},
+    {"question": "em qual áudio combinamos o horário do dentista?", "relevant": [], "topic": "horário do dentista"},
+    {"question": "em que gravação aparece o rsync falhando por falta de espaço?", "relevant": ["video-reuniao"], "source": "file", "topic": "rsync falhando por falta de espaço"},
+    {"question": "em qual vídeo dizem que é ruim fazer compras no Marrocos?", "relevant": ["video-reuniao"], "topic": "fazer compras no Marrocos"},
+    {"question": "em qual vídeo aparece a receita de lasanha?", "relevant": [], "topic": "receita de lasanha"}
+  ],
  "maximum_redundancy": 0.0
 }

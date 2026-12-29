@@ -129,3 +129,58 @@ func TestInitInEnglish(t *testing.T) {
 		t.Fatalf("expected English prompts, got %q", stdout)
 	}
 }
+
+func TestInitAsksAboutPDFsOnlyWithFolders(t *testing.T) {
+	world := initWorld("n\n\n\n~/notas\n\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.PDFs || world.writtenCfg.Sources.Images || !strings.Contains(stdout, "PDFs dessas pastas") {
+		t.Fatalf("expected PDFs on and images off, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.PDFs || strings.Contains(stdout, "PDFs dessas pastas") {
+		t.Fatalf("expected no PDF question without folders, got %q", stdout)
+	}
+}
+
+func TestInitLeavesPDFsOffByDefault(t *testing.T) {
+	world := initWorld("n\n\n\n~/notas\n\nn\n")
+	if _, _, stderr := world.run("init"); world.writtenCfg.Sources.PDFs {
+		t.Fatalf("expected PDFs off when the question is not answered, got on (%q)", stderr)
+	}
+}
+
+func TestInitAsksAboutAudiosOnlyWithFolders(t *testing.T) {
+	world := initWorld("n\n\n\n~/notas\n\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.Audio || world.writtenCfg.Sources.PDFs || !strings.Contains(stdout, "A fala de outras pessoas") {
+		t.Fatalf("expected only audios on, and whose speech is kept, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.Audio || strings.Contains(stdout, "Transcrever os áudios") {
+		t.Fatalf("expected no audio question without folders, got %q", stdout)
+	}
+}
+
+func TestInitAsksAboutVideosOnlyWithImagesOrAudio(t *testing.T) {
+	world := initWorld("n\n\n\n~/notas\n\ns\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.Video || !world.writtenCfg.Sources.Images || !strings.Contains(stdout, "Ler também os vídeos") {
+		t.Fatalf("expected images and videos on, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n~/notas\n\nn\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.Video || strings.Contains(stdout, "Ler também os vídeos") {
+		t.Fatalf("expected no video question without images and audio, got %q", stdout)
+	}
+}
+
+func TestInitAsksAboutFacesOnlyWithImagesAndSaysWhatTheyAre(t *testing.T) {
+	world := initWorld("n\n\n\n~/fotos\n\ns\nn\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.Faces || world.writtenCfg.Sources.Video || !strings.Contains(stdout, "dados biométricos") {
+		t.Fatalf("expected faces on after the warning, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n~/fotos\n\nn\nn\nn\ns\ns\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.Faces || strings.Contains(stdout, "dados biométricos") {
+		t.Fatalf("expected no face question without images, got %q", stdout)
+	}
+	world = initWorld("n\n\n\n~/fotos\n\ns\n")
+	if world.run("init"); world.writtenCfg.Sources.Faces {
+		t.Fatal("expected faces off when the question is not answered")
+	}
+}

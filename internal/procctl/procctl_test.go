@@ -95,6 +95,20 @@ func TestStartDetachedRunsInItsOwnSessionWithLog(t *testing.T) {
 	}
 }
 
+func TestAliveSeesADetachedChildEnd(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "daemon.log")
+	pid, err := System{}.StartDetached(DetachedCommand{Env: []string{detachedHelperVariable + "=1"}, LogPath: logPath})
+	testcheck.NoError(t, err)
+	waitForLog(t, logPath)
+	deadline := time.Now().Add(5 * time.Second)
+	for (System{}).Alive(pid) {
+		if time.Now().After(deadline) {
+			t.Fatalf("expected the ended child %d not alive", pid)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestStartDetachedReportsUnwritableLog(t *testing.T) {
 	_, err := System{}.StartDetached(DetachedCommand{LogPath: filepath.Join(t.TempDir(), "missing", "ingest.log")})
 	if err == nil || !strings.Contains(err.Error(), "open ingest log") {

@@ -1,6 +1,8 @@
 .claude
 /bin/
 /third_party/llama.cpp/
+/third_party/go-sqlite3mc/
+/third_party/brotli/
 *.db
 *.db-wal
 *.db-shm

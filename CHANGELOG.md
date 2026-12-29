@@ -8,6 +8,122 @@
 
 What changed in each version, the schema migrations, and what each migration rewrites. What is planned next is listed in [docs/ROADMAP.md](docs/ROADMAP.md). The charts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
+## v0.3.0 — 2026-12-29
+
+cade now searches PDFs, audios, videos and faces, joins your own computers, and can encrypt the database.
+
+### Upgrading from v0.2.1
+
+- **The first command migrates the database** (migrations 20 to 24), after writing one copy, `cade.db.before-v20-<date>`: it needs as much free disk as the database. `cade doctor` says what is pending without changing anything. No `reindex`, no new embedding model, and no `forget` + `ingest`, which would lose what the sources no longer have.
+- **Delete the copy** with `cade forget --backups` once the new version works: it still holds what was forgotten.
+- **Nothing new is on by default:** PDFs, audios, videos, faces, the daemon, the encryption and `cade sync` wait for you to turn them on.
+- **`ask --json`** gains `page` and `instant_seconds`, left out when they do not apply.
+- `go tool mage eval` on the RTX 3060 (120 W): the plan fully right on 145 of 169 questions, image description coverage 1.00, and retrieval on the test set (53 questions) recall 1.00, MRR 0.86, rejection 1.00.
+
+### Several computers (#124)
+
+- **`cade sync`** joins what your own computers keep, so `ask` on one finds what another ingested, even with the other turned off. Three ways: `cade sync ssh`, through your `ssh`; `cade sync lan`, between two computers paired by a code on the local network; and `cade sync pack` / `unpack`, an encrypted file. Each sends only what changed ([CONFIGURATION](docs/CONFIGURATION.md#several-computers)).
+- **Nothing is sent until you choose:** `sync.sources` is empty by default, and faces also need `sync.faces` on both computers.
+- **The network promise changed:** `cade sync lan` is the only command that opens a connection, to a paired computer on the local network. The binary now links Go's `net` and `crypto/tls` for it; `net/http` is still out, and a test keeps the list closed ([PRIVACY](PRIVACY.md#several-computers)).
+- **A file from another computer** is shown as `notebook:/home/you/notes.md`, apart from the one with the same path here.
+- **`forget` reaches the other computers** on their next sync with `--uid`, `--match` and `--person`. `cade forget SOURCE` is for this computer only and says so; `--everywhere` deletes on all.
+- **`cade doctor` and `cade sync status`** show the other computers and the last sync.
+- **Cost:** 10,000 events are 8.0 MB with their vectors and take 4.9 s to store; recording what changed adds about 23 µs per ingested event; the binary grows by 4.8 MB ([BENCHMARKS](docs/BENCHMARKS.md#syncing-computers-124)).
+- **Upgrading:** migration 23 adds the record of what changed and separates file edits by computer, under the same copy as migration 20; migration 24 adds the same for faces. No event id changes, and no `forget`, `ingest` or `reindex` is needed. What you forgot before upgrading is not passed on to the other computers: `cade sync status` says how many events that is.
+
+### Teams: messages in the renamed store
+
+- **Fixed:** by December 2026 the Teams web client kept its messages in a store named `replychains-2`, and only the few left in `replychains` were read, so `cade ingest teams` found almost nothing new. Both stores are read now, and a message cached in both counts once. Messages missed meanwhile come in on the next `ingest`, as far as the browser still caches them.
+
+### Security
+
+- **Fixed:** a crafted zstd response in a browser's HTTP cache could crash `ingest` (CVE-2026-116591, in klauspost/compress, updated to v1.20.2). Only v0.2.0 and v0.2.1 with `sources.request_cache_urls` set are affected, and only by a response from a URL named there. The body is now counted as undecodable, like any corrupt one.
+
+### Words left behind by `forget`
+
+- **Fixed:** `cade forget` left the words of the deleted events, with their positions, in the database file, against what PRIVACY says: SQLite's keyword index only marks a deleted entry and keeps its words until its parts are merged. The text itself was gone, and a search did not find them. `forget`, retention, `compact` and `reindex` now merge the indexes, which adds about 1.6 s to the 9 s or more a `forget` already takes with 270,000 events. File paths and commit hashes, kept in a second index, had the same problem.
+- **Fixed:** the same for a text replaced by an edit: its old words go when the `ingest` ends.
+- **What was already forgotten:** migration 21 erases those words by itself, on the first command that opens the database. It makes no copy, which would keep them. Older copies (`cade.db.before-*`) still hold what they held: `cade forget --backups` deletes them.
+- **Not changed:** the numbers of deleted embeddings stay in the vector blocks until `cade compact`; PRIVACY now says so.
+
+### Text with a question mark stored escaped
+
+- **Fixed:** with `ingest.redact` on (the default), any metadata text with a "?" was read as an address and stored escaped, or cut: "Bom dia? tudo certo" became "Bom%20dia? tudo certo". It hit image descriptions and visible text (scanned PDF pages included), page titles, Teams message texts and file paths. Only a value that is an address is now treated as one; in any other text, the secret parameters of the addresses it mentions (`example.com/cb?token=…`) are still removed. The text the search reads was right.
+- **What was already stored:** migration 20 restores image descriptions, visible text, page titles, Teams message texts and file paths by itself, on the first command that opens the database, with one `cade.db.before-v20-<date>` copy first. It takes the original from the event's own text (for a path, checked by the event's id) and changes nothing it cannot prove. `cade reindex --captions` is not needed, and would not have fixed them: it skips descriptions by the current model, and scanned pages.
+- **What stays as it was:** the text of a copied or moved image that had reused an already escaped description.
+
+### Encrypted database (#111)
+
+- **`cade encrypt`** encrypts the database with SQLite3 Multiple Ciphers (chacha20), opt-in. The key is random and kept in the system's vault (`systemd-creds --user` on Linux with systemd 256+, the Keychain on macOS, DPAPI on Windows), or is a passphrase where there is none (FreeBSD, older Linux). It prints a recovery key to keep off the machine; `CADE_DB_RECOVERY_KEY` opens the database where the vault lacks the key. Before the first ingestion it creates the database already encrypted.
+- **`cade decrypt`** puts it back in plain text and removes the key from the vault.
+- **Every command** finds the key on its own, the scheduled ingestion included; without it, the error lists every place looked in. The WAL and the migration copies are encrypted with the same key.
+- **`cade doctor`** says whether the database is encrypted and where its key is, warns while copies from before `cade encrypt` are still in plain text (`cade forget --backups` deletes them), and without the key still checks everything else.
+- **Cost** at 100 k events: about 0.3 s more on a cold `ask`, plus 0.8 s for `systemd-creds` on Linux; converting the real 1.5 GB history takes ~11 s ([BENCHMARKS](docs/BENCHMARKS.md#encrypted-database-111)).
+- **Build:** the SQLite driver now carries the sqlite3mc amalgamation (SQLite 3.53.4, the same as before), downloaded by `go tool mage` and checked by its SHA-256. A plain database, and the browsers' and WhatsApp's files, open as before. New dependency: `golang.org/x/term` (passphrase without echo).
+- No database migration.
+
+### Faster `ask` (#109)
+
+- **`cade daemon start`** (opt-in) keeps both models loaded between questions. On an RTX 3060 at 120 W with a warm cache, the first token comes in 0.4 s instead of 1.8 s for a question read by the rules, and in 1.0 s instead of 2.4 s for one the model reads. It holds ~2.2 GB of GPU memory and ends after `daemon.idle_minutes` (10) without a question. On a CPU it saves almost nothing ([BENCHMARKS](docs/BENCHMARKS.md#ask-with-the-models-kept-loaded-109)).
+- **`cade daemon status`, `stop` and `run`**; `cade doctor` shows whether it runs. The answers are the same with and without it, and it uses no network. On Windows it uses a named pipe, checked by the CI but not yet on a real installation.
+- **About 1.3 s less** when the model interprets the question (measured on an RTX 3060 at 120 W): each token of its reply is checked against the grammar alone, and the whole vocabulary is only checked when the grammar refuses it. The interpretation is the same.
+
+### No network code in the binary
+
+Since then, `cade sync lan` brought some back on purpose ([above](#several-computers-124)).
+
+- **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
+
+### Answers that depended on the machine (#127)
+
+- **Fixed:** `ask` could miss the right event by a hair, and find it or not depending on whether the models ran on a GPU or a CPU. The same Teams message sent twice now takes one place among the sources; keywords also find the words they begin ("erro" finds "error" and "erros"); and a question naming a person, a folder or "print" also ranks by the words of its topic. On the test set, recall is 1.00 on both ([BENCHMARKS](docs/BENCHMARKS.md#on-another-machine-127)).
+- No database migration and no `reindex`.
+
+### Faces (#23)
+
+- **`sources.faces`** (off by default; `cade init` asks) finds the faces in the image files of `sources.directories`. You say whose a face is, and `ask` finds the photos of that person: "in which photos does Ana appear?". It needs `sources.images`.
+- **Nobody is named without you:** `cade faces name "Ana" photo.jpg` names a face, and `cade faces review` shows the ones that look like it, for you to confirm or reject. `cade faces show` and `similar` list the faces of a photo and the ones closest to a face.
+- **This is biometric data of other people.** [PRIVACY](PRIVACY.md#faces) says what is kept: where the face is and 128 numbers, never a picture of it. The numbers never reach the generation model or `cade export`.
+- **Deleting:** `cade faces forget` deletes every face. `cade forget --person` now also deletes the faces confirmed as that person's, keeps the photos, and they do not come back on the next `ingest`. A face you never named stays, and the command says so.
+- **New models, downloaded apart:** `go tool mage faceModels` fetches YuNet (MIT) and SFace (Apache-2.0), 39 MB together. They run on the CPU in pure Go, with no new library. `cade doctor` checks them with faces on.
+- **Cost:** 0.2 s for a photo without faces and 0.6 s for one with six, on a 6-core CPU ([BENCHMARKS](docs/BENCHMARKS.md#faces)). `ingest.max_face_images_per_run` (500) leaves the others for the next runs.
+- **Limits:** only image files, not Teams pictures, videos or PDF pages. Small faces in a group photo can be missed, and two people can look alike to the model.
+- `go tool mage eval` is no worse: recall 1.00, MRR 0.86, rejection 1.00 on the test set.
+- **Upgrading:** migration 22 only adds empty tables, with no copy. No `reindex`: photos already stored are searched on the next `ingest` with `sources.faces` on.
+
+### Videos (#60)
+
+- **`sources.video`** (off by default; `cade init` asks) reads the mp4, m4v, mov, mkv and webm files of `sources.directories`, so `ask` finds one by what was on the screen or by a sentence said in it, and cites the instant: "meeting.mp4, 3:15". The pictures also need `sources.images`, and the speech `sources.audio`; turning the other on later completes the stored videos.
+- **No ffmpeg:** H.264, H.265, VP8, VP9 and AV1 are decoded in the binary, in pure Go. On 6,148 pictures of 23 clips, the result is identical to ffmpeg's.
+- **Which pictures:** one is looked at every 10 s, one that repeats the last is dropped, and the ones that change the most are described, up to `ingest.video_frames_per_minute` (2) and `ingest.max_frames_per_video` (60). Something on the screen for only a few seconds can be missed.
+- **Cost:** an hour of 1080p video takes about 3.6 min on an RTX 3060 at 120 W and 46 min on a CPU ([BENCHMARKS](docs/BENCHMARKS.md#videos)).
+- **A bad file never stops an `ingest`:** a corrupt video, or one above `ingest.max_video_bytes` (8 GiB) or `ingest.max_video_minutes` (180), keeps its name only. `ingest.max_videos_per_run` (5) leaves the others for the next runs. A moved or copied video reuses what was read.
+- **`cade reindex --captions` and `--transcripts`** redo the videos after a change of model; **`cade forget`** removes the descriptions and the transcript. [PRIVACY](PRIVACY.md#videos) says what is kept: a screen recording shows whatever was open.
+- `go tool mage eval` is no worse: recall 1.00, MRR 0.86, rejection 1.00 on the test set.
+- No new model and no database migration. A video stored by its name is read on the next `ingest` with `sources.video` on.
+
+### Audios (#59)
+
+- **`sources.audio`** (off by default; `cade init` asks) transcribes the wav, mp3, flac, ogg, opus and m4a files of `sources.directories` with a local model, so `ask` finds one by a sentence said in it and cites it: "meeting.m4a, 12:40". `ask --json` gains `instant_seconds`. The instant is the start of a part of up to 30 s.
+- **New model, downloaded apart:** `go tool mage speechModels` fetches Qwen3-ASR 1.7B (Apache-2.0, 2.5 GB), which runs on the llama.cpp cade already links. `cade doctor` checks it with audio on.
+- **No ffmpeg:** the decoders are in the binary.
+- **Quality and cost:** 4.9% of the words wrong in Portuguese and 3.7% in English on clean read speech; expect more in noisy meetings. A minute of audio takes 2.0 s on a GPU and 25.6 s on a CPU ([BENCHMARKS](docs/BENCHMARKS.md#audios)).
+- **A bad file never stops an `ingest`:** a corrupt audio, or one above `ingest.max_audio_bytes` (256 MiB) or `ingest.max_audio_minutes` (180), keeps its name only. `ingest.max_audios_per_run` (20) leaves the others for the next runs.
+- **`cade reindex --transcripts`** transcribes again what another model wrote; **`cade forget`** removes the transcripts. [PRIVACY](PRIVACY.md#audios) says what is transcribed and where it stays: a recording holds what other people said.
+- **Fixed:** a question about a recording ("which recording talks about…") could be read as a search of the browser history or of Teams only.
+- `go tool mage eval` is no worse: recall 1.00, MRR 0.85, rejection 1.00 on the test set.
+- No database migration. An audio stored by its name is transcribed on the next `ingest` with `sources.audio` on.
+
+### PDFs (#108)
+
+- **`sources.pdfs`** (off by default; `cade init` asks) reads the text of each page of the PDFs in `sources.directories`, so `ask` finds one by a sentence and cites it: "relatorio.pdf, p. 12". `ask --json` gains `page`.
+- **Scanned pages,** with `sources.images` also on, are found by what they show: the image embedded in the page goes to the vision model, under the same limit per run. With images off they wait, and the vision model never loads.
+- **A reader of our own:** [spfdtextextractor](https://github.com/chipskein/spfdtextextractor), pure Go under the GPLv3 or later, with no cgo and no renderer. It recovered at least 95% of the words of `pdftotext` on 340 of 343 real PDFs ([BENCHMARKS](docs/BENCHMARKS.md#pdfs)).
+- **A bad file never stops an `ingest`:** an encrypted or corrupt PDF, or one above `ingest.max_pdf_bytes` or `ingest.max_pdf_pages`, keeps its name only. Scans in JBIG2 or JPEG 2000 and pages assembled from strips stay without content, and `reindex --captions` does not describe pages again.
+- **`cade forget`** removes the extracted text and what the scanned pages showed; PRIVACY says what is extracted.
+- **Cost:** 0.42 ms to read a page of text; 1.28 s on a GPU and 18.5 s on a CPU per scanned page. `go tool mage eval` is unchanged: recall 1.00, MRR 0.84, rejection 1.00 on the test set.
+- No database migration. A PDF stored by its name is read on the next `ingest` with `sources.pdfs` on.
+
 ## v0.2.1 — 2026-10-11
 
 cade runs beyond Linux: FreeBSD from source (CPU or Vulkan), and experimental release archives for macOS on Apple Silicon and Windows x86-64, which nobody on the project could try on a real machine.

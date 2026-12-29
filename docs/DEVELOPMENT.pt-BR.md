@@ -17,7 +17,7 @@ go tool mage models     # baixa os modelos em ~/.local/share/cade/models
 go tool mage install    # instala o bin/cade (compilando o padrão se faltar) em ~/.local/bin (altere com PREFIX=...)
 ```
 
-O `models` baixa o modelo de embedding, o de geração e o projetor de visão dele (`mmproj`), que descreve as imagens quando `sources.images` está ligado.
+O `models` baixa o modelo de embedding, o de geração e o projetor de visão dele (`mmproj`), que descreve as imagens quando `sources.images` está ligado. O modelo de fala, para `sources.audio`, vem à parte com `go tool mage speechModels` (2,5 GB), e os dois de rostos, para `sources.faces`, com `go tool mage faceModels` (39 MB).
 
 Opcional em tempo de execução: [`chafa`](https://github.com/hpjansson/chafa) (ex.: `pacman -S chafa`, `apt install chafa`, `brew install chafa`). O `cade ask` o procura no `PATH` e desenha cada png, jpeg ou webp citado logo abaixo da citação, só quando a saída padrão é um terminal. Sem ele, ou se ele falhar, a citação sai como antes. Ele não é ligado ao binário: compilá-lo exige meson e glib, um conjunto de ferramentas mais pesado que o do llama.cpp para um recurso só visual.
 
@@ -55,7 +55,7 @@ go tool mage models
 go tool mage install
 ```
 
-Lá o llama.cpp liga Metal e Accelerate por padrão, com os shaders do Metal dentro do binário. Os modelos ainda rodam na CPU por padrão (`gpu_layers: 0` no macOS): nos Macs virtuais do GitHub o Metal gerou lixo, e ninguém conferiu num Mac de verdade. Para testar o Metal, ponha `embedding.gpu_layers` e `generation.gpu_layers` em `-1`, e conte como foi. A configuração fica em `~/Library/Application Support/cade/config.json`; o banco e os modelos continuam em `~/.local/share/cade`. Um arquivo de release baixado não é assinado, então o macOS o bloqueia até você rodar `xattr -d com.apple.quarantine cade`.
+Lá o llama.cpp liga Metal e Accelerate por padrão, com os shaders do Metal dentro do binário. Os modelos ainda rodam na CPU por padrão (`gpu_layers: 0` no macOS): nos Macs virtuais do GitHub o Metal gerou lixo, e ninguém conferiu num Mac de verdade. Para testar o Metal, ponha `embedding.gpu_layers` e `generation.gpu_layers` em `-1`, e conte como foi. A configuração fica em `~/Library/Application Support/cade/config.json`; o banco e os modelos continuam em `~/.local/share/cade`. O arquivo de release precisa do macOS 14 ou mais novo (`MACOSX_DEPLOYMENT_TARGET` nos workflows); um build local mira o macOS em que foi compilado. Um arquivo de release baixado não é assinado, então o macOS o bloqueia até você rodar `xattr -d com.apple.quarantine cade`.
 
 ## Compilando a partir do código-fonte (Windows, x86-64)
 
@@ -75,7 +75,7 @@ A configuração é `%APPDATA%\cade\config.json`; o banco e os modelos ficam em 
 ## Instalando o binário de release (Linux x86-64, CPU)
 
 ```sh
-V=v0.0.0
+V=v0.3.0
 curl -LO https://github.com/Chipskein/cade/releases/download/$V/cade-$V-linux-amd64-cpu.tar.gz
 curl -LO https://github.com/Chipskein/cade/releases/download/$V/cade-$V-linux-amd64-cpu.tar.gz.sha256
 sha256sum -c cade-$V-linux-amd64-cpu.tar.gz.sha256
@@ -88,6 +88,8 @@ Os modelos não vêm com o binário; baixe-os num clone deste repositório e con
 
 ```sh
 go tool mage models
+go tool mage speechModels   # opcional, para o sources.audio
+go tool mage faceModels     # opcional, para o sources.faces
 cade init
 cade doctor
 ```
@@ -112,19 +114,46 @@ go tool mage check  # o que a CI roda: fmtCheck, vet, lint e test
 | `dist` | arquivo de release e SHA-256 em `dist/` |
 | `llama` / `llamaCuda` / `llamaVulkan` | clona o llama.cpp fixado e compila as bibliotecas (os outros alvos fazem isso quando preciso) |
 | `models` | baixa os modelos em `$MODELS_DIR` (padrão `~/.local/share/cade/models`) |
+| `speechModels` | baixa o modelo de fala e o projetor dele (2,5 GB), que transcrevem áudios com `sources.audio` ligado |
+| `faceModels` | baixa os dois modelos (39 MB) que acham e comparam rostos com `sources.faces` ligado |
 | `test` / `cover` | testes unitários / com a tabela de cobertura por função |
 | `fuzz` | os alvos de fuzz dos leitores, `$FUZZTIME` cada (padrão `30s`) |
 | `testModels` | todos os testes, inclusive o binding do llama.cpp com os modelos reais |
 | `eval` | `evalPlan`, `evalCaptions`, `evalRetrieval` e `evalInjection` com os modelos reais |
 | `evalCaptions` | descreve as imagens de teste (`testdata/images`) e confere as palavras que cada descrição precisa ter |
+| `evalFaces` | acha e compara os rostos de `testdata/faces` e mede o tempo por foto; fora do `eval` |
 | `evalScale` / `evalRerank` | curva de escala (`$SCALE`, relatório em `$SCALE_REPORT`) / experimento de reranking (fase 17) |
 | `bench` | benchmarks de latência e memória |
 | `fmt` / `fmtCheck` / `vet` / `lint` | gofmt, go vet, golangci-lint (`go tool mage print GOLANGCI_LINT_VERSION` é a versão fixada) |
 | `clean` | remove `bin/`, `dist/`, `coverage.out` e os builds do llama.cpp |
 | `print NOME` | imprime um valor fixado para chaves de cache da CI (`LLAMA_TAG`, `LLAMA_CMAKE_FLAGS`, …) |
 
+## Testar o `cade sync` sem um segundo computador
+
+Dois bancos com `HOME`s separados se comportam como dois computadores, e nenhum toca no seu:
+
+```sh
+export A=$(mktemp -d) B=$(mktemp -d)   # depois grave um config.json no .config/cade de cada um, com sync.sources e um computer_name
+HOME=$A cade sync key                  # mostra a chave dos pacotes
+HOME=$B cade sync key --enter
+HOME=$A cade sync pack $A/mudancas.cade && HOME=$B cade sync unpack $A/mudancas.cade
+HOME=$A cade sync lan pair             # atende também em 127.0.0.1; pareie a partir do B em outro terminal
+```
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` e `XDG_STATE_HOME` valem mais que o `HOME` quando definidas: tire-as antes.
+
+## CI
+
+O `ci.yml` roda em todo push e pull request; o `eval.yml` roda as suítes com os modelos reais uma vez por semana. Medido nas execuções deles no GitHub (#110):
+
+| | Medido | Execução |
+| --- | --- | --- |
+| CI com o cache do llama.cpp quente, os três sistemas em paralelo | 5 min 24 s | `dev` em `ad8e75a`, 2026-12-29 |
+| Um pull request com teste quebrado | vermelho | [38494011657](https://github.com/Chipskein/cade/actions/runs/38494011657), os testes no Windows da #113 |
+| `eval.yml` na CPU do runner | de 49 min a 1 h 21 min | as execuções semanais de 2026-10-05 a 2026-12-28 |
+
 ## Variáveis de ambiente
 
-`PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `LLAMA_NATIVE` (`OFF` para um build portátil), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (padrão `1h`), `MODE`, `VERSION`.
+`PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `SPEECH_MODEL`, `SPEECH_PROJECTOR`, `FACE_DETECTOR`, `FACE_RECOGNIZER`, `LLAMA_NATIVE` (`OFF` para um build portátil), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (padrão `1h`), `MODE`, `VERSION`.
 
 As avaliações e o `bench` usam a GPU quando o CUDA Toolkit está instalado; `GO_TAGS` vazio força a CPU, por exemplo `GO_TAGS= go tool mage bench`.

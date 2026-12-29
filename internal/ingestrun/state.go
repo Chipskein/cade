@@ -26,8 +26,13 @@ const (
 	StageStarting           Stage = "starting"
 	StageLoadingVisionModel Stage = "loading_vision_model"
 	StageDescribingImages   Stage = "describing_images"
+	StageLoadingSpeechModel Stage = "loading_speech_model"
+	StageTranscribingAudios Stage = "transcribing_audios"
+	StageDescribingVideos   Stage = "describing_videos"
+	StageTranscribingVideos Stage = "transcribing_videos"
 	StageLoadingEmbedder    Stage = "loading_embedding_model"
 	StageIngesting          Stage = "ingesting"
+	StageFindingFaces       Stage = "finding_faces"
 )
 
 // Mode is how a run shares the machine.

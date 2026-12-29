@@ -14,10 +14,24 @@
 | `ingest.names_from_email` | Keep on each commit the name its author's e-mail spells (`fernanda.rocha@…` for `F. Rocha`), so `ask` finds the person in git and in messages (default `false`). A new kind of personal data, so off until you turn it on; the next `cade ingest git` fills the stored commits, and turning it off deletes the names on the next one. See [PRIVACY](../PRIVACY.md). |
 | `ingest.max_image_bytes` | Images larger than this are not described (default 20 MiB); they keep their name only, like other binaries. |
 | `ingest.max_images_per_run` | New images described per `ingest` (default 50, ~20 min on a 6-core CPU); the rest wait for the next runs. |
-| `ingest.background.threads` | CPU threads for both models in `ingest start` and `ingest --gentle` runs (default `2`; `0` = physical cores). |
-| `ingest.background.gpu_layers` | GPU layers for both models in those runs (default `-1` = all); `0` keeps the GPU free. |
+| `ingest.max_pdf_bytes` | PDFs larger than this are not read (default 64 MiB); they keep their name only and are marked unreadable. |
+| `ingest.max_pdf_pages` | PDFs with more pages than this are not read (default 500), like the ones above. |
+| `ingest.max_audio_bytes` | Audios larger than this are not transcribed (default 256 MiB); they keep their name only and are marked unreadable. |
+| `ingest.max_audio_minutes` | Audios longer than this are not transcribed (default 180), like the ones above. The length is what decodes, not what the file declares. |
+| `ingest.max_audios_per_run` | New audios transcribed per `ingest` (default 20); the rest wait for the next runs. |
+| `ingest.max_video_bytes` | Videos larger than this are not read (default 8 GiB); they keep their name only and are marked unreadable. |
+| `ingest.max_video_minutes` | Videos longer than this are not read (default 180), like the ones above. |
+| `ingest.video_frames_per_minute` | At most this many pictures described per minute of video (default 2). A screen that does not change gives fewer. |
+| `ingest.max_frames_per_video` | At most this many pictures described per video (default 60), so a long one gives fewer per minute. |
+| `ingest.max_videos_per_run` | New videos read per `ingest` (default 5); the rest wait for the next runs. |
+| `ingest.max_face_images_per_run` | Photos searched for faces per `ingest` (default 500); the rest wait for the next runs. |
+| `ingest.background.threads` | CPU threads for every model in `ingest start` and `ingest --gentle` runs (default `2`; `0` = physical cores). |
+| `ingest.background.gpu_layers` | GPU layers for every model in those runs (default `-1` = all); `0` keeps the GPU free. |
 | `ingest.background.busy_percent` | Share of the time the models may work in those runs (default `50`, from `1` to `100`); they rest after each call, which is what limits the GPU. |
 | `ingest.background.max_images_per_run` | Replaces `ingest.max_images_per_run` in those runs (default `500`). |
+| `ingest.background.max_audios_per_run` | Replaces `ingest.max_audios_per_run` in those runs (default `200`). |
+| `ingest.background.max_videos_per_run` | Replaces `ingest.max_videos_per_run` in those runs (default `50`). |
+| `ingest.background.max_face_images_per_run` | Replaces `ingest.max_face_images_per_run` in those runs (default `5000`). |
 | `ingest.retention.max_age_days` | Optional per-source age limit in days; empty by default. Example: `{ "teams": 365 }`. Applied after each source ingestion. |
 | `ingest.retention.max_age_days.git` | Set a positive age in days for git; `0` disables retention. |
 | `ingest.retention.max_age_days.browser` | Set a positive age in days for browser; `0` disables retention. |
@@ -35,6 +49,17 @@
 | `generation.gpu_layers` | GPU layers for generation (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
 | `vision.projector_path` | Vision projector (mmproj GGUF) of the generation model; loaded only by `ingest` to describe images. |
 | `vision.context_tokens` | Generation context while describing an image (default 2048: a 1024 px image, the prompt and the description). |
+| `audio.model_path` | GGUF path of the speech model; loaded only by `ingest` and `reindex --transcripts`. |
+| `audio.projector_path` | Audio projector (mmproj GGUF) released with the speech model. |
+| `audio.context_tokens` | Context of the speech model (default 1024: up to 30 s of audio and what was said). |
+| `audio.threads` | CPU threads for the speech model (`0` = physical cores). |
+| `audio.gpu_layers` | GPU layers for the speech model (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
+| `faces.detector_path` | YuNet ONNX file, which finds the faces; only `ingest` loads it, on the CPU. |
+| `faces.recognizer_path` | SFace ONNX file, which turns each face into the numbers that are compared; likewise. |
+| `daemon.idle_minutes` | Minutes without an `ask` after which `cade daemon` ends and frees its memory (default `10`; `0` = only on `cade daemon stop`). |
+| `sync.sources` | Sources whose events `cade sync` sends to your other computers, such as `["git", "file"]` (default none: nothing is sent until you choose). |
+| `sync.faces` | Also syncs the faces found in your photos and the names you gave them (default `false`). Both computers need it on, and `"file"` in `sync.sources`. |
+| `sync.computer_name` | How your other computers show this one (default: the system's host name). |
 | `retrieval.top_k` | Number of events considered as evidence. |
 | `retrieval.max_distance` | Relevance cutoff for unfiltered questions. |
 | `retrieval.max_best_distance` | Required best hit quality for answers. |
@@ -56,6 +81,10 @@
 | `sources.ignored_file_globs` | File name patterns skipped by file ingestion; overrides the full default list when set. |
 | `sources.max_file_bytes` | Max file size to ingest text from. |
 | `sources.images` | Describe png, jpeg and webp files of `sources.directories` with the local vision model (default `false`; `cade init` asks). |
+| `sources.pdfs` | Read the text of PDF files of `sources.directories` (default `false`; `cade init` asks). Scanned pages are described only with `sources.images` also on, and wait until then. |
+| `sources.audio` | Transcribe the audio files (wav, mp3, flac, ogg, opus, m4a) of `sources.directories` with the local speech model (default `false`; `cade init` asks). |
+| `sources.video` | Read the videos (mp4, m4v, mov, mkv, webm) of `sources.directories` (default `false`; `cade init` asks). Their pictures also need `sources.images`, and their speech `sources.audio`; with both off, the config is rejected. |
+| `sources.faces` | Find the faces in the image files of `sources.directories`, so you can say who they are (default `false`; needs `sources.images`). This keeps biometric data of the people in your photos: see [PRIVACY.md](../PRIVACY.md). |
 | `ui.language` | Interface language (`auto`, `pt`, `en`). |
 | `ui.date_order` | Date parsing order for numeric dates. |
 | `tasks.task_url_patterns` | Regexes used to detect task links. |
@@ -71,6 +100,14 @@
 ## File ingestion behavior
 
 **What is read:** valid UTF-8 text (no NUL bytes) up to `sources.max_file_bytes` (default 256 KiB). Larger files are still recorded without content. Images (png, jpeg, webp) with `sources.images` on get a description from the local vision model in place of raw text.
+
+**PDFs:** with `sources.pdfs` on, the text of each page of a PDF, whatever its size up to `ingest.max_pdf_bytes` and `ingest.max_pdf_pages`. A page with almost no text and one image covering most of it counts as scanned: with `sources.images` also on, that image goes to the vision model, under the same `ingest.max_images_per_run`; with it off, the page waits, and is described once images are turned on. Encrypted or corrupt PDFs, those above the limits and scans in JBIG2 or JPEG 2000 keep what could be read, and never stop an `ingest`. A PDF stored by its name before PDFs were on is read on the next run. Turning PDFs off keeps what was read; `cade forget` removes it.
+
+**Audios:** with `sources.audio` on, what is said in each wav, mp3, flac, ogg, opus or m4a file, transcribed by the speech model that `go tool mage speechModels` downloads (in Portuguese, English and other languages, recognized by themselves). `ask` cites the file and the instant ("meeting.m4a, 12:40"), which is where the part of up to 30 s with the answer starts. The file is decoded whole before the model loads: one that is corrupt, or above `ingest.max_audio_bytes` or `ingest.max_audio_minutes`, keeps its name only and never stops an `ingest`. Each audio is transcribed once, and a moved or copied one reuses the transcript; past `ingest.max_audios_per_run`, the others wait for the next runs. An audio stored by its name before audio was on is transcribed on the next run. After changing the model, `cade reindex --transcripts` transcribes the stored ones again. Turning audio off keeps what was transcribed; `cade forget` removes it. See [PRIVACY](../PRIVACY.md#audios) before turning it on for recordings with other people.
+
+**Videos:** with `sources.video` on, what a video shows and what is said in it. `sources.images` turns on the pictures and `sources.audio` the speech; turning the other on later completes the stored videos on the next run. `ask` cites the file and the instant ("meeting.mp4, 3:15"). Files with H.264, H.265, VP8, VP9 or AV1 are read without installing anything. Every 10 seconds a picture is looked at, one that repeats the last is dropped, and the ones that change the most are described, up to `ingest.video_frames_per_minute` and `ingest.max_frames_per_video`. They do not count towards `ingest.max_images_per_run`. A file that is corrupt or above a limit keeps its name only and never stops an `ingest`. A moved or copied video reuses what was read. `cade reindex --captions` and `--transcripts` also redo the videos after a change of model. Turning video off keeps what was read; `cade forget` removes it.
+
+**Faces:** with `sources.faces` on, each `ingest` searches the image files for faces after reading them, with the two models that `go tool mage faceModels` downloads (39 MB). Nobody is named automatically: `cade faces name "Ana" photo.jpg` says who a face is, and `cade faces review` shows faces that look like people you named, for you to confirm or reject. Then `ask` finds the photos where a person you named appears. Only image files are searched, not Teams pictures, videos or PDF pages, and very small faces in a group photo may be missed. Turning it off keeps what was found; `cade faces forget` deletes it all.
 
 **What is ignored:**
 - Non-UTF-8 files and files containing NUL bytes (binaries).
@@ -203,6 +240,122 @@ WhatsApp for Android keeps every message in `msgstore.db`, and backs it up encry
 - **Names:** `msgstore.db` has no contact names (they live in `wa.db`). Group names come from the database; people's names from the events WhatsApp Web already indexed; anyone else is `desconhecido`.
 
 Run `ingest whatsapp` before the first `ingest whatsapp-backup`, so the messages the Web has are completed instead of keyed anew. A large history takes long the first time: every message text is embedded.
+
+## Database encryption
+
+Off by default ([#111](https://github.com/Chipskein/cade/issues/111)). Disk encryption stays the main protection; an encrypted database adds the copies of your home directory that leave the machine (backups, sync). What it covers and what it does not is in [PRIVACY](../PRIVACY.md#encryption); the cost, in [BENCHMARKS](BENCHMARKS.md#encrypted-database-111).
+
+```sh
+cade encrypt   # asks to confirm (--yes in scripts); prints the recovery key
+cade doctor    # "encryption": where the key is, and copies still in plain text
+cade decrypt   # back to plain text; removes the key from the vault
+```
+
+- **The key:** `cade encrypt` makes a random key and keeps it in the system's vault, then reads it back before touching the database. Where there is no vault, the key is a passphrase (12 characters or more).
+
+| System | Where the key lives |
+|---|---|
+| Linux with systemd 256 or later | `systemd-creds --user`, sealed in `cade.db.key.cred` next to the database; adds ~0.8 s to every command |
+| macOS | the login Keychain, item `cade-database` |
+| Windows | DPAPI, sealed in `cade.db.key.dpapi` next to the database |
+| FreeBSD, older Linux | a passphrase: `CADE_DB_PASSPHRASE`, or typed at the terminal |
+
+- **Recovery key:** `cade encrypt` prints it once, in groups of five characters. Keep it off the machine (a password manager, paper). On a machine whose vault lacks the key (a reinstall, a new TPM, a copy restored elsewhere), set `CADE_DB_RECOVERY_KEY` to it; a typo fails on its checksum. Without the key and the recovery key the database does not open, and the sources it came from may have expired.
+- **Where the key is looked for**, in order: `CADE_DB_RECOVERY_KEY`, `CADE_DB_PASSPHRASE`, the vault, a passphrase typed at the terminal. When none has it, the error lists every place. A plain database is opened as before, without looking.
+- **Scheduled ingestion:** the systemd timer reads `systemd-creds` without a graphical session. With a passphrase, put `CADE_DB_PASSPHRASE` in the service's environment (`systemctl --user edit cade-ingest.service`), since the timer has no terminal to type it on.
+- **Copies:** `cade encrypt` and `cade decrypt` take a full copy first (`cade.db.before-encrypt-*`, encrypted; `cade.db.before-decrypt-*`, plain), need free space for two copies of the database, and hold the ingestion lock while they run. Copies from before `cade encrypt` stay in plain text: it lists them, `cade doctor` warns while any is left, and `cade forget --backups` deletes them.
+- **Before the first ingestion,** `cade encrypt` creates the database already encrypted, so nothing is ever written in plain text.
+
+## Several computers
+
+`cade sync` joins what your computers keep ([#124](https://github.com/Chipskein/cade/issues/124)). Afterwards each database answers `ask` by itself, with the others turned off. What leaves the machine, and what protects it on the way, is in [PRIVACY](../PRIVACY.md#several-computers); the cost is in [BENCHMARKS](BENCHMARKS.md#syncing-computers-124).
+
+First choose, in the `config.json` of **each** computer, the sources it sends. With none, it only receives:
+
+```json
+{ "sync": { "sources": ["git", "file"], "computer_name": "notebook" } }
+```
+
+Then use whichever way fits:
+
+| When | Command |
+|---|---|
+| the other computer answers SSH | `cade sync ssh user@desktop` |
+| both are on the same local network | `cade sync lan` |
+| they never meet | `cade sync pack` and `cade sync unpack`, with a file |
+
+All three send only what changed since the last sync. If one is cut short, what arrived is kept, and running it again goes on from there. `ssh` and `lan` go both ways at once; a package goes one way. A sync and an `ingest` do not run at the same time on a computer: whichever comes second stops and says so.
+
+### Through SSH
+
+```sh
+cade sync ssh user@desktop
+cade sync ssh user@desktop --remote-command '~/.local/bin/cade'   # when cade is not in the PATH of an SSH session
+```
+
+- **It runs your `ssh`,** with your `~/.ssh/config`, keys and `known_hosts`, and calls `cade sync answer` on the other side. Only the other computer needs an SSH server.
+- **To allow a key to sync and nothing else,** put this in the `~/.ssh/authorized_keys` of the computer that answers, in one line: `restrict,command="/home/you/.local/bin/cade sync answer" ssh-ed25519 AAAA…`
+- **With the other database encrypted,** its vault is tried first. If the vault does not open in an SSH session, cade asks for the recovery key here and sends it inside the SSH connection.
+
+### On the local network
+
+```sh
+# once, to pair
+cade sync lan pair                    # on one: shows its addresses and a code, good for 5 minutes
+cade sync lan pair 192.168.0.10       # on the other: asks for the code
+
+# to sync
+cade sync lan listen                  # on one: answers the paired computers until Ctrl-C
+cade sync lan desktop                 # on the other: the name of the one that is listening
+cade sync lan desktop --at 192.168.0.23   # when its address changed
+cade sync lan unpair desktop
+```
+
+- **Port 47124/TCP,** or the one in `--port`. A firewall on the computer that listens has to allow it; Windows asks on the first time.
+- **Addresses only, by number:** names are not resolved, and an address outside the local network is refused.
+
+### With a file
+
+```sh
+cade sync key                   # on one: shows the key of the packages, created on first use
+cade sync key --enter           # on the other, once: types that key
+cade sync pack changes.cade     # writes the encrypted file
+cade sync unpack changes.cade   # on the other computer
+```
+
+- **The first package holds everything** in `sync.sources`. After one comes back from the other computer, `--to NAME` packs only what that computer lacks.
+- **A damaged file, or one made with another key, is refused whole.** Unpacking the same file twice changes nothing.
+
+### After a sync
+
+- **A file from another computer** appears with that computer's name: `notebook:/home/you/notes.md`. The same path on two computers is two events. Ingestion never marks another computer's files as deleted.
+- **The same commit or message on both** is one event. A commit keeps the repository path of the computer it was first stored from.
+- **Vectors come along** when both use the same embedding model. Otherwise they are computed here at the end; `cade sync embed` goes on if that is interrupted. On the computer that answers, it runs in the background and writes to `ingest.log`.
+- **`cade sync status`** lists the computers, when each last synced and what this one sends. `cade doctor` shows it too.
+- **`--full`** (`ssh` and `lan`) asks the other side for everything again.
+- **Forgetting:** `cade forget --uid`, `--match` and `--person` reach the other computers on their next sync. `cade forget SOURCE` is for this computer only, unless you add `--everywhere` ([PRIVACY](../PRIVACY.md#forgetting-on-every-computer)).
+- **Faces** go only with `sync.faces` on in both computers and `"file"` in `sync.sources`. When the two name a face differently, the latest answer stays. `cade faces forget` is for this computer only.
+- **A newer cade** on the other side is refused before anything is stored: update this one.
+- **A database copied from another computer** has that one's identity, and the two refuse to sync. On the computer that received the copy, run `cade sync new-identity NAME`, with the name of the original: the files in it become that computer's, the faces found in them are deleted here, and the next `cade ingest file` reads this one's.
+
+## Keeping the models loaded for `ask`
+
+Each `cade ask` loads both models and frees them at the end. `cade daemon` keeps them loaded between questions:
+
+```sh
+cade daemon start    # loads both models in the background and returns when ready
+cade daemon status   # pid, since when, how many questions; `cade doctor` shows it too
+cade daemon stop     # ends it and frees the memory
+cade daemon run      # the same without leaving the terminal
+```
+
+- **When it pays off:** on a GPU, where it cuts 59–78% of the time to the first token and holds ~2.2 GB of GPU memory ([BENCHMARKS](BENCHMARKS.md#ask-with-the-models-kept-loaded-109)). On a CPU it saves almost nothing.
+- **Opt-in:** nothing starts it but you. It ends after `daemon.idle_minutes` without a question (default 10).
+- **The answers do not change:** `ask` opens the database, searches and prints as before, and only the model calls go to the daemon. Each question starts from an empty model memory.
+- **One question at a time:** a second `ask` waits for the first.
+- **After changing** the models, their settings or cade's version, `ask` warns, ignores the daemon and loads its own models, until you restart it.
+- **Memory for `ingest`:** it loads its own models, daemon or not. On a small GPU, run `cade daemon stop` first.
+- **Files:** the lock, the log and the socket (`daemon.lock`, `daemon.log`, `daemon.sock`) are in `~/.local/state/cade` (or under `$XDG_STATE_HOME`). Windows uses a named pipe instead of the socket.
 
 ## Background ingestion
 

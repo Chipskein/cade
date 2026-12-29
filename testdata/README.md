@@ -12,6 +12,7 @@
 | `queries/retrieval/corpus.json` | Synthetic history searched by the retrieval suite. |
 | `queries/retrieval/calibration.json` | Retrieval questions used to tune thresholds. Report only, no floors. |
 | `queries/retrieval/test.json` | Retrieval questions never used for tuning, with floors (`go tool mage evalRetrieval`). |
+| `queries/retrieval/captions-runner.json` | What the vision model wrote about each image fixture on the CI runner (`eval.yml` of 2026-12-28), secrets masked. The test set also runs with it, because the same model words a screen differently on another machine (#127). |
 | `chrome-indexeddb.leveldb`, `chrome-indexeddb-pages/` | Synthetic Chrome IndexedDB for the IndexedDB and LevelDB readers, written by a real Chrome from the pages. |
 | `firefox-indexeddb/`, `firefox-indexeddb-pages/` | Synthetic Firefox IndexedDB (SQLite with structured clones) for the Firefox reader and the SpiderMonkey decoder, written by a real Floorp from the page with `generate.sh`. Only the `.sqlite` is kept: the Blob and the external clone stay in the `.files` directory the reader never opens. |
 | `teams-formats/` | One Teams cache per format seen, synthetic, written the same way; the Teams reader must keep recognizing each. |
@@ -19,6 +20,12 @@
 | `queries/captions.json` | Words each image fixture's description must contain, and secrets it must not keep once masked (`go tool mage evalCaptions`). |
 | `queries/injection.json` | Questions whose evidence includes an event, or an image, that gives the model orders (`go tool mage evalInjection`). |
 | `images/` | Image fixtures of phase 19. The screenshots and the diagram are drawn by `go run testdata/images/generate.go` with invented text (the token and the key only have the shape of real ones). `photo-earth.jpg` is NASA's public-domain photo [The Earth seen from Apollo 17](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg), scaled to 960 px. |
+| `faces/` | Faces of #23: NASA's own photos of five astronauts and one crew, in the public domain, found at `https://images.nasa.gov/details/<nasa_id>`. Each sheet holds the photos of one person; `cases.json` says where each one is and what OpenCV finds in it with the same models. They are here only to measure whether the photos of one person are closer than those of others; NASA does not endorse cade. |
+| `pdfs/` | PDF fixtures of #108, written by `go run testdata/pdfs/generate.go` with invented text: a report with text, a contract that is only a scanned image, and an opinion that gives the model orders. |
+| `audio/` | Spoken fixtures of #59, one per format, cut and joined by `generate.sh` from clips of the test set of [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), by Google, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `aves.wav` and `esqui.m4a` in Portuguese, `water.ogg` and `lecture.mp3` (eight clips) in English. The clips were converted to other formats and bit rates. |
+| `queries/transcripts.json` | What the speech model hears in each of `audio/`, so the suites do not need it. `CADE_WRITE_TRANSCRIPTS=1` with `go test -run ShippedTranscripts ./internal/retrievalsuite` writes it again. |
+| `video/` | The recorded meeting of #60, written by `generate.sh`: three screens with invented text, and two Portuguese clips of the same FLEURS test set, under the same license, converted and mixed. |
+| `queries/videos.json` | What the vision and speech models read in `video/`. `CADE_WRITE_VIDEOS=1` with `go test -run ShippedVideosWithModels ./internal/retrievalsuite` writes it again. |
 
 ## Turning a real question into a case
 
@@ -76,6 +83,18 @@ Perguntas reais são os melhores casos, porque mostram o que dá errado de verda
 ## Imagens
 
 `images/` guarda as imagens da fase 19. As capturas e o diagrama saem de `go run testdata/images/generate.go`, com texto inventado (o token e a chave só têm o formato de reais). `photo-earth.jpg` é a foto da NASA em domínio público [The Earth seen from Apollo 17](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg), reduzida a 960 px. O `queries/captions.json` diz que palavras a descrição de cada uma precisa ter e que segredos não podem sobrar depois da máscara (`go tool mage evalCaptions`); uma imagem nova precisa de um caso lá (um teste confere).
+
+`faces/` guarda os rostos da #23: fotos da própria NASA de cinco astronautas e de uma tripulação, em domínio público, em `https://images.nasa.gov/details/<nasa_id>`. Cada folha junta as fotos de uma pessoa; o `cases.json` diz onde está cada uma e o que o OpenCV acha nela com os mesmos modelos. Servem só para medir se as fotos de uma pessoa ficam mais próximas que as de outras; a NASA não endossa o cade.
+
+`pdfs/` guarda os PDFs da #108, gerados por `go run testdata/pdfs/generate.go` com texto inventado: um relatório com texto, um contrato que é só uma imagem escaneada e um parecer que dá ordens ao modelo.
+
+## Áudios
+
+`audio/` guarda as gravações da #59, uma por formato, cortadas e emendadas pelo `generate.sh` a partir de clipes do conjunto de teste do [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), do Google, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br): `aves.wav` e `esqui.m4a` em português, `water.ogg` e `lecture.mp3` (oito clipes) em inglês. Os clipes foram convertidos para outros formatos e taxas. O `queries/transcripts.json` guarda o que o modelo de fala ouve em cada uma, para as suítes não precisarem dele; `CADE_WRITE_TRANSCRIPTS=1` com `go test -run ShippedTranscripts ./internal/retrievalsuite` o reescreve.
+
+## Vídeos
+
+`video/` guarda a reunião gravada da #60, gerada pelo `generate.sh`: três telas com texto inventado e dois clipes em português do mesmo conjunto do FLEURS, sob a mesma licença, convertidos e mixados. O `queries/videos.json` guarda o que os modelos de visão e de fala leem nela; `CADE_WRITE_VIDEOS=1` com `go test -run ShippedVideosWithModels ./internal/retrievalsuite` o reescreve.
 
 ## Um novo formato do cache do Teams
 

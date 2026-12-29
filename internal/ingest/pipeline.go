@@ -109,7 +109,10 @@ func (p *Pipeline) Run(ctx context.Context, collector EventCollector, progress P
 	if err := p.markAuthorship(ctx, collector); err != nil {
 		return report, err
 	}
-	return report, p.applyRetention(ctx)
+	if err := p.applyRetention(ctx); err != nil {
+		return report, err
+	}
+	return report, p.store.EraseReplacedWords(ctx)
 }
 
 // collect stores the collector's events in batches, returning the file
@@ -199,7 +202,7 @@ func (p *Pipeline) ingestEvent(ctx context.Context, writer storage.EventWriter, 
 	if err != nil {
 		return err
 	}
-	if known && !replaces(ev, stored) {
+	if known && !Replaces(ev, stored) {
 		report.AlreadyStored++
 		return nil
 	}
@@ -213,23 +216,32 @@ func (p *Pipeline) ingestEvent(ctx context.Context, writer storage.EventWriter, 
 	return p.insert(ctx, writer, ev, chunks, report)
 }
 
-// replaces reports whether incoming should overwrite stored. With a
+// Replaces reports whether incoming should overwrite stored. With a
 // revision on both sides, only a newer one does, even with the same text (a
 // file saved again moves its date); equal revisions keep the stored event,
 // so two Teams caches holding different renderings of one version do not
 // alternate on every run, unless a newer schema read it differently.
 // Without revisions, a changed text does. Text filled in from the Android
 // database is never erased by a reading without text.
-func replaces(incoming, stored event.Event) bool {
+func Replaces(incoming, stored event.Event) bool {
 	if keepsBackupText(incoming, stored) {
 		return false
 	}
 	incomingRevision, hasIncoming := incoming.Revision()
 	storedRevision, hasStored := stored.Revision()
 	if hasIncoming && hasStored {
-		return incomingRevision > storedRevision || (incomingRevision == storedRevision && (captionAdvances(incoming, stored) || schemaAdvances(incoming, stored)))
+		return incomingRevision > storedRevision || (incomingRevision == storedRevision && (readingAdvances(incoming, stored) || schemaAdvances(incoming, stored)))
 	}
 	return incoming.Content != stored.Content
+}
+
+// readingAdvances reports an unchanged file that the models read further. A
+// video has a sound too, but must not lose its pictures to gain it.
+func readingAdvances(incoming, stored event.Event) bool {
+	if incoming.Video().Status != event.VideoNone {
+		return videoAdvances(incoming, stored)
+	}
+	return captionAdvances(incoming, stored) || pdfAdvances(incoming, stored) || audioAdvances(incoming, stored)
 }
 
 // schemaAdvances reports the same message read again by a newer revision
@@ -251,6 +263,33 @@ func captionAdvances(incoming, stored event.Event) bool {
 	waiting := storedStatus == event.CaptionNone || storedStatus == event.CaptionPending
 	settled := incomingStatus == event.CaptionDescribed || incomingStatus == event.CaptionUnreadable
 	return waiting && settled
+}
+
+// pdfAdvances reports an unchanged PDF read better than before: stored by its
+// name only, as before PDFs were turned on, or with fewer scanned pages waiting
+// (#108). A run that read nothing new leaves it, so it never alternates.
+func pdfAdvances(incoming, stored event.Event) bool {
+	was, now := stored.PDF(), incoming.PDF()
+	switch was.Status {
+	case event.PDFNone:
+		return now.Status != event.PDFNone
+	case event.PDFPending:
+		return now.Status != event.PDFNone && (now.Status != event.PDFPending || now.PendingPages < was.PendingPages)
+	}
+	return false
+}
+
+// audioAdvances reports an unchanged audio that has just been dealt with, or
+// that now waits, after being stored by its name only (#59).
+func audioAdvances(incoming, stored event.Event) bool {
+	was, now := stored.Audio().Status, incoming.Audio().Status
+	switch was {
+	case event.AudioNone:
+		return now != event.AudioNone
+	case event.AudioPending:
+		return now == event.AudioTranscribed || now == event.AudioUnreadable
+	}
+	return false
 }
 
 // ReplaceStored overwrites a stored event with ev, masked and embedded

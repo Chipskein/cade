@@ -146,7 +146,10 @@ func (a *Answerer) Retrieve(ctx context.Context, query queryplan.Query, observer
 	if err != nil {
 		return nil, err
 	}
-	return a.withTimeNeighbors(ctx, query, hits)
+	if hits, err = a.withTimeNeighbors(ctx, query, hits); err != nil {
+		return nil, err
+	}
+	return a.withAppearing(ctx, hits)
 }
 
 func (a *Answerer) retrieveHits(ctx context.Context, query queryplan.Query, observer AnswerObserver) ([]storage.ScoredEvent, error) {

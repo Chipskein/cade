@@ -23,6 +23,16 @@ func (p *Pipeline) Reindex(ctx context.Context, index storage.EmbeddingIndex, mo
 	if err := startOrResume(ctx, index, model); err != nil {
 		return 0, err
 	}
+	done, err := p.EmbedMissing(ctx, index, progress)
+	if err != nil {
+		return done, err
+	}
+	return done, index.FinishReindex(ctx)
+}
+
+// EmbedMissing computes the vectors of the events that have none, such as
+// those `cade sync` brought from a computer with another model (#124).
+func (p *Pipeline) EmbedMissing(ctx context.Context, index storage.EmbeddingIndex, progress ReindexProgress) (int, error) {
 	total, err := index.CountEventsWithoutEmbedding(ctx)
 	if err != nil {
 		return 0, err
@@ -38,7 +48,7 @@ func (p *Pipeline) Reindex(ctx context.Context, index storage.EmbeddingIndex, mo
 			progress(done, total)
 		}
 	}
-	return done, index.FinishReindex(ctx)
+	return done, nil
 }
 
 func startOrResume(ctx context.Context, index storage.EmbeddingIndex, model string) error {

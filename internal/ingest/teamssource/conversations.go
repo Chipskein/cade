@@ -12,7 +12,6 @@ import (
 // suffix carries tenant and user ids, which vary per account.
 const (
 	replyChainDatabasePrefix   = "Teams:replychain-manager:"
-	replyChainStore            = "replychains"
 	conversationDatabasePrefix = "Teams:conversation-manager:"
 	conversationStore          = "conversations"
 	maxTitleParticipants       = 4
@@ -25,8 +24,22 @@ type conversationInfo struct {
 	title string
 }
 
+// replyChainStores hold the messages. By December 2026 the client kept them
+// in "replychains-2", with a few chains left in the old store, and only those
+// were read; both are read now.
+var replyChainStores = []string{"replychains", "replychains-2"}
+
 func isStore(record indexeddb.Record, databasePrefix, store string) bool {
 	return record.InContainer(databasePrefix, store)
+}
+
+func isReplyChain(record indexeddb.Record) bool {
+	for _, store := range replyChainStores {
+		if isStore(record, replyChainDatabasePrefix, store) {
+			return true
+		}
+	}
+	return false
 }
 
 // conversationInfos maps conversation ids to their kind and readable name.

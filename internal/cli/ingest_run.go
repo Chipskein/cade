@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/chipskein/cade/internal/config"
+	"github.com/chipskein/cade/internal/faceindex"
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/ingestrun"
 	"github.com/chipskein/cade/internal/pacing"
+	"github.com/chipskein/cade/internal/transcription"
 )
 
 // recordInterval is how often a run's progress reaches the state file:
@@ -111,6 +113,22 @@ func (r *ingestRun) paceDescriber(cfg config.Config, describer imagecaption.Clos
 		return describer
 	}
 	return pacing.NewPacedDescriber(describer, r.dutyCycle(cfg))
+}
+
+// paceTranscriber rests the speech model between parts in gentle runs.
+func (r *ingestRun) paceTranscriber(cfg config.Config, transcriber transcription.ClosableTranscriber) transcription.ClosableTranscriber {
+	if !r.isGentle() {
+		return transcriber
+	}
+	return pacing.NewPacedTranscriber(transcriber, r.dutyCycle(cfg))
+}
+
+// paceFaceFinder rests between photos in gentle runs.
+func (r *ingestRun) paceFaceFinder(ctx context.Context, cfg config.Config, finder faceindex.Finder) faceindex.Finder {
+	if !r.isGentle() {
+		return finder
+	}
+	return pacing.NewPacedFaceFinder(ctx, finder, r.dutyCycle(cfg))
 }
 
 func (r *ingestRun) dutyCycle(cfg config.Config) *pacing.DutyCycle {

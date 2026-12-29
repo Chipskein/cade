@@ -1,0 +1,38 @@
+# cade videos (#60) — 2026-12-29, commit 5842c8c, RTX 3060 at 120.00W, Ryzen 5 5500 (powersave governor)
+# clip: six pictures of testdata/images (terminal-panic, terminal-deploy, terminal-token, page-gateway, page-pedido, page-comprovante), 10 s each, scaled to 1920x1080 at 30 fps, over testdata/audio/lecture.mp3 repeated, 60 s
+# H.264: libx264 -crf 23; then re-encoded with libx265 -crf 28, libvpx-vp9 -crf 35 and libsvtav1 -crf 35 -preset 8
+# the default budget of 2 pictures a minute keeps 2 of the 6
+## CUDA: CADE_BENCH_VIDEO=… CADE_TEST_GENERATION_MODEL=… CADE_TEST_VISION_PROJECTOR=… CADE_TEST_AUDIO_MODEL=… CADE_TEST_AUDIO_PROJECTOR=… go test -tags sqlite_fts5,cuda -run '^$' -bench 'DescribeVideo|TranscribeVideo' -benchtime 5x -benchmem ./internal/benchmarks
+cpu: AMD Ryzen 5 5500
+BenchmarkDescribeVideo-12      	       5	2448758824 ns/op	      2628 gpu_MB	         2.000 pictures	      1392 rss_MB	         2.450 s/video-min	350287926 B/op	    1220 allocs/op
+BenchmarkTranscribeVideo-12    	       5	2117719369 ns/op	      2832 gpu_MB	         0 pictures	      1295 rss_MB	         2.119 s/video-min	45656598 B/op	    5625 allocs/op
+PASS
+## CPU: the same without ,cuda, -benchtime 2x, with a browser in use
+BenchmarkDescribeVideo-12      	       2	34442982118 ns/op	         2.000 pictures	      2876 rss_MB	        34.46 s/video-min	350288804 B/op	    1198 allocs/op
+BenchmarkTranscribeVideo-12    	       2	40197554359 ns/op	         0 pictures	      2978 rss_MB	        40.22 s/video-min	45656968 B/op	    5630 allocs/op
+PASS
+## CPU, repeated beside an audio with -bench 'TranscribeAudio|TranscribeVideo', since 40 s was far from the 25.6 s of bench/audio.txt; the browser was still open
+BenchmarkTranscribeAudio-12    	       2	24599642826 ns/op	        32.59 s/audio-min	15290672 B/op	     620 allocs/op
+BenchmarkTranscribeVideo-12    	       2	28720614557 ns/op	         0 pictures	      2860 rss_MB	        28.74 s/video-min	45657184 B/op	    5630 allocs/op
+PASS
+## No model: -bench ChooseFrames -benchtime 3x, one codec at a time
+### h264.mp4
+cpu: AMD Ryzen 5 5500
+BenchmarkChooseFrames-12    	       3	 471715551 ns/op	         2.000 pictures	       131.8 rss_MB	         0.4720 s/video-min	350255496 B/op	     678 allocs/op
+PASS
+### h265.mp4
+cpu: AMD Ryzen 5 5500
+BenchmarkChooseFrames-12    	       3	 739932434 ns/op	         2.000 pictures	       128.4 rss_MB	         0.7403 s/video-min	377032426 B/op	   56164 allocs/op
+PASS
+### vp9.webm
+cpu: AMD Ryzen 5 5500
+BenchmarkChooseFrames-12    	       3	 573703692 ns/op	         2.000 pictures	       125.8 rss_MB	         0.5738 s/video-min	361461434 B/op	  173527 allocs/op
+PASS
+### av1.mp4
+cpu: AMD Ryzen 5 5500
+BenchmarkChooseFrames-12    	       3	 511129306 ns/op	         2.000 pictures	       140.4 rss_MB	         0.5114 s/video-min	345791754 B/op	     795 allocs/op
+PASS
+## Decoders against ffmpeg n9.1: every plane of every picture compared
+# demux v0.1.2, h264 v0.1.3, h265 v0.3.4, vpx v0.4.1, gav1d v0.4.1 (github.com/gen2brain)
+# 15 clips made with ffmpeg (H.264 baseline, main, 10 bit, 4:4:4, interlaced and fragmented; H.265 8 and 10 bit; VP8, VP9, AV1) and 8 public samples (Big Buck Bunny, Jellyfish, Sintel, MDN)
+# 6148 pictures, 6148 identical bit for bit; in Sintel only the key frames were compared

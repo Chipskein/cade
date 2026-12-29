@@ -120,7 +120,8 @@ type Message struct {
 	Text string
 }
 
-// Metadata keys, as stored.
+// Metadata keys, as stored. PathKey is exported for the store to restore a
+// path (schema version 20).
 const (
 	keyRepository     = "repository"
 	keyHash           = "hash"
@@ -133,7 +134,7 @@ const (
 	keyURL            = "url"
 	keyTitle          = "title"
 	keyHistory        = "history"
-	keyPath           = "path"
+	PathKey           = "path"
 	keySize           = "size"
 	keyRemovedAt      = "removed_at"
 	keyConversationID = "conversation_id"
@@ -190,14 +191,14 @@ func (e Event) Visit() Visit {
 
 // Metadata is the stored form of f.
 func (f File) Metadata() Metadata {
-	return Metadata{keyPath: f.Path, keySize: strconv.FormatInt(f.Size, 10),
+	return Metadata{PathKey: f.Path, keySize: strconv.FormatInt(f.Size, 10),
 		RevisionKey: nanosText(f.ModifiedAt), keyRemovedAt: nanosText(f.RemovedAt)}
 }
 
 // File reads e's metadata as a file.
 func (e Event) File() File {
 	size, _ := strconv.ParseInt(e.Metadata[keySize], 10, 64)
-	return File{Path: e.Metadata[keyPath], Size: size, ModifiedAt: nanosTime(e.Metadata[RevisionKey]), RemovedAt: nanosTime(e.Metadata[keyRemovedAt])}
+	return File{Path: e.Metadata[PathKey], Size: size, ModifiedAt: nanosTime(e.Metadata[RevisionKey]), RemovedAt: nanosTime(e.Metadata[keyRemovedAt])}
 }
 
 // RemovedAtKey is the metadata entry the store sets when a file vanished.

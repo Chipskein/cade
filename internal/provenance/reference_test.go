@@ -37,3 +37,10 @@ func TestAllKeepsOrderAndFields(t *testing.T) {
 		t.Fatalf("unexpected references %+v", refs)
 	}
 }
+
+func TestLocatorNamesTheComputerOfAFileElsewhere(t *testing.T) {
+	note := event.Event{Source: event.SourceFile, Metadata: event.File{Path: "/home/ana/notas.md"}.Metadata()}
+	if got := Of(note.OnComputer(event.Computer{ID: "9f2c", Name: "notebook"})).Locator; got != "notebook:/home/ana/notas.md" {
+		t.Fatalf("expected the computer before the path, got %q", got)
+	}
+}

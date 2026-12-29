@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	pathpkg "path"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/chipskein/cade/internal/homepath"
 	"github.com/chipskein/cade/internal/requestcache"
 	"github.com/chipskein/cade/internal/sitestorage"
 )
@@ -28,6 +28,10 @@ type Config struct {
 	UI           UIConfig        `json:"ui"`
 	Ingest       IngestConfig    `json:"ingest"`
 	Vision       VisionConfig    `json:"vision"`
+	Audio        AudioConfig     `json:"audio"`
+	Faces        FacesConfig     `json:"faces"`
+	Daemon       DaemonConfig    `json:"daemon"`
+	Sync         SyncConfig      `json:"sync"`
 }
 
 type IngestConfig struct {
@@ -44,8 +48,21 @@ type IngestConfig struct {
 	// MaxImagesPerRun bounds how many new images one `ingest` describes;
 	// the rest wait for the next runs, so a folder of thousands of photos
 	// does not hold up the first ingestion for hours on a CPU.
-	MaxImagesPerRun int              `json:"max_images_per_run"`
-	Background      BackgroundConfig `json:"background"`
+	MaxImagesPerRun int `json:"max_images_per_run"`
+	// MaxPDFBytes and MaxPDFPages skip larger PDFs: they are kept with their
+	// name only, marked unreadable.
+	MaxPDFBytes int64 `json:"max_pdf_bytes"`
+	MaxPDFPages int   `json:"max_pdf_pages"`
+	// MaxAudioBytes and MaxAudioMinutes skip larger or longer audios, like
+	// the PDFs; MaxAudiosPerRun leaves the others for the next runs (#59).
+	MaxAudioBytes   int64 `json:"max_audio_bytes"`
+	MaxAudioMinutes int   `json:"max_audio_minutes"`
+	MaxAudiosPerRun int   `json:"max_audios_per_run"`
+	VideoLimits
+	// MaxFaceImagesPerRun bounds how many images one `ingest` searches for
+	// faces; the others wait for the next runs (#23).
+	MaxFaceImagesPerRun int              `json:"max_face_images_per_run"`
+	Background          BackgroundConfig `json:"background"`
 }
 
 // VisionConfig locates the image encoder of the generation model, which
@@ -171,6 +188,20 @@ type SourcesConfig struct {
 	// Images turns on describing png, jpeg and webp files of Directories
 	// with the local vision model, so they are found by what they show.
 	Images bool `json:"images"`
+	// PDFs turns on reading the text of PDF files of Directories. Their
+	// scanned pages are described only with Images also on: until then they
+	// wait, so someone who wants text never loads the vision model (#108).
+	PDFs bool `json:"pdfs"`
+	// Audio turns on transcribing the audio files of Directories with the
+	// local speech model, so they are found by what was said (#59).
+	Audio bool `json:"audio"`
+	// Video turns on reading the video files of Directories: their pictures
+	// with Images also on, their sound with Audio also on (#60).
+	Video bool `json:"video"`
+	// Faces turns on finding the faces in the image files of Directories, so
+	// the user can say who they are; it needs Images. They are biometric data
+	// of other people: off unless asked for (PRIVACY, rule 1; #23).
+	Faces bool `json:"faces"`
 }
 
 // DefaultPath is $XDG_CONFIG_HOME/cade/config.json (or ~/.config/...).
@@ -217,6 +248,12 @@ func (c Config) validate() error {
 	if err := c.UI.validate(); err != nil {
 		return err
 	}
+	if err := c.Daemon.validate(); err != nil {
+		return err
+	}
+	if err := c.Sync.validate(); err != nil {
+		return err
+	}
 	if err := c.Ingest.Background.validate(c.Sources.Images); err != nil {
 		return err
 	}
@@ -226,10 +263,37 @@ func (c Config) validate() error {
 	if _, err := sitestorage.NewScope(c.Sources.StorageOrigins); err != nil {
 		return fmt.Errorf("sources.storage_origins: %w", err)
 	}
+	if err := c.validatePDFLimits(); err != nil {
+		return err
+	}
+	if err := c.validateAudioLimits(); err != nil {
+		return err
+	}
+	if err := c.validateVideo(); err != nil {
+		return err
+	}
+	if err := c.validateFaces(); err != nil {
+		return err
+	}
 	if !c.Sources.Images {
 		return nil
 	}
 	return c.Ingest.validateImageLimits()
+}
+
+// validatePDFLimits rejects limits that would read nothing, a mistake that
+// would otherwise only show as PDFs never being found.
+func (c Config) validatePDFLimits() error {
+	if !c.Sources.PDFs {
+		return nil
+	}
+	if c.Ingest.MaxPDFBytes <= 0 {
+		return fmt.Errorf("ingest.max_pdf_bytes is %d, expected a positive byte count with sources.pdfs on", c.Ingest.MaxPDFBytes)
+	}
+	if c.Ingest.MaxPDFPages <= 0 {
+		return fmt.Errorf("ingest.max_pdf_pages is %d, expected a positive count with sources.pdfs on", c.Ingest.MaxPDFPages)
+	}
+	return nil
 }
 
 // validateImageLimits rejects limits that would describe nothing, a
@@ -286,16 +350,20 @@ func (c Config) expandPaths() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("locate home directory: %w", err)
 	}
-	c.DatabasePath = ExpandHomeIn(c.DatabasePath, home)
-	c.Embedding.ModelPath = ExpandHomeIn(c.Embedding.ModelPath, home)
-	c.Generation.ModelPath = ExpandHomeIn(c.Generation.ModelPath, home)
-	c.Vision.ProjectorPath = ExpandHomeIn(c.Vision.ProjectorPath, home)
+	c.DatabasePath = homepath.ExpandIn(c.DatabasePath, home)
+	c.Embedding.ModelPath = homepath.ExpandIn(c.Embedding.ModelPath, home)
+	c.Generation.ModelPath = homepath.ExpandIn(c.Generation.ModelPath, home)
+	c.Vision.ProjectorPath = homepath.ExpandIn(c.Vision.ProjectorPath, home)
+	c.Audio.ModelPath = homepath.ExpandIn(c.Audio.ModelPath, home)
+	c.Audio.ProjectorPath = homepath.ExpandIn(c.Audio.ProjectorPath, home)
+	c.Faces.DetectorPath = homepath.ExpandIn(c.Faces.DetectorPath, home)
+	c.Faces.RecognizerPath = homepath.ExpandIn(c.Faces.RecognizerPath, home)
 	c.Sources.GitRepositories = expandHomeAll(c.Sources.GitRepositories, home)
 	c.Sources.BrowserHistories = expandHomeAll(c.Sources.BrowserHistories, home)
 	c.Sources.Directories = expandHomeAll(c.Sources.Directories, home)
 	c.Sources.TeamsIndexedDBDirs = expandHomeAll(c.Sources.TeamsIndexedDBDirs, home)
 	c.Sources.WhatsAppBackups = expandHomeAll(c.Sources.WhatsAppBackups, home)
-	c.Sources.IndexedDBSchemaDir = ExpandHomeIn(c.Sources.IndexedDBSchemaDir, home)
+	c.Sources.IndexedDBSchemaDir = homepath.ExpandIn(c.Sources.IndexedDBSchemaDir, home)
 	c.Sources.IndexedDBDirs = expandHomeInMap(c.Sources.IndexedDBDirs, home)
 	return c, nil
 }
@@ -307,7 +375,7 @@ func ExpandHome(path string) string {
 	if err != nil {
 		return path
 	}
-	return ExpandHomeIn(path, home)
+	return homepath.ExpandIn(path, home)
 }
 
 // ContractHome writes a path under home as "~/...", like the defaults,
@@ -326,21 +394,6 @@ func ContractHome(path, home string) string {
 	return path
 }
 
-// ExpandHomeIn is ExpandHome with a given home directory. The result
-// uses "/", which Windows accepts too, so paths read the same in the
-// database on every system (#54).
-//
-//	config.ExpandHomeIn("~/notes", `C:\Users\me`) // "C:/Users/me/notes" on Windows
-func ExpandHomeIn(path, home string) string {
-	if path == "~" {
-		return filepath.ToSlash(home)
-	}
-	if strings.HasPrefix(path, "~/") {
-		return pathpkg.Join(filepath.ToSlash(home), path[2:])
-	}
-	return path
-}
-
 // expandHomeInMap returns a copy, so the defaults' map is never changed.
 func expandHomeInMap(pathsByName map[string][]string, home string) map[string][]string {
 	expanded := make(map[string][]string, len(pathsByName))
@@ -353,7 +406,7 @@ func expandHomeInMap(pathsByName map[string][]string, home string) map[string][]
 func expandHomeAll(paths []string, home string) []string {
 	expanded := make([]string, len(paths))
 	for i, path := range paths {
-		expanded[i] = ExpandHomeIn(path, home)
+		expanded[i] = homepath.ExpandIn(path, home)
 	}
 	return expanded
 }

@@ -46,6 +46,9 @@ func rekeyEvent(ctx context.Context, tx *sql.Tx, oldUID, newUID string, report *
 	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO forgotten_events (uid, forgotten_at) SELECT ?, forgotten_at FROM forgotten_events WHERE uid = ?`, newUID, oldUID); err != nil {
 		return fmt.Errorf("carry the forgotten mark of %q: %w", oldUID, err)
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO forget_changes (uid, source, computer, origin_uid) SELECT ?, source, computer, ? FROM forget_changes WHERE uid = ? AND computer = ''`, newUID, newUID, oldUID); err != nil {
+		return fmt.Errorf("carry the forgotten mark of %q to the next sync: %w", oldUID, err)
+	}
 	if taken {
 		report.Conflicts++
 		return nil

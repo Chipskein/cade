@@ -20,6 +20,9 @@ const sizeLabelKey = "general.size_label"
 var (
 	ggufMagic   = []byte("GGUF")
 	sqliteMagic = []byte("SQLite format 3\x00")
+	// ONNX has no signature: this is the tag of its first field, the format's
+	// version, which an error page saved as the model does not start with.
+	onnxFirstTag = []byte{0x08}
 )
 
 // sourceCheck knows how to verify one source's configured targets.
@@ -40,6 +43,11 @@ func checkConfigFile(fsys fs.FS, configPath string) Finding {
 
 func checkModel(fsys fs.FS, subject Subject, setting, modelPath string) Finding {
 	return Finding{Subject: subject, Setting: setting, Path: modelPath, Problem: requireHeader(fsys, modelPath, ggufMagic, ProblemNotGGUF)}
+}
+
+// checkFaceModel checks one of the two ONNX files of sources.faces (#23).
+func checkFaceModel(fsys fs.FS, subject Subject, setting, modelPath string) Finding {
+	return Finding{Subject: subject, Setting: setting, Path: modelPath, Problem: requireHeader(fsys, modelPath, onnxFirstTag, ProblemNotONNX)}
 }
 
 // checkVisionPairing compares generationPath's and projectorPath's GGUF

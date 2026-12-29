@@ -14,6 +14,8 @@ import (
 // keeps the date and size of every version seen, so the timeline still
 // shows each edit without storing (and embedding) the text again.
 
+// createFileModifications is the table of schema versions 4 to 22, before a
+// file could be on another computer (createFileModificationsByComputer).
 const createFileModifications = `
 CREATE TABLE file_modifications (
 	path        TEXT    NOT NULL,
@@ -28,8 +30,8 @@ func recordFileModification(ctx context.Context, tx *sql.Tx, ev event.Event) err
 		return nil
 	}
 	file := ev.File()
-	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO file_modifications (path, modified_at, size) VALUES (?, ?, ?)`,
-		file.Path, toUnixMillis(ev.Timestamp), file.Size)
+	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO file_modifications (computer, path, modified_at, size) VALUES (?, ?, ?, ?)`,
+		ev.Computer().ID, file.Path, toUnixMillis(ev.Timestamp), file.Size)
 	if err != nil {
 		return fmt.Errorf("record modification of %q: %w", file.Path, err)
 	}
@@ -39,8 +41,9 @@ func recordFileModification(ctx context.Context, tx *sql.Tx, ev event.Event) err
 // FileModificationsBetween returns the file versions seen in [from, to),
 // oldest first.
 func (s *Store) FileModificationsBetween(ctx context.Context, from, to time.Time) ([]storage.FileModification, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT path, modified_at, size FROM file_modifications
-		WHERE modified_at >= ? AND modified_at < ? ORDER BY modified_at, path`, toUnixMillis(from), toUnixMillis(to))
+	rows, err := s.db.QueryContext(ctx, `SELECT computer, coalesce(name, ''), path, modified_at, size
+		FROM file_modifications LEFT JOIN sync_computers ON sync_computers.id = computer
+		WHERE modified_at >= ? AND modified_at < ? ORDER BY modified_at, path, computer`, toUnixMillis(from), toUnixMillis(to))
 	if err != nil {
 		return nil, fmt.Errorf("query file modifications between %s and %s: %w", from, to, err)
 	}
@@ -49,7 +52,7 @@ func (s *Store) FileModificationsBetween(ctx context.Context, from, to time.Time
 	for rows.Next() {
 		var modification storage.FileModification
 		var millis int64
-		if err := rows.Scan(&modification.Path, &millis, &modification.Size); err != nil {
+		if err := rows.Scan(&modification.Computer.ID, &modification.Computer.Name, &modification.Path, &millis, &modification.Size); err != nil {
 			return nil, fmt.Errorf("scan file modification: %w", err)
 		}
 		modification.ModifiedAt = time.UnixMilli(millis)
@@ -58,7 +61,7 @@ func (s *Store) FileModificationsBetween(ctx context.Context, from, to time.Time
 	return modifications, rows.Err()
 }
 
-// MarkMissingFiles sets removed_at on the file events under root that were
+// MarkMissingFiles sets removed_at on this computer's file events under root that were
 // not in present (the paths just collected), and clears it on those that
 // came back. Returns how many were newly marked removed.
 func (s *Store) MarkMissingFiles(ctx context.Context, root string, present map[string]bool, at time.Time) (int, error) {
@@ -111,9 +114,16 @@ func underFolderCondition(alias, folder string) sqlCondition {
 	return condition
 }
 
+// onThisComputer keeps the files this computer can open: what another one has
+// is neither missing from here nor readable by a model (#124).
+var onThisComputer = `coalesce(` + eventMetadataField(event.ComputerKey) + `, '') = ''`
+
+// inItsFolder keeps the files of this computer still in their folder.
+var inItsFolder = onThisComputer + ` AND coalesce(` + eventMetadataField(event.RemovedAtKey) + `, '') = ''`
+
 func (s *Store) filesUnder(ctx context.Context, root string) ([]storedFile, error) {
 	under := underFolderCondition("events", root)
-	rows, err := s.db.QueryContext(ctx, `SELECT id, metadata FROM events WHERE `+under.String(), under.args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, metadata FROM events WHERE `+under.String()+` AND `+onThisComputer, under.args...)
 	if err != nil {
 		return nil, fmt.Errorf("list files under %q: %w", root, err)
 	}

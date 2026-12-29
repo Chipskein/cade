@@ -14,6 +14,7 @@ import (
 
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/evalimages"
+	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/llm"
 	"github.com/chipskein/cade/internal/llm/llamacpp"
 	"github.com/chipskein/cade/internal/rag"
@@ -79,11 +80,51 @@ func TestRetrievalCalibrationWithModel(t *testing.T) {
 }
 
 // TestRetrievalSuiteWithModel checks the test set, never used for tuning,
-// against its floors.
+// against its floors, with the images described here and with what the
+// same model wrote on the CI runner: other words for the same screen made
+// the suite pass on one machine and fail on the other (#127). The floor
+// alone let two such questions through, so none may depend on the words.
 func TestRetrievalSuiteWithModel(t *testing.T) {
 	warmFixtureCaptions(t)
-	suite := loadCaptionedSuite(t, "test")
-	board, err := Run(context.Background(), dependencies(t, loadEmbedder(t)), suite, logCase(t))
+	embedder := loadEmbedder(t)
+	t.Log("images described here")
+	here := checkFloors(t, embedder, loadCaptionedSuite(t, "test"))
+	suite := loadShippedSuite(t, "test")
+	fillCorpus(t, &suite.Corpus, openRunnerCaptions(t))
+	t.Log("images described by the CI runner")
+	if lost := lostQuestions(here, checkFloors(t, embedder, suite)); len(lost) > 0 {
+		t.Fatalf("questions answered only with the images described here: %q", lost)
+	}
+}
+
+// lostQuestions are those before passed and after did not.
+func lostQuestions(before, after Scoreboard) []string {
+	passed := map[string]bool{}
+	for _, result := range before.Results {
+		passed[result.Question] = result.Passed()
+	}
+	var lost []string
+	for _, result := range after.Results {
+		if passed[result.Question] && !result.Passed() {
+			lost = append(lost, result.Question)
+		}
+	}
+	return lost
+}
+
+func TestLostQuestions(t *testing.T) {
+	found, missed := []string{"a"}, []string{"b"}
+	board := func(first, second []string) Scoreboard {
+		return Scoreboard{Results: []CaseResult{{Question: "first", Relevant: found, Retrieved: first}, {Question: "second", Relevant: found, Retrieved: second}}}
+	}
+	if lost := lostQuestions(board(found, missed), board(missed, missed)); len(lost) != 1 || lost[0] != "first" {
+		t.Fatalf("expected only the question that stopped passing, got %q", lost)
+	}
+}
+
+func checkFloors(t *testing.T, embedder llm.Embedder, suite Suite) Scoreboard {
+	t.Helper()
+	board, err := Run(context.Background(), dependencies(t, embedder), suite, logCase(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +134,7 @@ func TestRetrievalSuiteWithModel(t *testing.T) {
 	if below := board.BelowMinimum(suite.CaseSet); len(below) > 0 {
 		t.Fatalf("metrics below the test set floors: %v", below)
 	}
+	return board
 }
 
 // TestRetrievalScaleWithModel reruns the test set on corpora grown with
@@ -361,10 +403,49 @@ func captionCorpus(t *testing.T, corpus *Corpus) {
 		t.Fatal(err)
 	}
 	defer captions.Close()
+	fillCorpus(t, corpus, captions)
+	if err := captions.Save(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// runnerCaptions is what the eval.yml run of 2026-12-28 wrote.
+const runnerCaptions = "../../testdata/queries/retrieval/captions-runner.json"
+
+// openRunnerCaptions never loads a model: an image missing from the file
+// fails the test, or this machine's words would replace the runner's.
+func openRunnerCaptions(t *testing.T) *imagecaption.FixtureCaptions {
+	t.Helper()
+	load := func() (imagecaption.ClosableDescriber, error) {
+		return nil, fmt.Errorf("an image fixture is not in %s, expected every one", runnerCaptions)
+	}
+	captions, err := imagecaption.OpenFixtureCaptions(runnerCaptions, load, "runner", slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return captions
+}
+
+// TestRunnerCaptionsDescribeEveryImage needs no model, so an image added
+// without a line in the file fails the check, not the weekly run.
+func TestRunnerCaptionsDescribeEveryImage(t *testing.T) {
+	suite := loadShippedSuite(t, "test")
+	fillCorpus(t, &suite.Corpus, openRunnerCaptions(t))
+}
+
+// fillCorpus gives the corpus's files the text the models read in them.
+func fillCorpus(t *testing.T, corpus *Corpus, captions *imagecaption.FixtureCaptions) {
+	t.Helper()
 	if err := corpus.CaptionImages(context.Background(), imageFixtureDirectory, captions); err != nil {
 		t.Fatal(err)
 	}
-	if err := captions.Save(); err != nil {
+	if err := corpus.ReadPDFs(context.Background(), pdfFixtures, captions); err != nil {
+		t.Fatal(err)
+	}
+	if err := corpus.FillAudios(loadShippedTranscripts(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := corpus.FillVideos(loadShippedVideos(t)); err != nil {
 		t.Fatal(err)
 	}
 }

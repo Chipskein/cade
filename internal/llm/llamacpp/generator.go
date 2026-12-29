@@ -92,7 +92,7 @@ func (g *Generator) Generate(ctx context.Context, messages []llm.ChatMessage, ma
 	if err := g.ingestPrompt(ctx, tokens, progress); err != nil {
 		return "", err
 	}
-	return g.sampleReply(ctx, g.sampler, maxTokens, progress)
+	return g.sampleReply(ctx, g.pickWith(g.sampler), maxTokens, progress)
 }
 
 func (g *Generator) promptTokens(messages []llm.ChatMessage, maxTokens int) ([]C.llama_token, error) {
@@ -143,13 +143,21 @@ func (g *Generator) decodeTokens(tokens []C.llama_token) error {
 	return nil
 }
 
-func (g *Generator) sampleReply(ctx context.Context, sampler *C.struct_llama_sampler, maxTokens int, progress llm.GenerationProgress) (string, error) {
+// tokenPicker chooses the next token from the logits of the last decode.
+type tokenPicker func() C.llama_token
+
+// pickWith picks with sampler, over the whole vocabulary.
+func (g *Generator) pickWith(sampler *C.struct_llama_sampler) tokenPicker {
+	return func() C.llama_token { return C.llama_sampler_sample(sampler, g.loaded.ctx, -1) }
+}
+
+func (g *Generator) sampleReply(ctx context.Context, pick tokenPicker, maxTokens int, progress llm.GenerationProgress) (string, error) {
 	stream := utf8Streamer{emit: progress.NotifyToken}
 	for range maxTokens {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		token := C.llama_sampler_sample(sampler, g.loaded.ctx, -1)
+		token := pick()
 		if C.llama_vocab_is_eog(g.loaded.vocab, token) {
 			break
 		}

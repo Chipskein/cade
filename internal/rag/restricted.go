@@ -39,7 +39,8 @@ func (a *Answerer) selectAmong(ctx context.Context, embedding []float32, query q
 	return a.rankAmong(ctx, embedding, query, filter)
 }
 
-// rankAmong loads the matching events and ranks every one of them.
+// rankAmong loads the matching events and ranks every one of them, by
+// meaning and by the topic's words.
 func (a *Answerer) rankAmong(ctx context.Context, embedding []float32, query queryplan.Query, filter storage.EventFilter) ([]storage.ScoredEvent, error) {
 	candidates, err := a.store.EventsMatching(ctx, filter)
 	if err != nil {
@@ -49,7 +50,48 @@ func (a *Answerer) rankAmong(ctx context.Context, embedding []float32, query que
 	if err != nil {
 		return nil, err
 	}
-	return a.topAmong(ctx, usableEvidence(ranked, query), query)
+	fused, err := a.withKeywords(ctx, usableEvidence(ranked, query), query, filter)
+	if err != nil {
+		return nil, err
+	}
+	return a.topAmong(ctx, fused, query)
+}
+
+// keywordsAmong is how many keyword matches of the period and source are
+// read to find those among the filtered events; a word more common than
+// that says little about any of them.
+const keywordsAmong = 500
+
+// withKeywords fuses ranked, the events of the filter closest first, with
+// the order the topic's words give them, as search does for unfiltered
+// questions: "qual era o erro naquele print?" ranked the screenshot
+// showing "error:" by its description alone (#127). Without a topic the
+// question's words are the filter's own, such as a name.
+func (a *Answerer) withKeywords(ctx context.Context, ranked []storage.ScoredEvent, query queryplan.Query, filter storage.EventFilter) ([]storage.ScoredEvent, error) {
+	match := wordsMatch(query.Topic)
+	if match == "" || a.settings.Mode == ModeVector {
+		return ranked, nil
+	}
+	hits, err := a.store.SearchLexical(ctx, storage.LexicalQuery{Match: match, Limit: keywordsAmong, Source: filter.Source, From: filter.From, To: filter.To})
+	if err != nil {
+		return nil, err
+	}
+	return fuseRankings(ranked, inOrderOf(bestChunkPerEvent(hits), ranked)), nil
+}
+
+// inOrderOf is the hits of ranked that order also has, in its order.
+func inOrderOf(order, ranked []storage.ScoredEvent) []storage.ScoredEvent {
+	byUID := make(map[string]storage.ScoredEvent, len(ranked))
+	for _, hit := range ranked {
+		byUID[hit.Event.UID] = hit
+	}
+	var kept []storage.ScoredEvent
+	for _, hit := range order {
+		if known, found := byUID[hit.Event.UID]; found {
+			kept = append(kept, known)
+		}
+	}
+	return kept
 }
 
 // topAmong is the first top_k of ranked, one per picture for a question

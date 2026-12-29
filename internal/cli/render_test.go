@@ -114,6 +114,17 @@ func TestRenderSourcesAsksNoPreviewForOtherSources(t *testing.T) {
 	}
 }
 
+// The path may exist here too, holding another image.
+func TestRenderSourcesPreviewsNoImageOfAnotherComputer(t *testing.T) {
+	previewer := &FakeImagePreviewer{}
+	var out strings.Builder
+	elsewhere := citedImage.OnComputer(event.Computer{ID: "9f2c", Name: "notebook"})
+	renderSources(&out, citedAnswer(elsewhere), time.UTC, English, previewer.Render)
+	if len(previewer.Paths) != 0 || !strings.Contains(out.String(), "notebook:/d/print.png") {
+		t.Fatalf("expected the computer in the citation and no preview, got %v and:\n%s", previewer.Paths, out.String())
+	}
+}
+
 func TestAskSessionPreviewsOnlyOnTerminal(t *testing.T) {
 	previewer := &FakeImagePreviewer{}
 	env := commandEnv{toolkit: Toolkit{RenderImagePreview: previewer.Render}}

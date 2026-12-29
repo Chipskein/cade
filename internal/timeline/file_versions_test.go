@@ -33,3 +33,18 @@ func TestListShowsEarlierFileVersions(t *testing.T) {
 		t.Fatalf("expected both versions when filtering files, got %d", len(files))
 	}
 }
+
+// The same path edited at the same time on another computer is another edit.
+func TestListShowsAFileEditedOnAnotherComputer(t *testing.T) {
+	morning := time.Date(2026, 9, 25, 9, 0, 0, 0, time.UTC)
+	store := testfakes.NewFakeEventStore()
+	store.Events = []event.Event{{UID: "f", Source: event.SourceFile, Timestamp: morning, Content: "a.md",
+		Metadata: event.File{Path: "/notas/a.md", ModifiedAt: morning}.Metadata()}}
+	store.Modifications = []storage.FileModification{{Path: "/notas/a.md", ModifiedAt: morning},
+		{Computer: event.Computer{ID: "9f2c", Name: "notebook"}, Path: "/notas/a.md", ModifiedAt: morning}}
+	days, _ := ParseDayRange("2026-09-25", "", morning)
+	events, err := NewLister(store).List(context.Background(), days, "")
+	if err != nil || len(events) != 2 || events[1].FilePlace() != "notebook:/notas/a.md" {
+		t.Fatalf("expected the file and the other computer's edit, got %+v (err %v)", events, err)
+	}
+}

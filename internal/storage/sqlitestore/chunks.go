@@ -283,11 +283,16 @@ func scanChunks(rows *sql.Rows) ([]int64, []storage.Chunk, error) {
 }
 
 func chunkVector(ctx context.Context, querier queryer, chunkID int64) ([]float32, error) {
+	blob, err := chunkVectorBlob(ctx, querier, chunkID)
+	return decodeInt8Vector(blob), err
+}
+
+func chunkVectorBlob(ctx context.Context, querier queryer, chunkID int64) ([]byte, error) {
 	var blob []byte
 	if err := querier.QueryRowContext(ctx, `SELECT embedding FROM chunk_embeddings WHERE chunk_id = ?`, chunkID).Scan(&blob); err != nil {
 		return nil, fmt.Errorf("read vector of chunk %d: %w", chunkID, err)
 	}
-	return decodeInt8Vector(blob), nil
+	return blob, nil
 }
 
 // queryer is satisfied by both *sql.DB and *sql.Tx, so a read works alone

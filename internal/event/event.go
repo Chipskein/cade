@@ -66,7 +66,7 @@ func (e Event) Revision() (int64, bool) {
 // SchemaKey and SchemaRevisionKey record which IndexedDB schema, at which
 // revision, mapped an event. A regenerated schema that reads the same
 // message better replaces it on the next ingest, even at the same message
-// revision (see ingest's replaces).
+// revision (see ingest.Replaces).
 const (
 	SchemaKey         = "schema"
 	SchemaRevisionKey = "schema_revision"

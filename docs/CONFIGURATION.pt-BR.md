@@ -14,10 +14,24 @@
 | `ingest.names_from_email` | Guarda em cada commit o nome que o e-mail do autor escreve (`fernanda.rocha@…` para `F. Rocha`), para o `ask` achar a pessoa no git e nas mensagens (padrão `false`). É um tipo novo de dado pessoal, então fica desligado até você ligar; o próximo `cade ingest git` preenche os commits guardados, e desligar apaga os nomes no próximo. Veja o [PRIVACY](../PRIVACY.pt-BR.md). |
 | `ingest.max_image_bytes` | Imagens maiores que isso não são descritas (padrão 20 MiB); ficam só com o nome, como os outros binários. |
 | `ingest.max_images_per_run` | Imagens novas descritas por `ingest` (padrão 50, ~20 min numa CPU de 6 núcleos); as outras ficam para as próximas execuções. |
-| `ingest.background.threads` | Threads de CPU dos dois modelos nas execuções `ingest start` e `ingest --gentle` (padrão `2`; `0` = núcleos físicos). |
-| `ingest.background.gpu_layers` | Camadas na GPU dos dois modelos nessas execuções (padrão `-1` = todas); `0` deixa a GPU livre. |
+| `ingest.max_pdf_bytes` | PDFs maiores que isso não são lidos (padrão 64 MiB); ficam só com o nome e marcados como ilegíveis. |
+| `ingest.max_pdf_pages` | PDFs com mais páginas que isso não são lidos (padrão 500), como os acima. |
+| `ingest.max_audio_bytes` | Áudios maiores que isso não são transcritos (padrão 256 MiB); ficam só com o nome e marcados como ilegíveis. |
+| `ingest.max_audio_minutes` | Áudios mais longos que isso não são transcritos (padrão 180), como os acima. Vale a duração decodificada, não a que o arquivo declara. |
+| `ingest.max_audios_per_run` | Áudios novos transcritos por `ingest` (padrão 20); os outros ficam para as próximas execuções. |
+| `ingest.max_video_bytes` | Vídeos maiores que isso não são lidos (padrão 8 GiB); ficam só com o nome e marcados como ilegíveis. |
+| `ingest.max_video_minutes` | Vídeos mais longos que isso não são lidos (padrão 180), como os acima. |
+| `ingest.video_frames_per_minute` | No máximo tantos quadros descritos por minuto de vídeo (padrão 2). Uma tela que não muda rende menos. |
+| `ingest.max_frames_per_video` | No máximo tantos quadros descritos por vídeo (padrão 60); um vídeo longo fica com menos por minuto. |
+| `ingest.max_videos_per_run` | Vídeos novos lidos por `ingest` (padrão 5); os outros ficam para as próximas execuções. |
+| `ingest.max_face_images_per_run` | Fotos em que se procuram rostos por `ingest` (padrão 500); as outras ficam para as próximas execuções. |
+| `ingest.background.threads` | Threads de CPU de todos os modelos nas execuções `ingest start` e `ingest --gentle` (padrão `2`; `0` = núcleos físicos). |
+| `ingest.background.gpu_layers` | Camadas na GPU de todos os modelos nessas execuções (padrão `-1` = todas); `0` deixa a GPU livre. |
 | `ingest.background.busy_percent` | Parte do tempo em que os modelos podem trabalhar nessas execuções (padrão `50`, de `1` a `100`); eles descansam depois de cada chamada, e é isso que limita a GPU. |
 | `ingest.background.max_images_per_run` | Substitui `ingest.max_images_per_run` nessas execuções (padrão `500`). |
+| `ingest.background.max_audios_per_run` | Substitui `ingest.max_audios_per_run` nessas execuções (padrão `200`). |
+| `ingest.background.max_videos_per_run` | Substitui `ingest.max_videos_per_run` nessas execuções (padrão `50`). |
+| `ingest.background.max_face_images_per_run` | Substitui `ingest.max_face_images_per_run` nessas execuções (padrão `5000`). |
 | `ingest.retention.max_age_days` | Limite opcional de idade, em dias, por fonte; vazio por padrão. Exemplo: `{ "teams": 365 }`. Aplicado depois de cada ingestão da fonte. |
 | `ingest.retention.max_age_days.git` | Defina uma idade positiva em dias para git; `0` desativa a retenção. |
 | `ingest.retention.max_age_days.browser` | Defina uma idade positiva em dias para browser; `0` desativa a retenção. |
@@ -35,6 +49,17 @@
 | `generation.gpu_layers` | Camadas na GPU para geração (`-1` = todas; padrão `-1`, `0` no macOS, onde o Metal não foi testado). |
 | `vision.projector_path` | Projetor de visão (GGUF mmproj) do modelo de geração; só o `ingest` carrega, para descrever imagens. |
 | `vision.context_tokens` | Contexto da geração ao descrever uma imagem (padrão 2048: imagem de 1024 px, o prompt e a descrição). |
+| `audio.model_path` | Caminho do GGUF do modelo de fala; só o `ingest` e o `reindex --transcripts` carregam. |
+| `audio.projector_path` | Projetor de áudio (GGUF mmproj) que acompanha o modelo de fala. |
+| `audio.context_tokens` | Contexto do modelo de fala (padrão 1024: até 30 s de áudio e o que foi dito). |
+| `audio.threads` | Threads de CPU para o modelo de fala (`0` = núcleos físicos). |
+| `audio.gpu_layers` | Camadas na GPU para o modelo de fala (`-1` = todas; padrão `-1`, `0` no macOS, onde o Metal não foi testado). |
+| `faces.detector_path` | Arquivo ONNX do YuNet, que acha os rostos; só o `ingest` carrega, na CPU. |
+| `faces.recognizer_path` | Arquivo ONNX do SFace, que transforma cada rosto nos números que são comparados; idem. |
+| `daemon.idle_minutes` | Minutos sem um `ask` até o `cade daemon` encerrar e liberar a memória (padrão `10`; `0` = só com `cade daemon stop`). |
+| `sync.sources` | Fontes cujos eventos o `cade sync` manda para seus outros computadores, como `["git", "file"]` (padrão nenhuma: nada é enviado até você escolher). |
+| `sync.faces` | Sincroniza também os rostos achados nas suas fotos e os nomes que você deu a eles (padrão `false`). Precisa estar ligado nos dois computadores, com `"file"` em `sync.sources`. |
+| `sync.computer_name` | Como seus outros computadores mostram este (padrão: o nome do sistema). |
 | `retrieval.top_k` | Quantidade de eventos considerados como evidência. |
 | `retrieval.max_distance` | Corte de relevância para perguntas sem filtros. |
 | `retrieval.max_best_distance` | Qualidade mínima do melhor resultado para responder. |
@@ -56,6 +81,10 @@
 | `sources.ignored_file_globs` | Padrões de nomes de arquivo ignorados; ao configurar, substitui a lista padrão inteira. |
 | `sources.max_file_bytes` | Tamanho máximo de arquivo para ingerir texto. |
 | `sources.images` | Descreve os arquivos png, jpeg e webp de `sources.directories` com o modelo de visão local (padrão `false`; o `cade init` pergunta). |
+| `sources.pdfs` | Lê o texto dos arquivos PDF de `sources.directories` (padrão `false`; o `cade init` pergunta). As páginas escaneadas só são descritas com `sources.images` também ligado, e esperam até lá. |
+| `sources.audio` | Transcreve os arquivos de áudio (wav, mp3, flac, ogg, opus, m4a) de `sources.directories` com o modelo de fala local (padrão `false`; o `cade init` pergunta). |
+| `sources.video` | Lê os vídeos (mp4, m4v, mov, mkv, webm) de `sources.directories` (padrão `false`; o `cade init` pergunta). Os quadros também precisam de `sources.images`, e a fala, de `sources.audio`; com os dois desligados, a config é recusada. |
+| `sources.faces` | Acha os rostos nos arquivos de imagem de `sources.directories`, para você dizer de quem são (padrão `false`; exige `sources.images`). Isso guarda dados biométricos das pessoas das suas fotos: veja [PRIVACY.pt-BR.md](../PRIVACY.pt-BR.md). |
 | `ui.language` | Idioma da interface (`auto`, `pt`, `en`). |
 | `ui.date_order` | Ordem de leitura de datas numéricas. |
 | `tasks.task_url_patterns` | Regexes usadas para detectar links de tarefas. |
@@ -71,6 +100,14 @@ O `cade tasks` mostra **PR aberto** quando o histórico local registra uma visit
 ## Comportamento da ingestão de arquivos
 
 **O que é lido:** texto UTF-8 válido (sem bytes NUL) até `sources.max_file_bytes` (padrão 256 KiB). Arquivos maiores são registrados sem conteúdo. Imagens (png, jpeg, webp) com `sources.images` ligado recebem uma descrição do modelo de visão local no lugar do texto bruto.
+
+**PDFs:** com `sources.pdfs` ligado, o texto de cada página de um PDF, de qualquer tamanho até `ingest.max_pdf_bytes` e `ingest.max_pdf_pages`. Uma página com quase nenhum texto e uma imagem cobrindo a maior parte dela conta como escaneada: com `sources.images` também ligado, essa imagem vai para o modelo de visão, sob o mesmo `ingest.max_images_per_run`; com ele desligado, a página espera, e é descrita quando as imagens forem ligadas. PDFs cifrados ou corrompidos, os acima dos limites e os escaneados em JBIG2 ou JPEG 2000 ficam com o que deu para ler, e nunca param um `ingest`. Um PDF guardado só pelo nome antes de os PDFs serem ligados é lido na execução seguinte. Desligar os PDFs mantém o que foi lido; o `cade forget` apaga.
+
+**Áudios:** com `sources.audio` ligado, o que é dito em cada arquivo wav, mp3, flac, ogg, opus ou m4a, transcrito pelo modelo de fala que `go tool mage speechModels` baixa (em português, inglês e outras línguas, reconhecidas sozinhas). O `ask` cita o arquivo e o instante ("reuniao.m4a, 12:40"), que é onde começa o trecho de até 30 s com a resposta. O arquivo é decodificado inteiro antes de o modelo carregar: um corrompido, ou acima de `ingest.max_audio_bytes` ou `ingest.max_audio_minutes`, fica só com o nome e nunca para um `ingest`. Cada áudio é transcrito uma vez, e um movido ou copiado reaproveita a transcrição; passado `ingest.max_audios_per_run`, os outros esperam as próximas execuções. Um áudio guardado pelo nome antes de ligar é transcrito na próxima execução. Depois de trocar o modelo, `cade reindex --transcripts` transcreve de novo os guardados. Desligar mantém o que foi transcrito; o `cade forget` remove. Veja a [PRIVACY](../PRIVACY.pt-BR.md#áudios) antes de ligar para gravações com outras pessoas.
+
+**Vídeos:** com `sources.video` ligado, o que um vídeo mostra e o que é dito nele. `sources.images` liga os quadros e `sources.audio`, a fala; ligar o outro depois completa os vídeos guardados na próxima execução. O `ask` cita o arquivo e o instante ("reuniao.mp4, 3:15"). Arquivos com H.264, H.265, VP8, VP9 ou AV1 são lidos sem instalar nada. A cada 10 segundos um quadro é examinado, o que repete o anterior é descartado, e os que mais mudam são descritos, até `ingest.video_frames_per_minute` e `ingest.max_frames_per_video`. Eles não contam em `ingest.max_images_per_run`. Um arquivo corrompido ou acima de um limite fica só com o nome e nunca para um `ingest`. Um vídeo movido ou copiado reaproveita o que foi lido. O `cade reindex --captions` e o `--transcripts` também refazem os vídeos depois de trocar o modelo. Desligar mantém o que foi lido; o `cade forget` remove.
+
+**Rostos:** com `sources.faces` ligado, cada `ingest` procura rostos nos arquivos de imagem depois de lê-los, com os dois modelos que `go tool mage faceModels` baixa (39 MB). Ninguém recebe nome automaticamente: `cade faces name "Ana" foto.jpg` diz de quem é um rosto, e `cade faces review` mostra os parecidos com pessoas que você já nomeou, para confirmar ou rejeitar. Depois disso, o `ask` acha as fotos em que uma pessoa nomeada aparece. Só arquivos de imagem são examinados, não imagens do Teams, vídeos nem páginas de PDF, e rostos muito pequenos numa foto de grupo podem não ser achados. Desligar mantém o que foi achado; `cade faces forget` apaga tudo.
 
 **O que é ignorado:**
 - Arquivos não-UTF-8 e arquivos com bytes NUL (binários).
@@ -203,6 +240,122 @@ O `cade ingest whatsapp-backup [ARQUIVO…]` lê uma cópia de cada arquivo; o a
 - **Nomes:** o `msgstore.db` não tem os nomes dos contatos (eles ficam no `wa.db`). O nome dos grupos vem do banco; o das pessoas, dos eventos que o WhatsApp Web já indexou; quem não estiver lá fica `desconhecido`.
 
 Rode o `ingest whatsapp` antes do primeiro `ingest whatsapp-backup`, para que as mensagens que o Web tem sejam completadas em vez de ganharem id novo. Um histórico grande demora na primeira vez: o texto de cada mensagem passa pelo embedding.
+
+## Criptografia do banco
+
+Desligada por padrão ([#111](https://github.com/Chipskein/cade/issues/111)). A criptografia de disco continua sendo a proteção principal; o banco cifrado acrescenta as cópias da sua pasta pessoal que saem da máquina (backups, sincronização). O que ela cobre e o que não cobre está no [PRIVACY](../PRIVACY.pt-BR.md#criptografia); o custo, nos [BENCHMARKS](BENCHMARKS.pt-BR.md#banco-cifrado-111).
+
+```sh
+cade encrypt   # pede confirmação (--yes em scripts); mostra a chave de recuperação
+cade doctor    # "criptografia": onde a chave está, e cópias ainda em texto puro
+cade decrypt   # volta para texto puro; tira a chave do cofre
+```
+
+- **A chave:** o `cade encrypt` gera uma chave aleatória e a guarda no cofre do sistema, e a lê de volta antes de mexer no banco. Onde não há cofre, a chave é uma frase-senha (12 caracteres ou mais).
+
+| Sistema | Onde a chave fica |
+|---|---|
+| Linux com systemd 256 ou mais novo | `systemd-creds --user`, selada em `cade.db.key.cred` ao lado do banco; soma ~0,8 s a cada comando |
+| macOS | o Keychain de login, item `cade-database` |
+| Windows | DPAPI, selada em `cade.db.key.dpapi` ao lado do banco |
+| FreeBSD, Linux mais antigo | uma frase-senha: `CADE_DB_PASSPHRASE`, ou digitada no terminal |
+
+- **Chave de recuperação:** o `cade encrypt` a mostra uma vez, em grupos de cinco caracteres. Guarde fora da máquina (num gerenciador de senhas, no papel). Numa máquina cujo cofre não tem a chave (reinstalação, TPM novo, cópia restaurada em outro lugar), defina `CADE_DB_RECOVERY_KEY` com ela; um erro de digitação falha na soma de verificação. Sem a chave e sem a chave de recuperação o banco não abre, e as fontes de onde ele veio podem ter expirado.
+- **Onde a chave é procurada**, nesta ordem: `CADE_DB_RECOVERY_KEY`, `CADE_DB_PASSPHRASE`, o cofre, uma frase-senha digitada no terminal. Quando nenhum a tem, o erro lista todos os lugares. Um banco em texto puro abre como antes, sem procurar.
+- **Ingestão agendada:** o timer do systemd lê o `systemd-creds` sem sessão gráfica. Com frase-senha, ponha `CADE_DB_PASSPHRASE` no ambiente do serviço (`systemctl --user edit cade-ingest.service`), já que o timer não tem terminal para digitá-la.
+- **Cópias:** o `cade encrypt` e o `cade decrypt` tiram antes uma cópia completa (`cade.db.before-encrypt-*`, cifrada; `cade.db.before-decrypt-*`, em texto puro), precisam de espaço livre para duas cópias do banco e seguram a trava da ingestão enquanto rodam. As cópias de antes do `cade encrypt` continuam em texto puro: ele as lista, o `cade doctor` avisa enquanto sobrar alguma e o `cade forget --backups` as apaga.
+- **Antes da primeira ingestão,** o `cade encrypt` cria o banco já cifrado, então nada é gravado em texto puro.
+
+## Vários computadores
+
+O `cade sync` junta o que os seus computadores guardam ([#124](https://github.com/Chipskein/cade/issues/124)). Depois dele, cada banco responde ao `ask` sozinho, com os outros desligados. O que sai da máquina, e o que o protege no caminho, está no [PRIVACY](../PRIVACY.pt-BR.md#vários-computadores); o custo, nos [BENCHMARKS](BENCHMARKS.pt-BR.md#sincronizar-computadores-124).
+
+Primeiro escolha, no `config.json` de **cada** computador, as fontes que ele manda. Sem nenhuma, ele só recebe:
+
+```json
+{ "sync": { "sources": ["git", "file"], "computer_name": "notebook" } }
+```
+
+Depois use o caminho que servir:
+
+| Quando | Comando |
+|---|---|
+| o outro computador atende SSH | `cade sync ssh usuario@desktop` |
+| os dois estão na mesma rede local | `cade sync lan` |
+| eles nunca se encontram | `cade sync pack` e `cade sync unpack`, com um arquivo |
+
+Os três mandam só o que mudou desde a última troca. Se uma for interrompida, o que chegou fica guardado, e rodar de novo continua dali. O `ssh` e o `lan` vão nos dois sentidos de uma vez; um pacote vai em um só. Uma troca e um `ingest` não rodam ao mesmo tempo num computador: o que vier depois para e avisa.
+
+### Por SSH
+
+```sh
+cade sync ssh usuario@desktop
+cade sync ssh usuario@desktop --remote-command '~/.local/bin/cade'   # quando o cade não está no PATH de uma sessão SSH
+```
+
+- **Ele roda o seu `ssh`,** com o seu `~/.ssh/config`, chaves e `known_hosts`, e chama o `cade sync answer` do outro lado. Só o outro computador precisa de um servidor SSH.
+- **Para uma chave poder sincronizar e nada mais,** ponha isto no `~/.ssh/authorized_keys` do computador que responde, numa linha só: `restrict,command="/home/voce/.local/bin/cade sync answer" ssh-ed25519 AAAA…`
+- **Com o outro banco cifrado,** o cofre dele é tentado primeiro. Se o cofre não abrir numa sessão SSH, o cade pede a chave de recuperação aqui e a manda por dentro da conexão SSH.
+
+### Na rede local
+
+```sh
+# uma vez, para parear
+cade sync lan pair                    # em um: mostra os endereços dele e um código, que vale 5 minutos
+cade sync lan pair 192.168.0.10       # no outro: pede o código
+
+# para sincronizar
+cade sync lan listen                  # em um: atende os pareados até o Ctrl-C
+cade sync lan desktop                 # no outro: o nome do que está atendendo
+cade sync lan desktop --at 192.168.0.23   # quando o endereço dele mudou
+cade sync lan unpair desktop
+```
+
+- **Porta 47124/TCP,** ou a do `--port`. Um firewall no computador que atende precisa liberá-la; o Windows pergunta na primeira vez.
+- **Só endereços, em número:** nomes não são resolvidos, e um endereço de fora da rede local é recusado.
+
+### Com um arquivo
+
+```sh
+cade sync key                     # em um: mostra a chave dos pacotes, criada no primeiro uso
+cade sync key --enter             # no outro, uma vez: digita essa chave
+cade sync pack mudancas.cade      # grava o arquivo cifrado
+cade sync unpack mudancas.cade    # no outro computador
+```
+
+- **O primeiro pacote leva tudo** o que está em `sync.sources`. Depois que um voltar do outro computador, `--to NOME` empacota só o que falta naquele.
+- **Um arquivo danificado, ou feito com outra chave, é recusado inteiro.** Desempacotar o mesmo arquivo duas vezes não muda nada.
+
+### Depois de uma troca
+
+- **Um arquivo de outro computador** aparece com o nome dele: `notebook:/home/voce/notas.md`. O mesmo caminho em dois computadores são dois eventos. A ingestão nunca marca os arquivos de outro computador como apagados.
+- **O mesmo commit ou a mesma mensagem nos dois** é um evento só. Um commit fica com o caminho do repositório do computador em que foi guardado primeiro.
+- **Os vetores vão junto** quando os dois usam o mesmo modelo de embedding. Senão, são calculados aqui no fim; o `cade sync embed` continua se isso for interrompido. No computador que responde, o cálculo roda em segundo plano e escreve no `ingest.log`.
+- **`cade sync status`** lista os computadores, quando cada um sincronizou e o que este manda. O `cade doctor` também mostra.
+- **`--full`** (`ssh` e `lan`) pede tudo de novo ao outro lado.
+- **Esquecer:** `cade forget --uid`, `--match` e `--person` chegam aos outros computadores na próxima sincronização deles. O `cade forget FONTE` vale só para este computador, a menos que você acrescente `--everywhere` ([PRIVACY](../PRIVACY.pt-BR.md#esquecer-em-todos-os-computadores)).
+- **Rostos** só vão com `sync.faces` ligado nos dois computadores e `"file"` em `sync.sources`. Quando os dois dão nomes diferentes ao mesmo rosto, fica a resposta mais recente. O `cade faces forget` vale só para este computador.
+- **Um cade mais novo** do outro lado é recusado antes de qualquer coisa ser guardada: atualize este.
+- **Um banco copiado de outro computador** tem a identidade dele, e os dois se recusam a sincronizar. No computador que recebeu a cópia, rode `cade sync new-identity NOME`, com o nome do original: os arquivos dela passam a ser daquele computador, os rostos achados neles são apagados aqui, e o próximo `cade ingest file` lê os deste.
+
+## Modelos carregados para o `ask`
+
+Cada `cade ask` carrega os dois modelos e os libera no fim. O `cade daemon` os mantém carregados entre as perguntas:
+
+```sh
+cade daemon start    # carrega os dois modelos em segundo plano e volta quando estiver pronto
+cade daemon status   # pid, desde quando, quantas perguntas; o `cade doctor` também mostra
+cade daemon stop     # encerra e libera a memória
+cade daemon run      # o mesmo sem sair do terminal
+```
+
+- **Quando compensa:** na GPU, onde corta 59–78% do tempo até o primeiro token e ocupa ~2,2 GB de memória da GPU ([BENCHMARKS](BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)). Na CPU quase não economiza.
+- **Opt-in:** só você o inicia. Ele encerra depois de `daemon.idle_minutes` sem perguntas (padrão 10).
+- **As respostas não mudam:** o `ask` abre o banco, busca e imprime como antes, e só as chamadas aos modelos vão para o daemon. Cada pergunta começa com a memória do modelo vazia.
+- **Uma pergunta por vez:** um segundo `ask` espera o primeiro.
+- **Depois de mudar** os modelos, as configurações deles ou a versão do cade, o `ask` avisa, ignora o daemon e carrega os próprios modelos, até você reiniciá-lo.
+- **Memória para o `ingest`:** ele carrega os próprios modelos, com ou sem o daemon. Numa GPU pequena, rode `cade daemon stop` antes.
+- **Arquivos:** a trava, o log e o socket (`daemon.lock`, `daemon.log`, `daemon.sock`) ficam em `~/.local/state/cade` (ou sob `$XDG_STATE_HOME`). O Windows usa um named pipe no lugar do socket.
 
 ## Ingestão em segundo plano
 

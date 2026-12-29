@@ -76,7 +76,15 @@ func Decode(raw []byte, limits Limits) (Decoded, error) {
 	if err != nil {
 		return Decoded{}, fmt.Errorf("decode %d-byte image of %dx%d: %w", len(raw), original.Width, original.Height, err)
 	}
-	return Decoded{Original: original, Image: toRGB(scaledDown(picture, limits.MaxSide))}, nil
+	return Decoded{Original: original, Image: Scaled(picture, limits.MaxSide)}, nil
+}
+
+// Scaled is a decoded picture ready for the vision model, its longer side at
+// most maxSide.
+//
+//	imagefile.Scaled(frame.Image, 1024)
+func Scaled(picture image.Image, maxSide int) llm.RGBImage {
+	return toRGB(scaledDown(picture, maxSide))
 }
 
 func checkedDimensions(raw []byte, limits Limits) (Dimensions, error) {

@@ -100,3 +100,15 @@ func TestInspectMeasuresTheVectorBlocks(t *testing.T) {
 		t.Fatalf("expected one block holding 2 vectors, got %+v: %v", state.VectorSlots, err)
 	}
 }
+
+func TestInspectListsTheSyncedComputers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cade.db")
+	store, err := Open(context.Background(), path)
+	testcheck.NoError(t, err)
+	testcheck.NoError(t, store.RecordSync(context.Background(), notebook, baseTime))
+	testcheck.NoError(t, store.Close())
+	state, err := Inspect(context.Background(), path)
+	if err != nil || len(state.SyncedComputers) != 1 || state.SyncedComputers[0].Name != notebook.Name {
+		t.Fatalf("expected the notebook listed, got %+v (err %v)", state.SyncedComputers, err)
+	}
+}

@@ -8,6 +8,122 @@
 
 O que mudou em cada versão, as migrações de esquema e o que cada uma reescreve. O que está planejado a seguir está em [docs/ROADMAP.md](docs/ROADMAP.md). Os gráficos estão em [docs/BENCHMARKS.pt-BR.md](docs/BENCHMARKS.pt-BR.md).
 
+## v0.3.0 — 2026-12-29
+
+O cade agora busca em PDFs, áudios, vídeos e rostos, junta os seus próprios computadores e pode cifrar o banco.
+
+### Atualizar da v0.2.1
+
+- **O primeiro comando migra o banco** (migrações 20 a 24), depois de gravar uma cópia, `cade.db.before-v20-<data>`: ela precisa de tanto espaço livre quanto o banco. O `cade doctor` diz o que está pendente sem mudar nada. Sem `reindex`, sem modelo de embedding novo e sem `forget` + `ingest`, que perderia o que as fontes já não têm.
+- **Apague a cópia** com `cade forget --backups` quando a versão nova estiver funcionando: ela ainda guarda o que foi esquecido.
+- **Nada novo vem ligado:** PDFs, áudios, vídeos, rostos, o daemon, a criptografia e o `cade sync` esperam você ligá-los.
+- **O `ask --json`** ganha `page` e `instant_seconds`, omitidos quando não se aplicam.
+- O `go tool mage eval` na RTX 3060 (120 W): o plano totalmente certo em 145 de 169 perguntas, cobertura das descrições de imagem 1,00, e a busca no conjunto de teste (53 perguntas) com recall 1,00, MRR 0,86 e rejeição 1,00.
+
+### Vários computadores (#124)
+
+- **`cade sync`** junta o que os seus próprios computadores guardam, e o `ask` de um acha o que outro ingeriu, mesmo com o outro desligado. São três caminhos: `cade sync ssh`, pelo seu `ssh`; `cade sync lan`, entre dois computadores pareados por um código na rede local; e `cade sync pack` / `unpack`, um arquivo cifrado. Cada um manda só o que mudou ([CONFIGURATION](docs/CONFIGURATION.pt-BR.md#vários-computadores)).
+- **Nada é enviado até você escolher:** `sync.sources` vem vazio, e os rostos precisam também do `sync.faces` nos dois computadores.
+- **A promessa de rede mudou:** o `cade sync lan` é o único comando que abre uma conexão, com um computador pareado na rede local. O binário passa a levar o `net` e o `crypto/tls` do Go por causa dele; o `net/http` continua fora, e um teste mantém a lista fechada ([PRIVACY](PRIVACY.pt-BR.md#vários-computadores)).
+- **Um arquivo de outro computador** aparece como `notebook:/home/voce/notas.md`, separado do que tem o mesmo caminho aqui.
+- **O `forget` chega aos outros computadores** na próxima sincronização deles com `--uid`, `--match` e `--person`. O `cade forget FONTE` vale só para este computador e diz isso; `--everywhere` apaga em todos.
+- **O `cade doctor` e o `cade sync status`** mostram os outros computadores e a última troca.
+- **Custo:** 10 mil eventos são 8,0 MB com os vetores e levam 4,9 s para guardar; anotar o que mudou soma uns 23 µs por evento ingerido; o binário cresce 4,8 MB ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#sincronizar-computadores-124)).
+- **Atualização:** a migração 23 acrescenta o registro do que mudou e separa as edições de arquivos por computador, com a mesma cópia da migração 20; a migração 24 acrescenta o mesmo para os rostos. Nenhum id de evento muda, e não é preciso `forget`, `ingest` nem `reindex`. O que você esqueceu antes de atualizar não é repassado aos outros computadores: o `cade sync status` diz quantos eventos são.
+
+### Teams: mensagens no store renomeado
+
+- **Corrigido:** em dezembro de 2026 o Teams web passou a guardar as mensagens num store chamado `replychains-2`, e só as poucas que ficaram em `replychains` eram lidas, então o `cade ingest teams` não achava quase nada novo. Agora os dois stores são lidos, e uma mensagem nos dois conta uma vez. As que ficaram de fora entram no próximo `ingest`, até onde o navegador ainda as guarda.
+
+### Segurança
+
+- **Corrigido:** uma resposta zstd forjada no cache HTTP de um navegador podia derrubar o `ingest` (CVE-2026-116591, no klauspost/compress, atualizado para a v1.20.2). Só afeta a v0.2.0 e a v0.2.1 com `sources.request_cache_urls` preenchido, e só por uma resposta de uma URL nomeada ali. Agora o corpo conta como não decodificado, como qualquer outro corrompido.
+
+### Palavras que o `forget` deixava
+
+- **Corrigido:** o `cade forget` deixava no arquivo do banco as palavras dos eventos apagados, com as posições delas, contra o que a PRIVACY diz: o índice de palavras do SQLite só marca uma entrada apagada e guarda as palavras até que as partes dele se juntem. O texto em si saía, e uma busca não as achava. O `forget`, a retenção, o `compact` e o `reindex` agora juntam os índices, o que soma cerca de 1,6 s aos 9 s ou mais que um `forget` já leva com 270 mil eventos. Os caminhos de arquivo e hashes de commit, guardados num segundo índice, tinham o mesmo problema.
+- **Corrigido:** o mesmo para um texto substituído por uma edição: as palavras antigas saem quando o `ingest` termina.
+- **O que já tinha sido esquecido:** a migração 21 elimina sozinha essas palavras, no primeiro comando que abre o banco. Ela não faz cópia, que as guardaria. As cópias antigas (`cade.db.before-*`) continuam com o que tinham: o `cade forget --backups` as apaga.
+- **O que não muda:** os números dos embeddings apagados ficam nos blocos de vetores até um `cade compact`; a PRIVACY agora diz isso.
+
+### Texto com interrogação guardado escapado
+
+- **Corrigido:** com o `ingest.redact` ligado (o padrão), todo texto do metadado com "?" era lido como um endereço e guardado escapado, ou cortado: "Bom dia? tudo certo" virava "Bom%20dia? tudo certo". Atingia a descrição e o texto visível das imagens (inclusive páginas escaneadas de PDF), o título das páginas, o texto das mensagens do Teams e o caminho dos arquivos. Agora só um valor que é um endereço é tratado como um; em qualquer outro texto, os parâmetros secretos dos endereços que ele cita (`example.com/cb?token=…`) continuam sendo removidos. O texto que a busca lê estava certo.
+- **O que já estava guardado:** a migração 20 restaura sozinha as descrições, o texto visível, os títulos de página, os textos do Teams e os caminhos de arquivo, no primeiro comando que abre o banco, com uma cópia `cade.db.before-v20-<data>` antes. Ela tira o original do texto do próprio evento (no caso do caminho, conferido pelo id do evento) e não muda nada que não possa provar. O `cade reindex --captions` não é necessário, e não teria corrigido: ele pula as descrições do modelo atual e as páginas escaneadas.
+- **O que fica como estava:** o texto de uma imagem copiada ou movida que tinha reaproveitado uma descrição já escapada.
+
+### Banco cifrado (#111)
+
+- **`cade encrypt`** cifra o banco com o SQLite3 Multiple Ciphers (chacha20), opt-in. A chave é aleatória e fica no cofre do sistema (`systemd-creds --user` no Linux com systemd 256+, o Keychain no macOS, a DPAPI no Windows), ou é uma frase-senha onde não há cofre (FreeBSD, Linux mais antigo). Ele mostra uma chave de recuperação para guardar fora da máquina; o `CADE_DB_RECOVERY_KEY` abre o banco onde o cofre não tem a chave. Antes da primeira ingestão, cria o banco já cifrado.
+- **`cade decrypt`** volta para texto puro e tira a chave do cofre.
+- **Todo comando** acha a chave sozinho, inclusive a ingestão agendada; sem ela, o erro lista todos os lugares procurados. O WAL e as cópias de migração saem cifrados com a mesma chave.
+- **`cade doctor`** diz se o banco está cifrado e onde a chave está, avisa enquanto houver cópias de antes do `cade encrypt` em texto puro (o `cade forget --backups` as apaga) e, sem a chave, ainda confere todo o resto.
+- **Custo** com 100 mil eventos: uns 0,3 s a mais num `ask` frio, mais 0,8 s do `systemd-creds` no Linux; converter o histórico real de 1,5 GB leva ~11 s ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#banco-cifrado-111)).
+- **Build:** o driver da SQLite agora traz o amalgamation do sqlite3mc (SQLite 3.53.4, a mesma de antes), baixado pelo `go tool mage` e conferido pelo SHA-256. Um banco em texto puro, e os arquivos dos navegadores e do WhatsApp, abrem como antes. Dependência nova: `golang.org/x/term` (frase-senha sem eco).
+- Sem migração do banco.
+
+### `ask` mais rápido (#109)
+
+- **`cade daemon start`** (opt-in) mantém os dois modelos carregados entre as perguntas. Numa RTX 3060 a 120 W com o cache quente, o primeiro token sai em 0,4 s em vez de 1,8 s numa pergunta lida pelas regras, e em 1,0 s em vez de 2,4 s numa lida pelo modelo. Ele ocupa ~2,2 GB de memória da GPU e encerra depois de `daemon.idle_minutes` (10) sem perguntas. Na CPU quase não economiza ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)).
+- **`cade daemon status`, `stop` e `run`**; o `cade doctor` mostra se ele está rodando. As respostas são as mesmas com e sem ele, e ele não usa a rede. No Windows ele usa um named pipe, conferido pelo CI, mas ainda não numa instalação de verdade.
+- **Cerca de 1,3 s a menos** quando o modelo interpreta a pergunta (medido numa RTX 3060 a 120 W): cada token da resposta dele é conferido sozinho contra a gramática, e o vocabulário inteiro só é conferido quando a gramática o recusa. A interpretação é a mesma.
+
+### Sem código de rede no binário
+
+Depois disso, o `cade sync lan` trouxe uma parte de volta, de propósito ([acima](#vários-computadores-124)).
+
+- **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.
+
+### Respostas que dependiam da máquina (#127)
+
+- **Corrigido:** o `ask` podia perder o evento certo por muito pouco, e achá-lo ou não conforme os modelos rodassem na GPU ou na CPU. Agora a mesma mensagem do Teams enviada duas vezes ocupa um lugar só entre as fontes; as palavras-chave também acham as palavras que começam por elas ("erro" acha "error" e "erros"); e uma pergunta que cita uma pessoa, uma pasta ou "print" também ordena pelas palavras do assunto. No conjunto de teste, o recall é 1,00 nas duas ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#em-outra-máquina-127)).
+- Sem migração do banco e sem `reindex`.
+
+### Rostos (#23)
+
+- **`sources.faces`** (desligado por padrão; o `cade init` pergunta) acha os rostos nos arquivos de imagem de `sources.directories`. Você diz de quem é um rosto, e o `ask` acha as fotos daquela pessoa: "em que fotos a Ana aparece?". Exige `sources.images`.
+- **Ninguém ganha nome sem você:** `cade faces name "Ana" foto.jpg` dá nome a um rosto, e o `cade faces review` mostra os parecidos, para você confirmar ou rejeitar. `cade faces show` e `similar` listam os rostos de uma foto e os mais próximos de um rosto.
+- **É dado biométrico de outras pessoas.** O [PRIVACY](PRIVACY.pt-BR.md#rostos) diz o que é guardado: a posição do rosto e 128 números, nunca uma imagem dele. Os números não chegam ao modelo de geração nem ao `cade export`.
+- **Apagar:** `cade faces forget` apaga todos os rostos. O `cade forget --person` agora também apaga os rostos confirmados daquela pessoa, mantém as fotos, e eles não voltam no próximo `ingest`. Um rosto sem nome continua guardado, e o comando avisa.
+- **Modelos novos, baixados à parte:** `go tool mage faceModels` baixa o YuNet (MIT) e o SFace (Apache-2.0), 39 MB juntos. Rodam na CPU em Go puro, sem biblioteca nova. O `cade doctor` os confere com os rostos ligados.
+- **Custo:** 0,2 s numa foto sem rosto e 0,6 s numa com seis, numa CPU de 6 núcleos ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#rostos)). O `ingest.max_face_images_per_run` (500) deixa as outras para as próximas execuções.
+- **Limites:** só arquivos de imagem, não imagens do Teams, vídeos ou páginas de PDF. Rostos pequenos numa foto de grupo podem escapar, e duas pessoas podem parecer iguais ao modelo.
+- O `go tool mage eval` não piorou: recall 1,00, MRR 0,86, rejeição 1,00 no conjunto de teste.
+- **Ao atualizar:** a migração 22 só cria tabelas vazias, sem cópia. Sem `reindex`: as fotos já guardadas são examinadas no próximo `ingest` com `sources.faces` ligado.
+
+### Vídeos (#60)
+
+- **`sources.video`** (desligado por padrão; o `cade init` pergunta) lê os arquivos mp4, m4v, mov, mkv e webm de `sources.directories`, então o `ask` acha um deles pelo que estava na tela ou por uma frase dita, e cita o instante: "reuniao.mp4, 3:15". Os quadros também dependem de `sources.images`, e a fala de `sources.audio`; ligar o outro depois completa os vídeos já guardados.
+- **Sem ffmpeg:** H.264, H.265, VP8, VP9 e AV1 são decodificados no binário, em Go puro. Em 6.148 quadros de 23 clipes, o resultado é idêntico ao do ffmpeg.
+- **Quais quadros:** um é olhado a cada 10 s, o que repete o anterior é descartado, e os que mais mudam são descritos, até `ingest.video_frames_per_minute` (2) e `ingest.max_frames_per_video` (60). Algo que fica na tela só por alguns segundos pode escapar.
+- **Custo:** uma hora de vídeo em 1080p leva cerca de 3,6 min numa RTX 3060 a 120 W e 46 min na CPU ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#vídeos)).
+- **Um arquivo ruim nunca para um `ingest`:** um vídeo corrompido, ou acima de `ingest.max_video_bytes` (8 GiB) ou `ingest.max_video_minutes` (180), fica só com o nome. O `ingest.max_videos_per_run` (5) deixa os outros para as próximas execuções. Um vídeo movido ou copiado reaproveita o que foi lido.
+- **`cade reindex --captions` e `--transcripts`** refazem os vídeos depois de uma troca de modelo; o **`cade forget`** remove as descrições e a transcrição. A [PRIVACY](PRIVACY.pt-BR.md#vídeos) diz o que é guardado: uma gravação de tela mostra tudo o que estava aberto.
+- O `go tool mage eval` não piorou: recall 1,00, MRR 0,86, rejeição 1,00 no conjunto de teste.
+- Sem modelo novo e sem migração do banco. Um vídeo guardado pelo nome é lido no próximo `ingest` com `sources.video` ligado.
+
+### Áudios (#59)
+
+- **`sources.audio`** (desligado por padrão; o `cade init` pergunta) transcreve os arquivos wav, mp3, flac, ogg, opus e m4a de `sources.directories` com um modelo local, então o `ask` acha um deles por uma frase dita e o cita: "reuniao.m4a, 12:40". O `ask --json` ganha `instant_seconds`. O instante é o começo de um trecho de até 30 s.
+- **Modelo novo, baixado à parte:** `go tool mage speechModels` baixa o Qwen3-ASR 1.7B (Apache-2.0, 2,5 GB), que roda no llama.cpp que o cade já tem. O `cade doctor` o confere com áudio ligado.
+- **Sem ffmpeg:** os decodificadores vão no binário.
+- **Qualidade e custo:** 4,9% das palavras erradas em português e 3,7% em inglês em fala lida e limpa; espere mais em reuniões com ruído. Um minuto de áudio leva 2,0 s na GPU e 25,6 s na CPU ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#áudios)).
+- **Um arquivo ruim nunca para um `ingest`:** um áudio corrompido, ou acima de `ingest.max_audio_bytes` (256 MiB) ou `ingest.max_audio_minutes` (180), fica só com o nome. O `ingest.max_audios_per_run` (20) deixa os outros para as próximas execuções.
+- **`cade reindex --transcripts`** transcreve de novo o que outro modelo escreveu; o **`cade forget`** remove as transcrições. A [PRIVACY](PRIVACY.pt-BR.md#áudios) diz o que é transcrito e onde fica: uma gravação guarda o que outras pessoas disseram.
+- **Corrigido:** uma pergunta sobre uma gravação ("which recording talks about…") podia ser lida como busca só no histórico do navegador ou no Teams.
+- O `go tool mage eval` não piorou: recall 1,00, MRR 0,85, rejeição 1,00 no conjunto de teste.
+- Sem migração do banco. Um áudio guardado pelo nome é transcrito no próximo `ingest` com `sources.audio` ligado.
+
+### PDFs (#108)
+
+- **`sources.pdfs`** (desligado por padrão; o `cade init` pergunta) lê o texto de cada página dos PDFs de `sources.directories`, e o `ask` acha um deles por uma frase e o cita: "relatorio.pdf, p. 12". O `ask --json` ganha `page`.
+- **Páginas escaneadas,** com `sources.images` também ligado, são achadas pelo que mostram: a imagem embutida na página vai para o modelo de visão, sob o mesmo limite por execução. Com as imagens desligadas elas esperam, e o modelo de visão nunca carrega.
+- **Um leitor próprio:** [spfdtextextractor](https://github.com/chipskein/spfdtextextractor), em Go puro sob a GPLv3 ou posterior, sem cgo e sem renderizador. Ele recuperou pelo menos 95% das palavras do `pdftotext` em 340 de 343 PDFs reais ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#pdfs)).
+- **Um arquivo ruim nunca para um `ingest`:** um PDF cifrado ou corrompido, ou acima de `ingest.max_pdf_bytes` ou `ingest.max_pdf_pages`, fica só com o nome. Escaneados em JBIG2 ou JPEG 2000 e páginas montadas em tiras ficam sem conteúdo, e o `reindex --captions` não descreve as páginas de novo.
+- **O `cade forget`** apaga o texto extraído e o que as páginas escaneadas mostravam; o PRIVACY diz o que é extraído.
+- **Custo:** 0,42 ms para ler uma página de texto; 1,28 s na GPU e 18,5 s na CPU por página escaneada. O `go tool mage eval` não muda: recall 1,00, MRR 0,84, rejeição 1,00 no conjunto de teste.
+- Sem migração do banco. Um PDF guardado só pelo nome é lido no próximo `ingest` com `sources.pdfs` ligado.
+
 ## v0.2.1 — 2026-10-11
 
 O cade roda além do Linux: FreeBSD a partir do código-fonte (CPU ou Vulkan), e arquivos de release experimentais para macOS em Apple Silicon e Windows x86-64, que ninguém no projeto pôde testar numa máquina de verdade.

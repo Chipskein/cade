@@ -41,7 +41,7 @@ func ResolveAppearing(ctx context.Context, store EventStore, scope EventFilter, 
 		if err != nil {
 			return scope, nil, err
 		}
-		if count == 0 || len(AppearingWords(name)) == 0 {
+		if count == 0 {
 			unknown = append(unknown, name)
 			continue
 		}

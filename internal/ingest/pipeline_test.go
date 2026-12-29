@@ -203,7 +203,7 @@ func TestReplaces(t *testing.T) {
 		{teamsVersion("a", "2"), teamsVersion("a", "1"), true},
 	}
 	for i, c := range cases {
-		if got := replaces(c.incoming, c.stored); got != c.expected {
+		if got := Replaces(c.incoming, c.stored); got != c.expected {
 			t.Errorf("case %d: expected %v, got %v", i, c.expected, got)
 		}
 	}
@@ -231,7 +231,7 @@ func TestReplacesWhenANewerSchemaReadsTheMessageDifferently(t *testing.T) {
 		{"stored without schema", schemaVersion("melhor", "2"), teamsVersion("pior", "100"), false},
 	}
 	for _, c := range cases {
-		if got := replaces(c.incoming, c.stored); got != c.expected {
+		if got := Replaces(c.incoming, c.stored); got != c.expected {
 			t.Errorf("%s: expected %v, got %v", c.name, c.expected, got)
 		}
 	}
@@ -262,7 +262,7 @@ func TestReplacesAnUnchangedImageOnlyWhenItsCaptionAdvances(t *testing.T) {
 		{event.CaptionNone, event.CaptionDescribed, false},
 	}
 	for _, c := range cases {
-		if got := replaces(imageVersion(c.incoming), imageVersion(c.stored)); got != c.expected {
+		if got := Replaces(imageVersion(c.incoming), imageVersion(c.stored)); got != c.expected {
 			t.Errorf("%q over stored %q: expected %v, got %v", c.incoming, c.stored, c.expected, got)
 		}
 	}
@@ -467,5 +467,13 @@ func TestRunAfterInterruptionStoresTheSameEventsAsAnUninterruptedRun(t *testing.
 	want, got := strings.Join(storedUIDs(uninterrupted), ","), strings.Join(storedUIDs(resumed), ",")
 	if got != want || report.Inserted != 3 || report.AlreadyStored != 2 {
 		t.Fatalf("expected %s after resuming (3 inserted, 2 already stored), got %s with %+v", want, got, report)
+	}
+}
+
+func TestRunErasesReplacedWordsOnceAtTheEnd(t *testing.T) {
+	store := testfakes.NewFakeEventStore()
+	_, err := newBatchingPipeline(store, 2).Run(context.Background(), fiveEvents(), nil)
+	if err != nil || store.WordErasures != 1 {
+		t.Fatalf("expected one erasure for the whole run, got %d (err %v)", store.WordErasures, err)
 	}
 }

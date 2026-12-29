@@ -10,6 +10,7 @@ import (
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/doctor"
 	"github.com/chipskein/cade/internal/ingestrun"
+	"github.com/chipskein/cade/internal/modeldaemon"
 )
 
 // runDoctor checks the models, SQLite, the database and the configured
@@ -24,21 +25,37 @@ func runDoctor(ctx context.Context, env commandEnv, args []string) error {
 	if err != nil {
 		return err
 	}
-	database, err := env.toolkit.InspectDatabase(ctx, cfg.DatabasePath)
+	database, encryption, err := env.inspectForDoctor(ctx, cfg.DatabasePath)
 	if err != nil {
 		return err
 	}
-	findings := doctor.Diagnose(env.toolkit.RootFS, env.configPath, cfg, database)
+	findings := doctor.Diagnose(env.toolkit.RootFS, env.configPath, cfg, database, encryption)
 	home, _ := env.toolkit.HomeDir()
 	renderFindings(env.stdout, findings, language, home)
 	if err := env.renderDatabaseCopies(cfg.DatabasePath); err != nil {
 		return err
 	}
+	env.renderDaemon(ctx, cfg)
+	env.renderSyncs(database.SyncedComputers)
 	unfinished, err := env.renderLastIngest()
 	if err != nil {
 		return err
 	}
 	return doctorVerdict(env.stdout, findings, language, unfinished)
+}
+
+// renderDaemon says whether an `ask` would find its models loaded (#109). Not
+// running is as fine as running, so it is never a problem.
+func (env commandEnv) renderDaemon(ctx context.Context, cfg config.Config) {
+	severity, summary := "—", env.language.pick("parado (`cade daemon start` deixa os modelos carregados)", "not running (`cade daemon start` keeps the models loaded)")
+	status, err := modeldaemon.ReadStatus(ctx, env.toolkit.Daemon.Endpoint)
+	if err == nil {
+		severity, summary = severityLabel(doctor.SeverityOK, env.language), env.daemonSummary(status)
+	}
+	fmt.Fprintf(env.stdout, "%-6s %-22s %s\n", severity, "daemon", summary)
+	if err == nil && !env.servesConfig(status, cfg) {
+		fmt.Fprintf(env.stdout, "%-29s → %s\n", "", env.staleDaemonAdvice())
+	}
 }
 
 // dayLength turns an age into days for the last ingestion's line.
@@ -108,7 +125,7 @@ func boolToCount(value bool) int {
 // what it means and how to fix it.
 func renderFindings(out io.Writer, findings []doctor.Finding, language Language, home string) {
 	for _, finding := range findings {
-		fmt.Fprintf(out, "%-6s %-22s %s\n", severityLabel(finding.Severity(), language), subjectLabel(finding, language), findingTarget(finding, home))
+		fmt.Fprintf(out, "%-6s %-22s %s\n", severityLabel(finding.Severity(), language), subjectLabel(finding, language), findingTarget(finding, home, language))
 		if finding.Problem != doctor.ProblemNone {
 			fmt.Fprintf(out, "%-29s → %s\n", "", problemText(finding, language))
 		}
@@ -116,11 +133,26 @@ func renderFindings(out io.Writer, findings []doctor.Finding, language Language,
 }
 
 // findingTarget is the checked path, or what was checked when no path.
-func findingTarget(finding doctor.Finding, home string) string {
-	if finding.Subject == doctor.SubjectKeywordSearch {
+func findingTarget(finding doctor.Finding, home string, language Language) string {
+	switch finding.Subject {
+	case doctor.SubjectKeywordSearch:
 		return "SQLite FTS5"
+	case doctor.SubjectEncryption:
+		return encryptionTarget(finding.Encryption, language)
 	}
 	return config.ContractHome(finding.Path, home)
+}
+
+// encryptionTarget says whether the database is encrypted and where its
+// key is (#111).
+func encryptionTarget(encryption doctor.Encryption, language Language) string {
+	switch {
+	case !encryption.Encrypted:
+		return language.pick("texto puro (`cade encrypt` cifra)", "plain text (`cade encrypt` encrypts it)")
+	case encryption.KeyLocation != "":
+		return fmt.Sprintf(language.pick("cifrado; chave em %s", "encrypted; key in %s"), encryption.KeyLocation)
+	}
+	return language.pick("cifrado", "encrypted")
 }
 
 var (
@@ -156,8 +188,13 @@ func subjectLabel(finding doctor.Finding, language Language) string {
 		doctor.SubjectEmbeddingModel:  language.pick("modelo de embedding", "embedding model"),
 		doctor.SubjectGenerationModel: language.pick("modelo de geração", "generation model"),
 		doctor.SubjectVisionProjector: language.pick("projetor de visão", "vision projector"),
+		doctor.SubjectSpeechModel:     language.pick("modelo de fala", "speech model"),
+		doctor.SubjectSpeechProjector: language.pick("projetor de áudio", "audio projector"),
+		doctor.SubjectFaceDetector:    language.pick("detector de rostos", "face detector"),
+		doctor.SubjectFaceRecognizer:  language.pick("modelo de rostos", "face model"),
 		doctor.SubjectKeywordSearch:   language.pick("busca por palavras", "keyword search"),
 		doctor.SubjectDatabase:        language.pick("banco", "database"),
+		doctor.SubjectEncryption:      language.pick("criptografia", "encryption"),
 	}
 	if finding.Subject != doctor.SubjectSource {
 		return labels[finding.Subject]

@@ -12,17 +12,23 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/chipskein/cade/internal/audiofile"
 	"github.com/chipskein/cade/internal/buildinfo"
 	"github.com/chipskein/cade/internal/config"
+	"github.com/chipskein/cade/internal/dbkey"
+	"github.com/chipskein/cade/internal/faceindex"
 	"github.com/chipskein/cade/internal/idbmap"
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/ingest"
 	"github.com/chipskein/cade/internal/ingestrun"
 	"github.com/chipskein/cade/internal/llm"
 	"github.com/chipskein/cade/internal/pacing"
+	"github.com/chipskein/cade/internal/pdffile"
 	"github.com/chipskein/cade/internal/procctl"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/timeline"
+	"github.com/chipskein/cade/internal/transcription"
+	"github.com/chipskein/cade/internal/videofile"
 	"github.com/chipskein/cade/internal/webstore"
 )
 
@@ -40,6 +46,13 @@ type ClosableGenerator interface {
 	Close() error
 }
 
+// LoadedGenerator is a generator this process holds. The daemon empties its
+// prompt between two asks (#109).
+type LoadedGenerator interface {
+	ClosableGenerator
+	ForgetPrompt()
+}
+
 // Toolkit supplies every external dependency a command may need. Models
 // are loaded lazily, so `timeline` never pays for them.
 type Toolkit struct {
@@ -48,9 +61,29 @@ type Toolkit struct {
 	WriteConfig       func(path string, cfg config.Config) error
 	// OpenStore migrates the database if needed; backupCreated hears where
 	// a migration saved the copy.
-	OpenStore func(ctx context.Context, path string, backupCreated func(backupPath string)) (storage.EventStore, error)
+	// key opens an encrypted database (#111); nil opens a plain one.
+	OpenStore func(ctx context.Context, path string, key []byte, backupCreated func(backupPath string)) (storage.EventStore, error)
 	// InspectDatabase reads the database without migrating it (doctor).
-	InspectDatabase func(ctx context.Context, path string) (storage.DatabaseState, error)
+	InspectDatabase func(ctx context.Context, path string, key []byte) (storage.DatabaseState, error)
+	// DatabaseEncrypted reads the database's header: only an encrypted
+	// one needs its key looked for (#111).
+	DatabaseEncrypted func(path string) (bool, error)
+	// DatabaseKeys is where the key of the encrypted database at path is
+	// looked for; prompt asks for a typed passphrase.
+	DatabaseKeys func(ctx context.Context, databasePath, prompt string) dbkey.Search
+	// KeyVault is the system's store for the key of the database at path,
+	// which `encrypt` fills and `decrypt` empties; nil where there is none
+	// and the key is a passphrase.
+	KeyVault func(ctx context.Context, databasePath string) dbkey.KeyVault
+	// ReplaceDatabaseKey rewrites the database under newKey (nil: plain
+	// text) after copying it to backup.
+	ReplaceDatabaseKey func(ctx context.Context, path string, oldKey, newKey []byte, backup string) error
+	// PassphraseTerminal asks for a new passphrase without echoing it.
+	PassphraseTerminal dbkey.PassphraseTerminal
+	// Random generates the database key (crypto/rand.Reader).
+	Random io.Reader
+	// Getenv reads CADE_DB_PASSPHRASE for `encrypt` (os.Getenv).
+	Getenv func(string) string
 	// RootFS is the user's filesystem under rootfs names, where init looks for
 	// sources and doctor checks the configured paths.
 	RootFS  fs.FS
@@ -60,7 +93,7 @@ type Toolkit struct {
 	// Build is what this binary was built from (`cade version`).
 	Build         buildinfo.Info
 	LoadEmbedder  func(settings config.EmbeddingConfig, logger *slog.Logger) (ClosableEmbedder, error)
-	LoadGenerator func(settings config.ModelConfig, logger *slog.Logger) (ClosableGenerator, error)
+	LoadGenerator func(settings config.ModelConfig, logger *slog.Logger) (LoadedGenerator, error)
 	// LoadImageDescriber loads the generation model with its vision
 	// projector; only `ingest` with images on calls it.
 	LoadImageDescriber func(generation config.ModelConfig, vision config.VisionConfig, logger *slog.Logger) (imagecaption.ClosableDescriber, error)
@@ -74,9 +107,21 @@ type Toolkit struct {
 	// show from the browser's cache, by address, for the first stage of
 	// `ingest` to describe (#24).
 	TeamsPictures func(ctx context.Context, indexedDBDir string) (map[string][]byte, error)
-	// Sources builds the collectors; the file and Teams sources read
-	// captions, which the first stage of `ingest` fills.
-	Sources func(cfg config.Config, captions ingest.ImageCaptions) []ingest.SourceSpec
+	// PDFReader opens the PDFs of the file source (#108).
+	PDFReader pdffile.Reader
+	// AudioReader opens the audios of the file source (#59).
+	AudioReader audiofile.Reader
+	// VideoReader opens the videos of the file source (#60).
+	VideoReader videofile.Reader
+	// LoadFaceFinder loads the two face models; only `ingest` with faces on
+	// calls it (#23).
+	LoadFaceFinder func(settings config.FacesConfig) (faceindex.Finder, error)
+	// LoadTranscriber loads the speech model; only `ingest` with audio on and
+	// `reindex --transcripts` call it.
+	LoadTranscriber func(settings config.AudioConfig, logger *slog.Logger) (transcription.ClosableTranscriber, error)
+	// Sources builds the collectors; the file and Teams sources take from
+	// readings what the first stages of `ingest` put there.
+	Sources func(cfg config.Config, readings ingest.FileReadings) []ingest.SourceSpec
 	// StoreReaders build the readers of the browser storages schemas map:
 	// discovery finds which one a location holds, checks read the kind a
 	// schema names. The request cache readers only read the URLs of
@@ -100,6 +145,10 @@ type Toolkit struct {
 	Now       func() time.Time
 	// IngestRuns follows, stops and detaches `ingest` runs.
 	IngestRuns IngestRunTools
+	// Daemon keeps the models loaded between asks.
+	Daemon DaemonTools
+	// Sync reaches the user's other computers; no other command uses it.
+	Sync SyncTools
 }
 
 // DetachedIngestVariable is set in the environment of the process that
@@ -212,6 +261,11 @@ func subcommands() map[string]subcommand {
 		"tasks":        runTasks,
 		"reindex":      runReindex,
 		"compact":      runCompact,
+		"encrypt":      runEncrypt,
+		"decrypt":      runDecrypt,
+		daemonCommand:  runDaemon,
+		facesCommand:   runFaces,
+		syncCommand:    runSync,
 		"version":      runVersion,
 	}
 }

@@ -22,12 +22,46 @@ func imageOwner(sha256 string) storage.EntityKey {
 
 // representImage stores the description and visible text of a described
 // image event; an image described again without visible text loses the
-// old one. Its entities are already linked.
+// old one. Its entities are already linked. A stored event read back, as sync
+// receives it, has no text, and so nothing to write.
 func representImage(ctx context.Context, tx *sql.Tx, ev event.Event) error {
+	if err := representListedImages(ctx, tx, ev); err != nil {
+		return err
+	}
 	image := ev.Image()
-	if image.SHA256 == "" || image.Status != event.CaptionDescribed {
+	if image.SHA256 == "" || image.Status != event.CaptionDescribed || image.Description == "" {
 		return nil
 	}
+	return representDescribed(ctx, tx, image)
+}
+
+// representListedImages stores the scanned pages of a PDF (#108) and the
+// pictures of a video (#60) as any described image; a stored event read back
+// has no text, and so nothing to write.
+func representListedImages(ctx context.Context, tx *sql.Tx, ev event.Event) error {
+	for _, image := range listedImages(ev) {
+		if image.Description == "" {
+			continue
+		}
+		if err := representDescribed(ctx, tx, image); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func listedImages(ev event.Event) []event.Image {
+	var images []event.Image
+	for _, page := range ev.PDFPageImages() {
+		images = append(images, page.Image)
+	}
+	for _, frame := range ev.Video().Frames {
+		images = append(images, frame.Image)
+	}
+	return images
+}
+
+func representDescribed(ctx context.Context, tx *sql.Tx, image event.Image) error {
 	owner := imageOwner(image.SHA256)
 	if _, err := saveRepresentation(ctx, tx, owner, imageText(image, representation.KindDescription, image.Description)); err != nil {
 		return err

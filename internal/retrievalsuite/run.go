@@ -50,6 +50,9 @@ func ingestCorpus(ctx context.Context, deps Dependencies, suite Suite, generator
 	if _, err := pipeline.Run(ctx, corpusCollector{events: suite.events()}, nil); err != nil {
 		return nil, fmt.Errorf("ingest corpus of %d events: %w", len(suite.events()), err)
 	}
+	if err := namePeople(ctx, deps.Store, suite.Events); err != nil {
+		return nil, err
+	}
 	return rag.NewAnswerer(rag.Dependencies{Store: deps.Store, Embedder: deps.Embedder, Generator: generator,
 		Now: func() time.Time { return suite.Now }, Logger: deps.Logger}, deps.Settings), nil
 }

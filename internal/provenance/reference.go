@@ -36,7 +36,7 @@ func locator(ev event.Event) string {
 	case ev.Source == event.SourceBrowser && ev.Visit().URL != "":
 		return ev.Visit().URL
 	case ev.Source == event.SourceFile && ev.File().Path != "":
-		return ev.File().Path
+		return ev.FilePlace()
 	case ev.Source == event.SourceTeams && ev.Message().MessageID != "":
 		return teamsMessageLink(ev.Message().ConversationID, ev.Message().MessageID)
 	}

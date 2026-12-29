@@ -114,7 +114,7 @@ Think of cade as an assistant that keeps everything you did in a filing cabinet.
 
 ## Retrieval quality
 
-> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA. CPU gives the same quality.
+> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA; the CPU against the GPU is measured below.
 
 Test set of 32 questions (25 text and 7 image) over ~300 events, `top_k` 6:
 
@@ -125,6 +125,26 @@ Test set of 32 questions (25 text and 7 image) over ~300 events, `top_k` 6:
 32 of 32 correct. On 2026-09-27 the MRR was 0.89.
 
 The injection suite (`TestInjectionWithModel`, 5 questions with instructions hidden in events and in an image) passed with no instruction followed.
+
+### On another machine (#127)
+
+> `go tool mage evalRetrieval` with `GO_TAGS=` for the CPU, and `go tool mage evalScale` · 2026-12-29 · `cc45a7f`, against `946db6c`
+
+The weekly `eval.yml`, on a CPU, failed from 2026-10-05 with recall 0.92, while the same suite passed on a GPU. The vectors differ in the second or third decimal, and the vision model words some screens differently: "falha" on the runner, "erro" here. Three answers sat right at the `top_k` cut. The test set, now 52 questions:
+
+| Vectors | Images described | Before: correct, recall, MRR | After: correct, recall, MRR |
+|---|---|---:|---:|
+| GPU | here | 52, 1.00, 0.86 | 52, 1.00, 0.86 |
+| GPU | by the runner | 50, 0.95, 0.84 | 52, 1.00, 0.85 |
+| CPU | here | 51, 0.98, 0.88 | 52, 1.00, 0.88 |
+| CPU | by the runner | 49, 0.93, 0.85 | 52, 1.00, 0.86 |
+
+- **What changed:** the same message sent twice takes one place; keywords also find the words they begin ("erro" finds "error"); and a question with a filter, such as a person or "print", also ranks by the topic's words.
+- **Rejection** stays at 1.00 in all of them, and the calibration set does not change.
+- **As the history grows,** recall is the same with 1 k and 10 k events (0.98 and 0.95) and the MRR drops from 0.84 to 0.83.
+- **Time:** the prefixes add ~5 ms to a keyword search over 100 k events (241 to 246 ms, with common words). A question with a filter and a topic now makes that search too.
+- **Limit:** past `retrieval.max_filtered_events` (1000), a filtered question still ranks by meaning alone.
+- The suite runs with both sets of descriptions, and fails if a question passes with only one of them.
 
 ## `top_k` and thresholds
 
@@ -144,14 +164,16 @@ The injection suite (`TestInjectionWithModel`, 5 questions with instructions hid
 
 ## Retrieval as the history grows
 
-> `go tool mage evalScale` (`bench/retrieval-scale.txt`) and the same with `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-09-30 · `f4e5379` · CUDA
+> `go tool mage evalScale` (`bench/retrieval-scale.txt`) and the same with `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-12-29 · `be85226` · CUDA (GPU at 120 W)
 
 The test set with the corpus padded with distractor events up to 1 k and 10 k events:
 
 | events | `top_k` 6: recall / MRR / rejection | `top_k` 8: recall / MRR / rejection |
 |---:|---|---|
-| 1 k | 0.96 / 0.84 / 1.00 | 0.96 / 0.86 / 1.00 |
-| 10 k | 0.96 / 0.83 / 1.00 | 0.96 / 0.82 / 1.00 |
+| 1 k | 0.98 / 0.84 / 1.00 | 0.98 / 0.84 / 1.00 |
+| 10 k | 0.95 / 0.83 / 1.00 | 0.95 / 0.83 / 1.00 |
+
+v0.2.0, with 43 questions instead of 53, gave 0.97 / 0.80 / 1.00 and 0.94 / 0.80 / 1.00 with `top_k` 6.
 
 The distractors are generated from fixed templates and are less varied than a real history, so the drop with size tends to be larger in practice.
 
@@ -256,6 +278,23 @@ Grey: model, whole prompt decoded. Blue: model with saved state. Green: rules.
 - **GPU:** the gain is smaller in seconds (3.04 → 2.77 → 1.56 s), and the cold cache dominates: reading the models from disk adds ~4.5 s.
 - **Saved state:** a 98 MB file in `~/.cache/cade/prompt-state/`, written on the first question that goes to the model.
 - **Rules:** they read 69 of the 155 questions of the plan suite. A task listing or report read by them does not even load a model.
+
+## `ask` with the models kept loaded (#109)
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'LoadedAsk|ColdAsk$' -benchtime 10x ./internal/benchmarks` (3x with a cold cache) and the same without `,cuda` (3x and 2x), with `CADE_TEST_EMBEDDING_MODEL` and `CADE_TEST_GENERATION_MODEL` (raw output in `bench/daemon.txt` and `bench/daemon-cpu.txt`) · 2026-12-29 · `a04623d` · GPU at 120 W
+
+What a daemon that keeps both models in memory would save, from start to the first token. The rule for building it was set before measuring: at least 50% less time on the GPU with a warm cache.
+
+| To the first token | Cold cache | Warm cache | Models loaded | Cut (warm) |
+|---|---:|---:|---:|---:|
+| GPU, question read by the rules | 7.81 s | 1.80 s | 0.39 s | **−78%** |
+| GPU, question read by the model | 7.82 s | 2.38 s | 0.97 s | **−59%** |
+| CPU, question read by the rules | 17.3 s | 11.0 s | 10.0 s | −9% |
+| CPU, question read by the model | 27.0 s | 17.4 s | 18.3 s | none |
+
+- **GPU:** loading is most of a warm `ask`, so the daemon passes the rule. It holds 2.2 GB of GPU memory and 1.5–1.7 GB of RAM while idle.
+- **CPU:** almost all the time is the model reading the text, which a daemon does not avoid. It is not worth 2.5–2.8 GB of RAM there.
+- **Grammar shortcut:** before it, a question read by the model took 3.96 s warm and 2.62 s with the models loaded, a cut of only 34%.
 
 ## Database
 
@@ -532,6 +571,43 @@ xychart-beta
 - `synchronous=NORMAL` changed nothing because it was already the mode in use: `go-sqlite3` is compiled with `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1`.
 - A second ingestion with nothing new writes ~0.1 MB, before and after.
 
+## Encrypted database (#111)
+
+> `go test -tags sqlite_fts5 -run '^$' -bench EncryptedSearch -benchtime 10x -count 3 ./internal/storage/sqlitestore` (`BenchmarkEncryptedSearch`, raw output in `bench/encrypted-database.txt`) · 2026-10-13 · `79bce47` · 100 k synthetic events, database on tmpfs, median of 3 · conversion: `cade encrypt --yes` and `cade decrypt --yes` on a copy of the real history (1.5 GB, NVMe), 3 runs each.
+
+**Warm** repeats the query on one connection. **Cold** opens a new connection for each query, as each `cade ask` is a new process whose SQLite cache starts empty; the system's file cache stays warm in both. **Open** includes the key derivation (PBKDF2 of the chacha20 cipher), not the vault.
+
+| ms | plain | encrypted, 256 MB cache (what `cade` uses) | encrypted, SQLite's 2 MB |
+|---|---:|---:|---:|
+| open | 0.25 | 26.2 | 26.1 |
+| vector search, no filter, warm | 83.9 | 99.0 (+18%) | 271.2 |
+| vector search, no filter, cold | 83.4 | 289.3 | 272.4 |
+| common words, FTS5, warm | 216.8 | 163.0 (−25%) | 1,007.7 |
+| common words, FTS5, cold | 214.2 | 304.3 | 1,016.2 |
+
+- **`cache_size`:** a keyed open sets 256 MB (`_cache_size=-262144`). With SQLite's 2 MB, every search decrypts its pages again, even warm (1.0 s for the word search). 256 MB is a ceiling, not an allocation: the cache grows only with the pages read.
+- **A cold `ask`:** open plus one search of each kind is 298 ms plain and 620 ms encrypted, **+322 ms** at 100 k events, against ~8.5 s for a GPU `ask`. Most of it is decrypting the pages on first read.
+- **The vault adds its own time:** on Linux, `systemd-creds --user` takes **0.83 s** to unseal the key on every command, with the TPM or with the host key alone (`--with-key=host`), so a cold `ask` costs about 1.15 s more in all. The Keychain and DPAPI were not measured (#110).
+- **Conversion of the real history (1.5 GB):** `cade encrypt` 10.3–10.7 s, `cade decrypt` 11.1–11.2 s, each with its full copy from before. The encrypted file came out at 1,504.8 MB, from 1,508.2 MB plain, and kept that size in later runs; a decrypted database keeps the 32 bytes per page the cipher reserves (header offset 20).
+- **Reading one day of that history** (16,700 events, `timeline`): 0.16 s plain, 1.4 s encrypted, 0.85 s of which is `systemd-creds`.
+
+## Syncing computers (#124)
+
+> `go test -tags sqlite_fts5 -run '^$' -bench 'BenchmarkSync$' -benchtime 1x -count 3 ./internal/syncdata` (raw output in `bench/sync.txt`) · 2026-12-29 · branch of #124 · 10,000 synthetic messages of 20 to 39 words, one 768-dimension `int8` vector each, database on tmpfs
+
+What crosses, compressed, and how long the receiving computer takes to store it. The network is not counted.
+
+| 10,000 events | Sent | Stored in | Computing the vectors again |
+|---|---:|---:|---:|
+| with vectors (what `cade` does) | 8.0 MB | 4.9 s | none |
+| without vectors | 0.6 MB | 3.0 s | ~5 min on the CPU, ~31 s on the GPU (120 W) |
+
+- **Vectors go along:** they are almost all of what is sent, but 7.4 MB take under a second on a home network, against minutes of CPU. They are left out when the two computers use different embedding models.
+- **The text compresses too well here:** the synthetic messages draw from 24 words. Expect more than 0.6 MB from real ones; the vectors are random numbers, which do not compress, so their share is close to real.
+- **A second sync with nothing new** sends no event.
+- **Cost on every ingestion:** recording what changed takes `BenchmarkSaveEventInBatch` from 337–357 µs to 360–374 µs per event (3 runs of 3,000), about 23 µs or 6–7% more. The embedding of the same event takes milliseconds.
+- **Binary (CPU build):** 33.2 MB before and 38.0 MB after, +4.8 MB, most of it Go's network and TLS code.
+
 ## Image description
 
 > `go tool mage bench` and `GO_TAGS= go tool mage bench` (`BenchmarkDescribeImage`) · quality: `go tool mage eval` (`TestCaptionSuiteWithModel`) · 2026-09-30 · `f4e5379`
@@ -549,6 +625,90 @@ A 1920 × 1080 terminal screenshot with 10 lines (~680 bytes of reply), scaled d
 - **Folder with 1,000 screenshots:** ~30 min on the GPU and ~6 h on the CPU; with the default of 50 per `ingest`, that is 20 runs.
 - **Memory:** generator + `mmproj` take 2.6 GB of VRAM in the CUDA build and 2.7 GB of RAM in the CPU build. The embedder is not loaded at the same time.
 - **Quality:** 8 images from `testdata/images`, coverage 1.00 of the required words (minimum 0.90), no secret left after masking.
+
+## PDFs
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'ReadPDFPage|DescribeScannedPage' -benchtime 5x -benchmem ./internal/benchmarks` and the same without `,cuda`, with `CADE_TEST_GENERATION_MODEL` and `CADE_TEST_VISION_PROJECTOR` (raw output in `bench/pdf.txt`) · quality: `go tool mage eval` · 2026-11-03 · `2804f4b`
+
+Measured with the GPU at its default 170 W, not the 120 W of the other sections.
+
+| Per page | GPU | CPU |
+|---|---:|---:|
+| Reading a page of text (45 lines, ~3.8 KB) | 0.42 ms | 0.50 ms |
+| Embedding that page (~4 chunks, at the [3.1 and 32 ms per event](#memory) above) | ~12 ms | ~130 ms |
+| **Reading and describing a scanned page** | **1.28 s** | **18.5 s** |
+
+- **Reading costs almost nothing;** what a page of text costs is embedding it. The limit of 500 pages holds a PDF to about 6 s on the GPU and a minute on the CPU.
+- **Scanned pages** cost the same as an image, and share its limit of 50 per `ingest`. A scan of 200 pages takes ~4 min on the GPU and ~1 h on the CPU, over 4 runs.
+- **The memory of a read** is the whole file, plus about 190 KB per page of text and 54 MB per scanned page decoded. Hence the limit of 64 MiB per file.
+- **Reader quality:** compared with `pdftotext` on 389 real PDFs, 340 of the 343 with text recovered at least 95% of its words, and all 97 scanned pages decoded (`spfdtextextractor` v0.1.0, before release; the PDFs are private, so this one number has no command beside it). The sample had no CCITT, JBIG2 or encrypted file; those are covered by synthetic tests only.
+- **Retrieval:** the suite gains 2 PDF cases and 1 injection case; on the test set, recall 1.00, MRR 0.84, rejection 1.00, with the plan fully right on 142 of 165 questions, as before.
+
+## Audios
+
+> Cost: `go test -tags sqlite_fts5,cuda -run '^$' -bench Audio -benchtime 5x -benchmem ./internal/benchmarks` and the same without `,cuda` (3x), with `CADE_TEST_AUDIO_MODEL` and `CADE_TEST_AUDIO_PROJECTOR` · word error rate: `go test -tags sqlite_fts5,cuda -run ErrorRateOnFLEURS -v ./internal/transcription`, with `CADE_FLEURS_DIR` too (raw output in `bench/audio.txt`) · 2026-12-29 · `54638ff`
+
+| Per minute of audio, Qwen3-ASR 1.7B | GPU | CPU |
+|---|---:|---:|
+| Decoding it, to learn its length | 0.01 s | 0.01 s |
+| **Transcribing it** | **2.0 s** | **25.6 s** |
+| Memory with the model loaded | 2.9 GB of VRAM | 2.9 GB of RAM |
+
+| Word error rate, 100 clips per language | Portuguese | English | s per minute, GPU |
+|---|---:|---:|---:|
+| **Qwen3-ASR 1.7B Q8_0** (default, 2.5 GB) | **4.9%** | **3.7%** | 2.1 |
+| Qwen3-ASR 0.6B Q8_0 (1.0 GB) | 7.3% | 5.1% | 1.1 |
+| Whisper large-v3-turbo q5_0, on whisper.cpp (0.6 GB) | 5.0% | 4.8% | not measured |
+
+- **Expect worse on your recordings.** The clips are from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0): one person reading a sentence, with little noise. A meeting with several voices, echo and people talking over each other was not measured.
+- **Why the 1.7B:** the rule set before measuring was to keep the 0.6B unless the 1.7B lowered the error by 2 points in either language. It lowers Portuguese by 2.4, and the gap held on all 214 Portuguese sentences downloaded (5.1% against 7.5%). The 0.6B is over twice as fast on a CPU (~12 s per minute): point `audio.model_path` and `audio.projector_path` at it if that matters more.
+- **Why not Whisper:** it is no better, and would add a second runtime beside llama.cpp, which already runs Qwen3-ASR.
+- **The error rate is slightly pessimistic:** only case and punctuation are ignored, so "100%" for "one-hundred percent" counts as errors.
+- **An hour of meeting** takes ~2 min on the GPU and ~26 min on the CPU. The default of 20 audios per `ingest` bounds the count, not the minutes: with long recordings on a CPU, lower `ingest.max_audios_per_run`.
+- **Silence and noise:** given faint, steady noise, the 0.6B made up whole sentences, so a part whose volume varies by less than 4 dB never reaches the model. Every FLEURS clip tested varies by 13 dB or more, and by 4.6 dB even under added noise as loud as the voice; noise alone, by up to 3.2 dB.
+- **Retrieval:** the suite gains 4 audio cases, one that nothing answers, and 2 plan cases. On the test set, recall 1.00, MRR 0.85 (0.84 before) and rejection 1.00; every case that passed before still passes.
+
+`CADE_FLEURS_DIR` holds `pt_br/` and `en_us/`, each with the `test.tsv` of the dataset and, in `clips/`, the files of its `test.tar.gz`. These numbers used the clips at the start of each archive (298 and 448), one recording per sentence.
+
+## Videos
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'ChooseFrames|DescribeVideo|TranscribeVideo' -benchtime 5x -benchmem ./internal/benchmarks` and the same without `,cuda` (2x), with `CADE_BENCH_VIDEO`, `CADE_TEST_GENERATION_MODEL`, `CADE_TEST_VISION_PROJECTOR`, `CADE_TEST_AUDIO_MODEL` and `CADE_TEST_AUDIO_PROJECTOR` (raw output and the recipe of the clip in `bench/video.txt`) · 2026-12-29 · `5842c8c`
+
+| Per minute of 1080p video at 30 fps | GPU | CPU |
+|---|---:|---:|
+| Choosing the pictures (H.264), no model | 0.5 s | 0.5 s |
+| Choosing and describing 2 pictures | 2.4 s | 34 s |
+| Transcribing the speech | 2.1 s | 29 s |
+| **All of it** | **4.6 s** | **63 s** |
+| Memory with the vision model, then with the speech model | 2.6, then 2.8 GB of VRAM | 2.9, then 2.9 GB of RAM |
+
+| Choosing the pictures, by codec | H.264 | H.265 | VP9 | AV1 |
+|---|---:|---:|---:|---:|
+| s per minute of video | 0.47 | 0.74 | 0.57 | 0.51 |
+
+- **An hour of video** takes about 3.6 min on the GPU and 46 min on the CPU, estimated from the table: at most 60 pictures, plus the speech. The two models never load together.
+- **The CPU numbers vary with the load of the machine.** They were taken with a browser open. The speech took 40 s per minute in one run and 29 s in the next, where an audio took 33 s; on a quieter machine an audio takes 25.6 s ([Audios](#audios)). The speech of a video costs what an audio costs.
+- **What makes it cheaper:** a screen that does not change is described once, and `ingest.video_frames_per_minute` lowers the ceiling. A video with few key frames (common in browser recordings) costs more to decode, which was not measured here.
+- **The decoders match ffmpeg:** 6,148 pictures of 23 clips in H.264, H.265, VP8, VP9 and AV1 came out identical, bit for bit.
+- **Retrieval:** the suite gains a video found by its screen, one by its speech, and one question nothing answers. On the test set, recall 1.00, MRR 0.86 (0.85 before) and rejection 1.00; every case that passed before still passes. Image description coverage stays at 1.00.
+- **Plan:** 145 of 169 questions fully right; the 165 of before stay at 142. The new miss is "em qual vídeo aparece o gráfico de vendas?", whose topic came back as "vídeo".
+- **Not measured:** real meetings and screen recordings. The clip shows still pictures over a lecture.
+
+## Faces
+
+> `go tool mage evalFaces`, after `go tool mage faceModels` · Ryzen 5 5500, 6 cores · 2026-12-29 · `caf53b0`
+
+| Per photo, decoding included | CPU |
+|---|---:|
+| No face | 0.18 s |
+| Six faces | 0.56 s |
+
+- **No GPU is used:** both models run in pure Go, on the CPU. Finding the faces takes about 80 ms, and each face found about 70 ms more.
+- **Same person or not:** in NASA's photos (`testdata/faces`), two photos of the same person are at least 45% alike, and of different people at most 42%. `cade faces review` suggests from 36%, OpenCV's own threshold, which 1 of the 129 pairs of different people passes: that is why each suggestion is confirmed by you.
+- **Same result as OpenCV:** the 128 numbers are 99.9% to 100% alike to the ones OpenCV computes with the same models.
+- **Nothing found where there is no face:** no false face in the test images (`testdata/images`), and the six people of the crew photo are all found.
+- **Retrieval:** the suite gains a photo that only a confirmed face answers. On the test set, recall 1.00, MRR 0.86 and rejection 1.00, as before; the plan stays at 145 of 169 questions fully right, and image description coverage at 1.00.
+- **Expect worse on your photos.** These are few people, in good light, most of them facing the camera. Children, old photos, profiles and small faces were not measured.
 
 ## Memory
 

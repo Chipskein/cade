@@ -39,3 +39,18 @@ type Representation struct {
 	Revision int
 	Content  string
 }
+
+// Supersedes says which of two texts of the same kind for the same thing stays
+// when two computers derived it: the later revision; between equals, always
+// the same one, whichever arrives first.
+//
+//	incoming.Supersedes(stored)
+func (r Representation) Supersedes(stored Representation) bool {
+	if r.Revision != stored.Revision {
+		return r.Revision > stored.Revision
+	}
+	if r.Model != stored.Model {
+		return r.Model > stored.Model
+	}
+	return r.Content > stored.Content
+}

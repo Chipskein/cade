@@ -1,0 +1,21 @@
+# cade ask with both models kept loaded (#109) — 2026-12-29, commit a04623d, RTX 3060 at 120 W
+# GPU use by the desktop: before: 43 %, 61.53, 597 MiB, 120.00 W; after: 14 %, 70.97, 577 MiB, 120.00 W
+## CUDA: go test -tags sqlite_fts5,cuda -run '^$' -bench 'LoadedAsk|ColdAsk$/page=warm/planner=(rules|model\+state)' -benchtime 10x ./internal/benchmarks, then -run '^$' -bench 'ColdAsk$/page=cold/planner=(rules|model\+state)' -benchtime 3x
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/benchmarks
+cpu: AMD Ryzen 5 5500                               
+BenchmarkLoadedAsk/planner=model+state-12         	      10	 965267859 ns/op	      2162 gpu_MB	      1483 rss_MB
+BenchmarkLoadedAsk/planner=rules-12               	      10	 394655837 ns/op	      2162 gpu_MB	      1691 rss_MB
+BenchmarkColdAsk/page=warm/planner=model+state-12 	      10	2382454853 ns/op
+BenchmarkColdAsk/page=warm/planner=rules-12       	      10	1797064264 ns/op
+PASS
+ok  	github.com/chipskein/cade/internal/benchmarks	66.377s
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/benchmarks
+cpu: AMD Ryzen 5 5500                               
+BenchmarkColdAsk/page=cold/planner=model+state-12         	       3	7817184041 ns/op
+BenchmarkColdAsk/page=cold/planner=rules-12               	       3	7813130019 ns/op
+PASS
+ok  	github.com/chipskein/cade/internal/benchmarks	52.771s

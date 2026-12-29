@@ -73,7 +73,7 @@ func describeEvent(ev event.Event) string {
 	case event.SourceBrowser:
 		return describeVisit(ev.Visit())
 	case event.SourceFile:
-		return ev.File().Path
+		return ev.FilePlace()
 	case event.SourceTeams:
 		return clipLine(ev.Headline()) + describeConversation(ev.Message())
 	}
@@ -157,7 +157,7 @@ func renderEvidenceLine(out io.Writer, number int, hit storage.ScoredEvent, loca
 // renderImagePreview shows a cited image under its citation; a nil preview
 // (output not a terminal) or an empty one leaves the citation unchanged.
 func renderImagePreview(out io.Writer, ev event.Event, preview ImagePreviewer) {
-	if preview == nil || ev.Source != event.SourceFile {
+	if preview == nil || ev.Source != event.SourceFile || ev.IsFromElsewhere() {
 		return
 	}
 	if art := preview(ev.File().Path); art != "" {

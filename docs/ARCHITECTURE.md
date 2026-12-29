@@ -16,6 +16,7 @@ Como o código está organizado e qual componente chama qual, no estado da v0.0.
 - [Busca de evidências (`rag.Answerer.Retrieve`)](#busca-de-evidências-raganswererretrieve)
 - [`cade timeline` e `cade tasks`](#cade-timeline-e-cade-tasks)
 - [`cade reindex`](#cade-reindex)
+- [`cade sync`](#cade-sync)
 - [Banco](#banco)
 
 ---
@@ -89,13 +90,33 @@ flowchart TD
         idbdiscovery["idbdiscovery<br/>schema pelo modelo local"]
         imagecaption["imagecaption<br/>descrição de imagens (fase 19)"]
         imagefile["imagefile<br/>png, jpeg, webp → RGB"]
+        pdfplan["ingest/pdfplan<br/>lê os PDFs antes do coletor (#108)"]
+        pdffile["pdffile<br/>páginas e escaneados, sobre<br/>spfdtextextractor (#108)"]
+        audioplan["ingest/audioplan<br/>transcreve antes do coletor (#59)"]
+        transcription["transcription<br/>trechos, silêncio e fala (#59)"]
+        audiofile["audiofile<br/>wav, mp3, flac, ogg, m4a → PCM (#59)"]
+        videoplan["ingest/videoplan<br/>quadros e fala antes do coletor (#60)"]
+        framesample["framesample<br/>escolhe os quadros que mudam (#60)"]
+        videofile["videofile<br/>mp4, mkv, webm → quadros e som (#60)"]
+        faceindex["faceindex<br/>rostos das fotos já gravadas (#23)"]
+        face["face<br/>YuNet e SFace: rostos e vetores (#23)"]
+        onnxgraph["onnxgraph<br/>executor de ONNX em Go puro (#23)"]
         ingestrun["ingestrun<br/>estado e trava do ingest (#41)"]
         pacing["pacing<br/>descanso dos modelos (#41)"]
+        modeldaemon["modeldaemon<br/>modelos carregados entre<br/>perguntas (#109)"]
+    end
+
+    subgraph troca["Troca entre computadores (#124)"]
+        syncsession["syncsession<br/>a conversa dos dois lados<br/>e o pacote"]
+        syncdata["syncdata<br/>registros, envio e junção"]
+        sshlink["sshlink<br/>pelo ssh do sistema"]
+        lanlink["lanlink<br/>rede local: TLS e pareamento,<br/>o único pacote com rede"]
+        syncpackage["syncpackage<br/>arquivo cifrado"]
     end
 
     subgraph portas["Interfaces do núcleo"]
-        llm["llm<br/>Embedder, Generator,<br/>StructuredGenerator, ImageDescriber"]
-        storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex"]
+        llm["llm<br/>Embedder, Generator,<br/>StructuredGenerator, ImageDescriber,<br/>Transcriber"]
+        storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex, AudioTranscriptIndex,<br/>VideoIndex, FaceIndex"]
         event["event<br/>Event"]
     end
 
@@ -104,6 +125,7 @@ flowchart TD
         sqlitestore["storage/sqlitestore<br/>(SQLite, sqlite-vec, FTS5)"]
         imagepreview["imagepreview<br/>prévia de imagem citada<br/>(programa chafa, opcional)"]
         procctl["procctl<br/>processo fora do terminal,<br/>parada e prioridade (#41)"]
+        localsocket["localsocket<br/>socket unix ou named pipe,<br/>sem o pacote net (#109)"]
     end
 
     main --> cli
@@ -113,6 +135,7 @@ flowchart TD
     main --> config
     main --> imagepreview
     main --> procctl
+    main --> localsocket
 
     cli --> doctor
     cli --> discovery
@@ -125,6 +148,16 @@ flowchart TD
     cli --> provenance
     cli --> ingestrun
     cli --> pacing
+    cli --> modeldaemon
+    modeldaemon --> llm
+    modeldaemon --> localsocket
+    cli --> syncsession
+    cli --> sshlink
+    cli --> lanlink
+    cli --> syncpackage
+    syncsession --> syncdata
+    syncdata --> storage
+    syncdata --> ingest
     cli --> idbdiscovery
     idbdiscovery --> idbmap
     idbdiscovery --> webstore
@@ -153,6 +186,25 @@ flowchart TD
     ingest --> storage
     imagecaption --> sources
     imagecaption --> imagefile
+    pdfplan --> pdffile
+    pdfplan --> sources
+    cli --> audioplan
+    audioplan --> sources
+    audioplan --> transcription
+    transcription --> audiofile
+    cli --> videoplan
+    videoplan --> sources
+    videoplan --> framesample
+    videoplan --> videofile
+    videoplan --> imagecaption
+    videoplan --> transcription
+    videofile --> audiofile
+    cli --> faceindex
+    faceindex --> face
+    faceindex --> storage
+    face --> onnxgraph
+    face --> imagefile
+    transcription --> llm
     imagecaption --> llm
     imagecaption --> storage
     pacing --> llm
@@ -202,6 +254,30 @@ flowchart LR
 Um `ingest` abre o banco, carrega só o modelo de embedding e passa cada coletor pelo mesmo `ingest.Pipeline`. Os coletores não sabem de banco nem de vetores: só emitem `event.Event`.
 
 Com `sources.images` ligado e alvos da fonte `file`, uma primeira etapa (fase 19) descreve as imagens antes de o embedder carregar. O `imagecaption.Planner` percorre as pastas com o mesmo `filesource.Walk` do coletor, e o resultado (`ingest.ImageCaptions`, caminho → `event.Image`) vai para o coletor de arquivos, que usa a descrição como texto do evento. Daí em diante é o pipeline de sempre: máscara de segredos, pedaços, vetores, `chunks_fts`.
+
+Com `sources.pdfs` ligado, o `pdfplan.Planner` faz o mesmo com os PDFs (#108): pula os já lidos nessa versão e entrega ao coletor o texto de cada um, com as páginas separadas por `chunking.PageSeparator`. O `chunking.Split` não deixa um pedaço atravessar páginas, e a página da citação sai da contagem dos separadores antes do pedaço, então sobrevive ao `reindex` e dispensa migração. Com `sources.images` também ligado, a imagem de cada página escaneada passa pelo `imagecaption.Planner` da mesma etapa, com o mesmo modelo e o mesmo limite por execução; ela vira uma entidade `Image` com o papel `page-image`, não `shows`, para uma pergunta sobre imagens não devolver um contrato.
+
+Com `sources.audio` ligado, a etapa seguinte é a dos áudios (#59), depois de o modelo de visão ser liberado e antes de o embedder carregar. O `audioplan.Planner` pula o que já está transcrito nessa versão e reaproveita pelo SHA-256; o resto passa pelo `transcription.Listener`:
+
+- **Primeiro a duração.** O arquivo inteiro é decodificado sem o modelo: o que não decodifica ou passa do limite fica `unreadable`, sem confiar no que o cabeçalho diz. Só depois o modelo carrega, uma vez por execução.
+- **Trechos de até 30 s,** o que o codificador de áudio lê de uma vez, cortados no ponto mais silencioso dos últimos 10 s. O modelo não devolve instantes, então o instante citado é o começo do trecho, até 30 s antes da frase.
+- **Silêncio e ruído não chegam ao modelo,** que inventa frases para eles. O que separa os dois é a variação do volume, não o volume: há voz gravada abaixo de −80 dBFS.
+- **Os trechos usam o separador das páginas de um PDF** (`chunking.PageSeparator`), então `chunking.Split`, a citação e o `reindex` funcionam sem migração; o metadado `audio_part_starts_ms` guarda o começo de cada um.
+- **Decodificadores:** wav, mp3 e flac pelo miniaudio que o llama.cpp já traz (`audiofile/miniaudio`, cgo), ogg por `pion/opus` e `jfreymuth/oggvorbis`, m4a por um leitor próprio de MP4 e `gen2brain/aac`. Um pânico deles num arquivo malformado vira erro daquele arquivo.
+
+Com `sources.video` ligado, os vídeos (#60) entram nas duas etapas: os quadros enquanto o modelo de visão está carregado (exige `sources.images`), a fala enquanto o de fala está (exige `sources.audio`). O `videoplan.Planner` guarda o que cada etapa leu, então um vídeo pode ganhar a segunda trilha numa execução posterior sem refazer a primeira:
+
+- **Decodificação em Go puro,** com os módulos `gen2brain/demux`, `h264`, `h265`, `vpx` e `gav1d`; o porquê e as licenças estão no [LICENSING](LICENSING.pt-BR.md). O arquivo é lido por partes. Um pânico ou uma trava num arquivo malformado custa só aquele arquivo (`videofile/guard.go`).
+- **Um quadro a cada 10 s,** sempre que dá um quadro-chave, que decodifica sozinho. Entre dois a mais de 30 s um do outro, os do meio são decodificados em sequência, até metade da duração do vídeo em tempo de decodificação.
+- **`framesample` descarta o quadro igual ao anterior** (menos de 2% de uma grade de 64×36 mudou) e, acima do orçamento, o que menos difere do vizinho. O limiar está calibrado em `difference_test.go`.
+- **O texto do evento** intercala quadros e fala na ordem do vídeo, com o separador de páginas; `video_part_starts_ms` guarda o começo de cada parte, e a citação lê dali.
+- **Um vídeo inalterado só é regravado se ganhar uma trilha sem perder a outra** (`ingest/video_advance.go`).
+
+Com `sources.faces` ligado, os rostos (#23) são uma etapa à parte, depois que os eventos foram gravados e o modelo de embedding saiu da memória. O `faceindex.Scanner` percorre as fotos do banco ainda não examinadas, então as ingeridas antes de ligar a opção entram sem `reindex`:
+
+- **Executor de ONNX próprio (`onnxgraph`):** o llama.cpp não lê ONNX, e os dois modelos usam só umas quinze operações. Uma operação desconhecida é erro ao carregar.
+- **A foto é posta em pé antes** (orientação EXIF, `imagefile.DecodeUpright`), porque o detector não acha um rosto deitado. As descrições não usam isso.
+- **O arquivo só vale se o SHA-256 ainda for o da `Image`;** uma foto trocada espera ser reingerida.
 
 ```mermaid
 sequenceDiagram
@@ -333,7 +409,7 @@ sequenceDiagram
     F->>ST: finished · interrupted (SIGTERM, SIGHUP, Ctrl-C) · failed
 ```
 
-O processo filho é um `cade ingest` comum com `config.WithBackgroundLimits()` (threads, `gpu_layers`, imagens por execução de `ingest.background`) e com o embedder e o descritor de imagens embrulhados em `pacing.PacedEmbedder` e `pacing.PacedDescriber`. `--gentle` faz o mesmo no próprio terminal. `status` lê o estado e confere se o pid ainda existe (o `doctor` mostra a mesma data); `pause` manda SIGSTOP e grava `paused`, já que o processo congelado não grava nada; `stop` manda SIGTERM e SIGCONT, que cancelam o contexto como o Ctrl-C mesmo numa execução pausada; `resume` manda SIGCONT a uma pausada ou roda de novo os argumentos gravados, no mesmo modo, e a deduplicação (RF1.5) pula o que já foi gravado.
+O processo filho é um `cade ingest` comum com `config.WithBackgroundLimits()` (threads, `gpu_layers`, imagens por execução de `ingest.background`) e com o embedder e o descritor de imagens embrulhados em `pacing.PacedEmbedder` e `pacing.PacedDescriber` (e o modelo de fala em `pacing.PacedTranscriber`). `--gentle` faz o mesmo no próprio terminal. `status` lê o estado e confere se o pid ainda existe (o `doctor` mostra a mesma data); `pause` manda SIGSTOP e grava `paused`, já que o processo congelado não grava nada; `stop` manda SIGTERM e SIGCONT, que cancelam o contexto como o Ctrl-C mesmo numa execução pausada; `resume` manda SIGCONT a uma pausada ou roda de novo os argumentos gravados, no mesmo modo, e a deduplicação (RF1.5) pula o que já foi gravado.
 
 ---
 
@@ -409,7 +485,7 @@ flowchart TD
     related -->|sim| widen["widenByRelations<br/>pessoa → Reachable(1)<br/>→ eventos das entidades"]
     related -->|não| many
     widen --> many{"mais que<br/>max_filtered_events?"}
-    many -->|não| rankAmong["rankAmong<br/>EventsMatching + distância<br/>de cada pedaço"]
+    many -->|não| rankAmong["rankAmong<br/>EventsMatching + distância de cada pedaço,<br/>fundida com as palavras do assunto (withKeywords)"]
     many -->|sim| searchAmong["searchAmong<br/>busca vetorial restrita"]
     rankAmong --> topk1["top_k<br/>(com grafo: uma por imagem,<br/>foldSharedImages)"]
     searchAmong --> topk1
@@ -422,7 +498,7 @@ flowchart TD
         lex["searchLexical<br/>palavras da pergunta"]
         vec["searchDistinct<br/>SearchSimilar (sqlite-vec)"]
         fuse["fuseRankings<br/>reciprocal rank fusion"]
-        repeats["collapseRepeats<br/>visitas repetidas = 1 fonte"]
+        repeats["collapseRepeats<br/>visitas ou mensagens repetidas = 1 fonte"]
         lex --> fuse
         vec --> fuse
         fuse --> repeats
@@ -447,6 +523,19 @@ Uma pergunta sem esses campos não passa por nada disso.
 Depois disso, `generate` monta o prompt (`rag/prompt.go`): eventos que dão ordens ao assistente são marcados como não confiáveis e vão sem o texto (`rag/injection.go`), e mensagens sem conteúdo ("ok", "valeu") já ficaram de fora (`rag/chatter.go`).
 
 ---
+
+### Com o `cade daemon` (#109)
+
+O daemon serve **modelos, não perguntas**: o `ask` continua abrindo o banco, buscando e imprimindo, e só `Embed`, `Generate` e `GenerateStructured` atravessam o socket. Por isso o daemon nunca vê o banco nem a chave dele, e o `--json` sai do mesmo código.
+
+- **Onde entra:** no primeiro modelo de que o `ask` precisa, `askModels.borrowModels` tenta um `modeldaemon.Session`, que implementa as mesmas interfaces do `llm`. Sem daemon, ou com um que responderia diferente, o `ask` carrega os próprios modelos.
+- **`modeldaemon.Identity`:** versão do cade, caminho, tamanho, data e configuração dos dois modelos. O daemon só atende um `ask` com a identidade igual à dele.
+- **Protocolo:** uma mensagem JSON por linha, e uma conexão por `ask`. Os textos vão em base64, porque uma string JSON trocaria UTF-8 inválido. Fechar a conexão (Ctrl-C) cancela a geração.
+- **Uma pergunta por vez:** a seguinte espera, porque o gerador tem uma memória só. Ao fim de cada uma, `ForgetPrompt` a esvazia, e a próxima começa como num processo novo.
+- **`localsocket`:** chama o sistema direto (`golang.org/x/sys`), porque só o `lanlink` pode importar o pacote `net`; o `TestOnlyTheLocalLinkHasNetworkCode` confere isso. No unix é um socket `600` numa pasta `700`; no Windows, um named pipe cujo dono e único usuário permitido é quem o criou.
+- **Trava:** `ingestrun.FileLock` com `ForDaemon` garante um daemon só, e é o que permite remover o socket que um processo morto deixou.
+
+Para comparar as respostas com e sem o daemon, faça as duas perguntas no mesmo minuto: o prompt leva a data e a hora.
 
 ## `cade timeline` e `cade tasks`
 
@@ -473,7 +562,7 @@ flowchart LR
 
 ## `cade reindex`
 
-Reaproveita o `ingest.Pipeline` sem coletor: só refaz os vetores. Com `--captions`, descreve de novo as imagens cuja descrição veio de outro modelo ou versão do prompt, em lotes de `ingest.max_images_per_run`: em cada lote, o `imagecaption.Recaptioner` descreve com o modelo de visão, que é liberado antes de o embedder carregar para `Pipeline.ReplaceStored` gravar o texto novo (com a máscara).
+Reaproveita o `ingest.Pipeline` sem coletor: só refaz os vetores. Com `--captions`, descreve de novo as imagens cuja descrição veio de outro modelo ou versão do prompt, em lotes de `ingest.max_images_per_run`: em cada lote, o `imagecaption.Recaptioner` descreve com o modelo de visão, que é liberado antes de o embedder carregar para `Pipeline.ReplaceStored` gravar o texto novo (com a máscara). `--transcripts` faz o mesmo com os áudios (`audioplan.TranscribeAgain`), em lotes de `ingest.max_audios_per_run`. Os vídeos vêm depois, em cada um, com a trilha daquele modelo relida e a outra mantida (`videoplan.Planner.Again`), em lotes de `ingest.max_videos_per_run`; todos dividem o laço de lotes (`reindex_batches.go`).
 
 ```mermaid
 sequenceDiagram
@@ -497,6 +586,33 @@ sequenceDiagram
 
 ---
 
+## `cade sync`
+
+Os três caminhos usam a mesma conversa (`syncsession`) sobre um `io.ReadWriter`: o processo do `ssh`, uma conexão TLS da rede local ou, num sentido só, um arquivo. O formato é JSON Lines comprimido em zstd (`syncdata`).
+
+```mermaid
+sequenceDiagram
+    participant A as quem chama
+    participant B as quem responde
+
+    A->>B: Hello (versão, id, nome, modelo de embedding)
+    B->>A: Hello
+    A->>B: até onde já tenho de cada fonte sua
+    B->>A: esquecidos e eventos que faltam, em lotes
+    Note over A: cada lote e a posição dele<br/>na mesma transação
+    B->>A: até onde já tenho de cada fonte sua
+    A->>B: esquecidos e eventos que faltam, em lotes
+```
+
+- **O que mudou:** triggers em `events` dão um número novo a cada evento gravado ou alterado (`event_changes`), então nenhuma escrita escapa, venha de onde vier. O `forget` e os rostos têm as suas listas (`forget_changes`, `face_changes`, `forgotten_faces`). Quem recebe guarda até que número já viu de cada fonte de cada computador (`sync_cursors`), e o que veio de um computador não volta para ele.
+- **Arquivos:** o UID de um arquivo daqui não muda. Fora daqui, ele é identificado pelo computador de origem mais o UID de lá (`files_elsewhere`), e por isso o mesmo caminho em dois computadores são dois eventos, mesmo quando a cópia passa por um terceiro.
+- **Conflito (`syncdata/merge.go`):** num arquivo, vale a última palavra do computador dele. No resto, decide a regra da ingestão (`ingest.Replaces`) e, no empate, o próprio texto. Nada depende de quem chegou primeiro, então todos os computadores terminam iguais em qualquer ordem de troca.
+- **Rede:** o `lanlink` é o único pacote do cade que pode importar `net` e `crypto/tls`, e só o `cade sync lan` o usa. Dois testes guardam isso: um lê os imports do binário dos quatro sistemas (`cmd/cade/network_test.go`), o outro roda os demais comandos com uma rede falsa (`TestNoOtherCommandUsesTheNetwork`).
+- **Pareamento:** cada banco tem uma chave ed25519. O código de 80 bits não é enviado: ele autentica um HMAC sobre o material exportado daquela conexão TLS, então quem estiver no meio, com outra conexão de cada lado, não consegue reaproveitá-lo.
+- **Trava:** a troca segura a mesma `ingestrun.Lock` do `ingest`.
+
+---
+
 ## Banco
 
 Um arquivo SQLite (`~/.local/share/cade/cade.db`), com as extensões sqlite-vec e FTS5. As migrações ficam em `internal/storage/sqlitestore/migrations.go` e estão listadas no [CHANGELOG](../CHANGELOG.pt-BR.md#migrações).
@@ -514,9 +630,19 @@ flowchart LR
     relations["relationships<br/>origem, relação, destino,<br/>evento de onde saiu"]
     reps["representations<br/>modalidade, tipo, modelo,<br/>revisão, conteúdo"]
     repvec["representation_vectors<br/>(sqlite-vec, int8)<br/>tipo"]
+    scans["face_scans<br/>fotos já examinadas,<br/>modelo"]
+    faces["faces<br/>posição, confiança,<br/>modelo, vetor"]
+    verdicts["face_verdicts<br/>rosto, pessoa,<br/>confirmado ou rejeitado"]
     files["file_modifications<br/>versões anteriores<br/>(data, tamanho)"]
     settings["store_settings<br/>embedding_model,<br/>embedding_dimensions"]
 
+    changes["event_changes,<br/>forget_changes, face_changes<br/>o que mudou, em ordem (#124)"]
+    elsewhere["files_elsewhere<br/>computador e UID de origem"]
+    computers["sync_computers, sync_cursors<br/>outros computadores e<br/>até onde foi cada troca"]
+
+    events --> changes
+    events --> elsewhere
+    changes -.-> computers
     events -->|"fonte + content_hash"| chunks
     chunks --> vec
     chunks --> fts
@@ -527,14 +653,18 @@ flowchart LR
     entities --> relations
     events --> relations
     entities --> reps --> repvec
+    entities --> scans --> faces --> verdicts
+    entities --> verdicts
 ```
 
 - **Pedaços por texto (#67):** eventos com o mesmo texto e a mesma fonte dividem um conjunto de `chunks`, vetores e entradas no `chunks_fts`; o evento chega a ele pelo `content_hash`. O conjunto é gravado com o primeiro evento do texto e apagado com o último (`releaseText` em `chunks.go`).
+- **Palavras apagadas:** `chunks_fts` e `event_identifiers_fts` não guardam o texto (contentless), então um `DELETE` só grava uma marca e as palavras ficam nos blocos do índice, fora do alcance do `secure_delete` e do `VACUUM`. O `compact` do store (`forget`, retenção, `compact`, `reindex`) junta os segmentos com `optimize` antes do `VACUUM`; o fim de cada ingestão faz o mesmo só no índice que tem marcas (`EraseReplacedWords`). As opções `secure-delete` e `rebuild` do FTS5 recusam esse tipo de tabela (`keyword_erasure.go`).
 - **Filtros na busca vetorial (CA9.1):** a fonte é uma coluna do vec0. A data não pode ser, porque os eventos de um texto podem estar anos distantes: o vec0 guarda a primeira e a última data deles (`first_at`, `last_at`), o KNN fica com os textos cujo intervalo cruza o período, e os eventos decidem. Se menos de k textos têm evento no período, o k aumenta até o limite do sqlite-vec (`search.go`). Cada texto achado vira um resultado por evento dele que passa nos filtros.
 - **Identificadores por evento:** o hash de um commit e o caminho de um arquivo ficam no `event_identifiers_fts`, por evento; a busca por palavras junta os dois índices pelo BM25.
 - **Entidades (#20):** o que vários eventos citam, uma linha por tipo e chave: uma pessoa pela `listing.NameKey` (as mesmas entradas do `event_people`, sem o título da conversa), um arquivo pelo caminho. `entity.RefsOf(ev)` deriva as entidades do evento; o `SaveEvent`, o `UpdateEvent` e a migração 15 usam a mesma função, então um banco migrado fica igual a um novo, e os coletores não sabem das entidades. O `forget` e uma edição apagam a entidade que fica sem evento (`entities.go`); `storage.EntityIndex` lê os dois sentidos. Uma entidade não tem datas: elas vêm dos eventos.
 - **Relações (#21):** `entity.RelationsOf(ev)` deriva as relações que o evento afirma entre as entidades dele; hoje, o autor de um commit `changed` cada arquivo do commit (o caminho do arquivo é o do repositório mais o do commit, o mesmo `File` da fonte de arquivos). Uma relação é única por origem, relação, destino e evento; a `confidence` fica NULL quando a fonte a afirma. Apagar o evento ou uma das entidades apaga a relação (`ON DELETE CASCADE`). `storage.RelationIndex` lista as relações de saída e de entrada e percorre vários saltos nos dois sentidos com uma CTE recursiva, até `MaxRelationHops` (3).
-- **Representações (#22):** o que um modelo derivou de uma entidade, uma por modalidade e tipo (`internal/representation`), com o modelo e a revisão que a escreveram. Hoje a descrição e o texto visível de uma imagem são representações da entidade `Image` (chave = SHA-256): o store as grava a partir de `event.Image()` ao gravar e editar o evento e guarda o evento sem elas (`event.WithoutImageText`); o texto do evento continua com a descrição, então a busca não muda. `DescribedImage` (reuso pelo hash) e `OutdatedImages` (`reindex --captions`) leem as representações, então o `imagecaption` não sabe da tabela. O vetor de uma representação fica em `representation_vectors` (vec0, criada pelo primeiro vetor, com a dimensão dele); triggers o apagam junto com a representação ou quando o conteúdo muda, porque o vec0 não tem chave estrangeira. `storage.RepresentationIndex` grava, lista e busca por vetor.
+- **Representações (#22):** o que um modelo derivou de uma entidade, uma por modalidade e tipo (`internal/representation`), com o modelo e a revisão que a escreveram. Hoje a descrição e o texto visível de uma imagem são representações da entidade `Image` (chave = SHA-256): o store as grava a partir de `event.Image()` ao gravar e editar o evento e guarda o evento sem elas (`event.WithoutImageText`); o texto do evento continua com a descrição, então a busca não muda. `DescribedImage` (reuso pelo hash) e `OutdatedImages` (`reindex --captions`) leem as representações, então o `imagecaption` não sabe da tabela. A transcrição de um áudio segue o mesmo caminho (#59): entidade `Audio` pelo SHA-256, papel `plays`, `event.WithoutTranscript`, `TranscribedAudio` e `OutdatedAudios`. Um vídeo (#60) usa as duas: os quadros descritos são entidades `Image` com o papel `video-frame`, a fala é a entidade `Audio` com o hash do arquivo, e a entidade `Video` (papel `records`) só serve para achar uma cópia pelo hash (`storage.VideoIndex`). O vetor de uma representação fica em `representation_vectors` (vec0, criada pelo primeiro vetor, com a dimensão dele); triggers o apagam junto com a representação ou quando o conteúdo muda, porque o vec0 não tem chave estrangeira. `storage.RepresentationIndex` grava, lista e busca por vetor.
+- **Rostos (#23):** as três tabelas saem em cascata com a entidade `Image`. O `face_scans` registra também a foto sem rosto e a que teve um rosto esquecido, e é por isso que ele não volta. Um rosto confirmado liga a `Person` a cada evento que mostra a foto (papel `appears`, relação `appears_in`); esses vínculos são refeitos a partir de `face_verdicts` quando o evento é regravado. A semelhança é o `vec_distance_cosine` sobre a tabela comum, sem índice vec0, que guardaria números apagados até o `compact`.
 - **Imagens fora de arquivos (#24):** uma mensagem do Teams guarda os endereços das imagens (`image_urls`); com imagens ligadas, o `ingest teams` lê os bytes do cache HTTP do perfil (`chromiumcache.ResponseBodies`), o `imagecaption.Planner.PlanImageBytes` os descreve pelo endereço, e a primeira imagem vira a `event.Image` da mensagem, que mostra a `Image` como um arquivo. Uma foto do WhatsApp só tem o nome do anexo: o store a liga (`shows`) à `Image` do arquivo de imagem guardado cujo caminho termina nesse nome, seja qual for gravado primeiro (`attachment_links.go`, migração 19).
 - **Nome lido do e-mail (#24):** com `ingest.names_from_email`, o pipeline grava em cada commit o `author_alias` (`listing.NameFromEmail`); o índice de pessoas e as entidades o tratam como autor, e o `ingest git` acerta os commits guardados quando a opção muda.
 - **Vizinhos no tempo (#21):** sem tabela. `timeline --around` e o `ask` leem os eventos da janela com `EventsBetween` (`timeline/around.go`, `rag/neighbors.go`).

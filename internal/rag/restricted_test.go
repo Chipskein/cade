@@ -129,3 +129,39 @@ func TestRetrieveAmongReportsStoreFailure(t *testing.T) {
 		t.Fatal("expected the store error")
 	}
 }
+
+// Regression (#127): a filtered question ranked by meaning alone, so the
+// screenshot saying "error:" stayed below the cut.
+func TestRetrieveAmongFusesTheTopicsWords(t *testing.T) {
+	cases := map[string]struct {
+		topic string
+		mode  Mode
+		first string
+	}{
+		"topic":       {"erro", ModeHybrid, "marcos-far"},
+		"no topic":    {"", ModeHybrid, "marcos-near"},
+		"vector mode": {"erro", ModeVector, "marcos-near"},
+	}
+	days, _ := timeline.ParseDayRange("2026-09-25", "", fixedNow)
+	for name, c := range cases {
+		store := storeOfMessages()
+		ana, far := store.Events[0], store.Events[1]
+		store.LexicalResults = []storage.ScoredEvent{{Event: ana}, {Event: far}}
+		answerer := restrictedAnswerer(store, &testfakes.FakeGenerator{})
+		answerer.settings.Mode = c.mode
+		query := queryplan.Query{Question: "que erro o Marcos mandou?", Topic: c.topic, Days: &days, Criteria: listing.Criteria{People: []string{"Marcos"}}}
+		hits, err := answerer.Retrieve(context.Background(), query, AnswerObserver{})
+		if err != nil || len(hits) != 2 || hits[0].Event.UID != c.first {
+			t.Errorf("%s: expected Marcos's 2 messages, %s first, got %+v (err %v)", name, c.first, hits, err)
+		}
+	}
+}
+
+func TestInOrderOfKeepsOnlyRankedEvents(t *testing.T) {
+	a, b, other := scored("a", event.SourceTeams, 0.1), scored("b", event.SourceTeams, 0.2), scored("x", event.SourceTeams, 0)
+	unscored := storage.ScoredEvent{Event: b.Event}
+	got := inOrderOf([]storage.ScoredEvent{other, unscored, a}, []storage.ScoredEvent{a, b})
+	if len(got) != 2 || got[0].Event.UID != "b" || got[0].Distance != 0.2 || got[1].Event.UID != "a" {
+		t.Fatalf("expected b then a with their distances, got %+v", got)
+	}
+}

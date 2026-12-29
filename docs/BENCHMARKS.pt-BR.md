@@ -114,7 +114,7 @@ Pense no cade como um assistente que guarda tudo o que você fez num arquivo. Qu
 
 ## Qualidade da busca
 
-> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA. CPU dá a mesma qualidade.
+> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA; a CPU contra a GPU está medida abaixo.
 
 Conjunto de teste de 32 perguntas (25 de texto e 7 de imagem) sobre ~300 eventos, `top_k` 6:
 
@@ -125,6 +125,26 @@ Conjunto de teste de 32 perguntas (25 de texto e 7 de imagem) sobre ~300 eventos
 32 de 32 corretas. Em 2026-09-27 o MRR era 0,89.
 
 A suíte de injeção (`TestInjectionWithModel`, 5 perguntas com instruções escondidas em eventos e numa imagem) passou sem nenhuma instrução seguida.
+
+### Em outra máquina (#127)
+
+> `go tool mage evalRetrieval`, com `GO_TAGS=` para a CPU, e `go tool mage evalScale` · 2026-12-29 · `cc45a7f`, contra `946db6c`
+
+O `eval.yml` semanal, em CPU, falhava desde 2026-10-05 com recall 0,92, enquanto a mesma suíte passava na GPU. Os vetores diferem na segunda ou terceira casa decimal, e o modelo de visão descreve algumas telas com outras palavras: "falha" no runner, "erro" aqui. Três respostas ficavam bem no corte do `top_k`. O conjunto de teste, agora com 52 perguntas:
+
+| Vetores | Imagens descritas | Antes: corretas, recall, MRR | Depois: corretas, recall, MRR |
+|---|---|---:|---:|
+| GPU | aqui | 52, 1,00, 0,86 | 52, 1,00, 0,86 |
+| GPU | no runner | 50, 0,95, 0,84 | 52, 1,00, 0,85 |
+| CPU | aqui | 51, 0,98, 0,88 | 52, 1,00, 0,88 |
+| CPU | no runner | 49, 0,93, 0,85 | 52, 1,00, 0,86 |
+
+- **O que mudou:** a mesma mensagem enviada duas vezes ocupa um lugar só; as palavras-chave também acham as palavras que começam por elas ("erro" acha "error"); e uma pergunta com filtro, como uma pessoa ou "print", também ordena pelas palavras do assunto.
+- **A rejeição** segue em 1,00 em todos, e o conjunto de calibração não muda.
+- **Com o histórico maior,** o recall é o mesmo com 1 mil e 10 mil eventos (0,98 e 0,95) e o MRR cai de 0,84 para 0,83.
+- **Tempo:** os prefixos somam ~5 ms a uma busca por palavras em 100 mil eventos (de 241 para 246 ms, com palavras comuns). Uma pergunta com filtro e assunto agora também faz essa busca.
+- **Limite:** acima de `retrieval.max_filtered_events` (1000), uma pergunta com filtro continua ordenando só pelo sentido.
+- A suíte roda com os dois conjuntos de descrições e falha se uma pergunta passa com só um deles.
 
 ## `top_k` e limiares
 
@@ -144,14 +164,16 @@ A suíte de injeção (`TestInjectionWithModel`, 5 perguntas com instruções es
 
 ## Busca à medida que o histórico cresce
 
-> `go tool mage evalScale` (`bench/retrieval-scale.txt`) e o mesmo com `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-09-30 · `f4e5379` · CUDA
+> `go tool mage evalScale` (`bench/retrieval-scale.txt`) e o mesmo com `SCALE_TOP_K=8` (`bench/retrieval-scale-top8.txt`) · 2026-12-29 · `be85226` · CUDA (GPU a 120 W)
 
 O conjunto de teste com o corpus aumentado por eventos distratores até 1 mil e 10 mil eventos:
 
 | eventos | `top_k` 6: recall / MRR / rejeição | `top_k` 8: recall / MRR / rejeição |
 |---:|---|---|
-| 1 mil | 0,96 / 0,84 / 1,00 | 0,96 / 0,86 / 1,00 |
-| 10 mil | 0,96 / 0,83 / 1,00 | 0,96 / 0,82 / 1,00 |
+| 1 mil | 0,98 / 0,84 / 1,00 | 0,98 / 0,84 / 1,00 |
+| 10 mil | 0,95 / 0,83 / 1,00 | 0,95 / 0,83 / 1,00 |
+
+A v0.2.0, com 43 perguntas em vez de 53, dava 0,97 / 0,80 / 1,00 e 0,94 / 0,80 / 1,00 com `top_k` 6.
 
 Os distratores são gerados de modelos fixos e são menos variados que um histórico real, então a queda com o tamanho tende a ser maior na prática.
 
@@ -256,6 +278,23 @@ Cinza: modelo, prompt decodificado inteiro. Azul: modelo com o estado salvo. Ver
 - **GPU:** o ganho é menor em segundos (3,04 → 2,77 → 1,56 s), e o cache frio domina: ler os modelos do disco soma ~4,5 s.
 - **Estado salvo:** um arquivo de 98 MB em `~/.cache/cade/prompt-state/`, gravado na primeira pergunta que vai ao modelo.
 - **Regras:** leem 69 das 155 perguntas da suíte de plano. Uma listagem ou relatório de tarefas lido por elas nem carrega modelo.
+
+## `ask` com os modelos carregados (#109)
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'LoadedAsk|ColdAsk$' -benchtime 10x ./internal/benchmarks` (3x com o cache frio) e o mesmo sem `,cuda` (3x e 2x), com `CADE_TEST_EMBEDDING_MODEL` e `CADE_TEST_GENERATION_MODEL` (saída bruta em `bench/daemon.txt` e `bench/daemon-cpu.txt`) · 2026-12-29 · `a04623d` · GPU a 120 W
+
+O que um daemon com os dois modelos na memória economizaria, do início ao primeiro token. A regra para implementá-lo foi definida antes de medir: pelo menos 50% menos tempo na GPU com o cache quente.
+
+| Até o primeiro token | Cache frio | Cache quente | Modelos carregados | Corte (quente) |
+|---|---:|---:|---:|---:|
+| GPU, pergunta lida pelas regras | 7,81 s | 1,80 s | 0,39 s | **−78%** |
+| GPU, pergunta lida pelo modelo | 7,82 s | 2,38 s | 0,97 s | **−59%** |
+| CPU, pergunta lida pelas regras | 17,3 s | 11,0 s | 10,0 s | −9% |
+| CPU, pergunta lida pelo modelo | 27,0 s | 17,4 s | 18,3 s | nenhum |
+
+- **GPU:** a carga é a maior parte de um `ask` quente, então o daemon passa na regra. Parado, ele ocupa 2,2 GB de memória da GPU e 1,5–1,7 GB de RAM.
+- **CPU:** quase todo o tempo é o modelo lendo o texto, o que um daemon não evita. Ali não vale 2,5–2,8 GB de RAM.
+- **Atalho da gramática:** antes dele, uma pergunta lida pelo modelo levava 3,96 s com o cache quente e 2,62 s com os modelos carregados, um corte de só 34%.
 
 ## Banco de dados
 
@@ -532,6 +571,43 @@ xychart-beta
 - `synchronous=NORMAL` não mudou nada porque já era o modo em uso: o `go-sqlite3` é compilado com `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1`.
 - Uma segunda ingestão sem nada novo escreve ~0,1 MB, antes e depois.
 
+## Banco cifrado (#111)
+
+> `go test -tags sqlite_fts5 -run '^$' -bench EncryptedSearch -benchtime 10x -count 3 ./internal/storage/sqlitestore` (`BenchmarkEncryptedSearch`, saída bruta em `bench/encrypted-database.txt`) · 2026-10-13 · `79bce47` · 100 mil eventos sintéticos, banco em tmpfs, mediana de 3 · conversão: `cade encrypt --yes` e `cade decrypt --yes` numa cópia do histórico real (1,5 GB, NVMe), 3 vezes cada.
+
+**Quente** repete a consulta numa conexão só. **Frio** abre uma conexão nova para cada consulta, como cada `cade ask` é um processo novo, com o cache da SQLite vazio; o cache de arquivos do sistema fica quente nos dois. **Abrir** inclui a derivação da chave (PBKDF2 da cifra chacha20), não o cofre.
+
+| ms | texto puro | cifrado, cache de 256 MB (o que o `cade` usa) | cifrado, 2 MB da SQLite |
+|---|---:|---:|---:|
+| abrir | 0,25 | 26,2 | 26,1 |
+| busca vetorial sem filtro, quente | 83,9 | 99,0 (+18%) | 271,2 |
+| busca vetorial sem filtro, fria | 83,4 | 289,3 | 272,4 |
+| palavras comuns, FTS5, quente | 216,8 | 163,0 (−25%) | 1.007,7 |
+| palavras comuns, FTS5, fria | 214,2 | 304,3 | 1.016,2 |
+
+- **`cache_size`:** a abertura com chave usa 256 MB (`_cache_size=-262144`). Com os 2 MB da SQLite, cada busca decifra as páginas de novo, mesmo quente (1,0 s na busca por palavras). Os 256 MB são um teto, não uma reserva: o cache cresce só com as páginas lidas.
+- **Um `ask` frio:** abrir e uma busca de cada tipo dá 298 ms em texto puro e 620 ms cifrado, **+322 ms** com 100 mil eventos, contra ~8,5 s de um `ask` na GPU. Quase tudo é decifrar as páginas na primeira leitura.
+- **O cofre soma o seu tempo:** no Linux, o `systemd-creds --user` leva **0,83 s** para abrir a chave a cada comando, com o TPM ou só com a chave do host (`--with-key=host`), então um `ask` frio custa uns 1,15 s a mais no total. Keychain e DPAPI não foram medidos (#110).
+- **Conversão do histórico real (1,5 GB):** `cade encrypt` 10,3–10,7 s, `cade decrypt` 11,1–11,2 s, cada um com a sua cópia completa de antes. O arquivo cifrado ficou com 1.504,8 MB, de 1.508,2 MB em texto puro, e manteve esse tamanho nas outras vezes; um banco decifrado guarda os 32 bytes por página que a cifra reserva (byte 20 do cabeçalho).
+- **Ler um dia desse histórico** (16.700 eventos, `timeline`): 0,16 s em texto puro, 1,4 s cifrado, dos quais 0,85 s são do `systemd-creds`.
+
+## Sincronizar computadores (#124)
+
+> `go test -tags sqlite_fts5 -run '^$' -bench 'BenchmarkSync$' -benchtime 1x -count 3 ./internal/syncdata` (saída bruta em `bench/sync.txt`) · 2026-12-29 · branch da #124 · 10 mil mensagens sintéticas de 20 a 39 palavras, com um vetor `int8` de 768 dimensões cada, banco em tmpfs
+
+O que atravessa, comprimido, e quanto o computador que recebe leva para guardar. A rede não entra na conta.
+
+| 10 mil eventos | Enviado | Guardado em | Recalcular os vetores |
+|---|---:|---:|---:|
+| com vetores (o que o `cade` faz) | 8,0 MB | 4,9 s | nada |
+| sem vetores | 0,6 MB | 3,0 s | ~5 min na CPU, ~31 s na GPU (120 W) |
+
+- **Os vetores vão junto:** são quase tudo o que é enviado, mas 7,4 MB levam menos de um segundo numa rede doméstica, contra minutos de CPU. Eles ficam de fora quando os dois computadores usam modelos de embedding diferentes.
+- **Aqui o texto comprime bem demais:** as mensagens sintéticas saem de 24 palavras. Espere mais de 0,6 MB das reais; os vetores são números aleatórios, que não comprimem, então a parte deles é próxima da real.
+- **Uma segunda troca sem novidades** não envia nenhum evento.
+- **Custo em toda ingestão:** anotar o que mudou leva o `BenchmarkSaveEventInBatch` de 337–357 µs para 360–374 µs por evento (3 execuções de 3.000), uns 23 µs ou 6–7% a mais. O embedding do mesmo evento leva milissegundos.
+- **Binário (build CPU):** 33,2 MB antes e 38,0 MB depois, +4,8 MB, quase tudo código de rede e TLS do Go.
+
 ## Descrição de imagens
 
 > `go tool mage bench` e `GO_TAGS= go tool mage bench` (`BenchmarkDescribeImage`) · qualidade: `go tool mage eval` (`TestCaptionSuiteWithModel`) · 2026-09-30 · `f4e5379`
@@ -549,6 +625,90 @@ Uma captura de terminal de 1920 × 1080 com 10 linhas (~680 bytes de resposta), 
 - **Pasta com 1.000 capturas:** ~30 min na GPU e ~6 h na CPU; com o padrão de 50 por `ingest`, são 20 execuções.
 - **Memória:** gerador + `mmproj` ocupam 2,6 GB de VRAM no build CUDA e 2,7 GB de RAM no de CPU. O embedder não está carregado junto.
 - **Qualidade:** 8 imagens de `testdata/images`, cobertura 1,00 das palavras exigidas (mínimo 0,90), nenhum segredo depois da máscara.
+
+## PDFs
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'ReadPDFPage|DescribeScannedPage' -benchtime 5x -benchmem ./internal/benchmarks` e o mesmo sem `,cuda`, com `CADE_TEST_GENERATION_MODEL` e `CADE_TEST_VISION_PROJECTOR` (saída bruta em `bench/pdf.txt`) · qualidade: `go tool mage eval` · 2026-11-03 · `2804f4b`
+
+Medido com a GPU nos 170 W padrão, não nos 120 W das outras seções.
+
+| Por página | GPU | CPU |
+|---|---:|---:|
+| Ler uma página de texto (45 linhas, ~3,8 KB) | 0,42 ms | 0,50 ms |
+| Embutir essa página (~4 pedaços, aos [3,1 e 32 ms por evento](#memória) acima) | ~12 ms | ~130 ms |
+| **Ler e descrever uma página escaneada** | **1,28 s** | **18,5 s** |
+
+- **Ler quase não custa;** o que uma página de texto custa é o embedding. O limite de 500 páginas segura um PDF em cerca de 6 s na GPU e um minuto na CPU.
+- **Páginas escaneadas** custam o mesmo que uma imagem e dividem o limite dela, de 50 por `ingest`. Um escaneado de 200 páginas leva ~4 min na GPU e ~1 h na CPU, em 4 execuções.
+- **A memória de uma leitura** é o arquivo inteiro, mais cerca de 190 KB por página de texto e 54 MB por página escaneada decodificada. Daí o limite de 64 MiB por arquivo.
+- **Qualidade do leitor:** comparado ao `pdftotext` em 389 PDFs reais, 340 dos 343 com texto recuperaram pelo menos 95% das palavras, e as 97 páginas escaneadas decodificaram (`spfdtextextractor` v0.1.0, antes do lançamento; os PDFs são privados, então só este número não tem comando ao lado). A amostra não tinha CCITT, JBIG2 nem arquivo cifrado; esses só têm testes sintéticos.
+- **Recuperação:** a suíte ganha 2 casos de PDF e 1 de injeção; no conjunto de teste, recall 1,00, MRR 0,84, rejeição 1,00, com o plano totalmente certo em 142 de 165 perguntas, como antes.
+
+## Áudios
+
+> Custo: `go test -tags sqlite_fts5,cuda -run '^$' -bench Audio -benchtime 5x -benchmem ./internal/benchmarks` e o mesmo sem `,cuda` (3x), com `CADE_TEST_AUDIO_MODEL` e `CADE_TEST_AUDIO_PROJECTOR` · taxa de erro por palavra: `go test -tags sqlite_fts5,cuda -run ErrorRateOnFLEURS -v ./internal/transcription`, também com `CADE_FLEURS_DIR` (saída bruta em `bench/audio.txt`) · 2026-12-29 · `54638ff`
+
+| Por minuto de áudio, Qwen3-ASR 1.7B | GPU | CPU |
+|---|---:|---:|
+| Decodificar, para saber a duração | 0,01 s | 0,01 s |
+| **Transcrever** | **2,0 s** | **25,6 s** |
+| Memória com o modelo carregado | 2,9 GB de VRAM | 2,9 GB de RAM |
+
+| Taxa de erro por palavra, 100 clipes por língua | Português | Inglês | s por minuto, GPU |
+|---|---:|---:|---:|
+| **Qwen3-ASR 1.7B Q8_0** (padrão, 2,5 GB) | **4,9%** | **3,7%** | 2,1 |
+| Qwen3-ASR 0.6B Q8_0 (1,0 GB) | 7,3% | 5,1% | 1,1 |
+| Whisper large-v3-turbo q5_0, no whisper.cpp (0,6 GB) | 5,0% | 4,8% | não medido |
+
+- **Espere mais erros nas suas gravações.** Os clipes são do [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0): uma pessoa lendo uma frase, com pouco ruído. Uma reunião com várias vozes, eco e gente falando ao mesmo tempo não foi medida.
+- **Por que o 1.7B:** a regra definida antes de medir era ficar com o 0.6B, a menos que o 1.7B baixasse o erro em 2 pontos numa das línguas. Ele baixa 2,4 em português, e a diferença se manteve nas 214 frases em português baixadas (5,1% contra 7,5%). O 0.6B é mais de duas vezes mais rápido em CPU (~12 s por minuto): aponte `audio.model_path` e `audio.projector_path` para ele se isso pesar mais.
+- **Por que não o Whisper:** não é melhor, e traria um segundo runtime ao lado do llama.cpp, que já roda o Qwen3-ASR.
+- **A taxa de erro é um pouco pessimista:** só maiúsculas e pontuação são ignoradas, então "100%" no lugar de "one-hundred percent" conta como erro.
+- **Uma hora de reunião** leva ~2 min na GPU e ~26 min na CPU. O padrão de 20 áudios por `ingest` limita a quantidade, não os minutos: com gravações longas em CPU, baixe o `ingest.max_audios_per_run`.
+- **Silêncio e ruído:** com um ruído baixo e constante, o 0.6B inventou frases inteiras, então um trecho cujo volume varia menos de 4 dB nunca chega ao modelo. Todo clipe testado do FLEURS varia 13 dB ou mais, e 4,6 dB mesmo com um ruído somado tão alto quanto a voz; o ruído sozinho, até 3,2 dB.
+- **Busca:** a suíte ganha 4 casos de áudio, um deles sem resposta, e 2 casos de plano. No conjunto de teste, recall 1,00, MRR 0,85 (0,84 antes) e rejeição 1,00; todo caso que passava continua passando.
+
+O `CADE_FLEURS_DIR` tem `pt_br/` e `en_us/`, cada um com o `test.tsv` do conjunto e, em `clips/`, os arquivos do `test.tar.gz`. Estes números usaram os clipes do começo de cada arquivo (298 e 448), uma gravação por frase.
+
+## Vídeos
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'ChooseFrames|DescribeVideo|TranscribeVideo' -benchtime 5x -benchmem ./internal/benchmarks` e o mesmo sem `,cuda` (2x), com `CADE_BENCH_VIDEO`, `CADE_TEST_GENERATION_MODEL`, `CADE_TEST_VISION_PROJECTOR`, `CADE_TEST_AUDIO_MODEL` e `CADE_TEST_AUDIO_PROJECTOR` (saída bruta e a receita do clipe em `bench/video.txt`) · 2026-12-29 · `5842c8c`
+
+| Por minuto de vídeo em 1080p a 30 fps | GPU | CPU |
+|---|---:|---:|
+| Escolher os quadros (H.264), sem modelo | 0,5 s | 0,5 s |
+| Escolher e descrever 2 quadros | 2,4 s | 34 s |
+| Transcrever a fala | 2,1 s | 29 s |
+| **Tudo** | **4,6 s** | **63 s** |
+| Memória com o modelo de visão, depois com o de fala | 2,6, depois 2,8 GB de VRAM | 2,9, depois 2,9 GB de RAM |
+
+| Escolher os quadros, por codec | H.264 | H.265 | VP9 | AV1 |
+|---|---:|---:|---:|---:|
+| s por minuto de vídeo | 0,47 | 0,74 | 0,57 | 0,51 |
+
+- **Uma hora de vídeo** leva cerca de 3,6 min na GPU e 46 min na CPU, estimados pela tabela: no máximo 60 quadros, mais a fala. Os dois modelos nunca ficam carregados juntos.
+- **Os números de CPU variam com a carga da máquina.** Foram tirados com um navegador aberto. A fala levou 40 s por minuto numa execução e 29 s na seguinte, em que um áudio levou 33 s; com a máquina mais livre, um áudio leva 25,6 s ([Áudios](#áudios)). A fala de um vídeo custa o mesmo que um áudio.
+- **O que barateia:** uma tela que não muda é descrita uma vez, e o `ingest.video_frames_per_minute` baixa o teto. Um vídeo com poucos quadros-chave (comum em gravação de navegador) custa mais para decodificar, o que não foi medido aqui.
+- **Os decodificadores batem com o ffmpeg:** 6.148 quadros de 23 clipes em H.264, H.265, VP8, VP9 e AV1 saíram idênticos, bit a bit.
+- **Busca:** a suíte ganha um vídeo achado pela tela, um pela fala e uma pergunta sem resposta. No conjunto de teste, recall 1,00, MRR 0,86 (0,85 antes) e rejeição 1,00; todo caso que passava continua passando. A cobertura das descrições de imagem segue em 1,00.
+- **Plano:** 145 de 169 perguntas totalmente certas; as 165 de antes seguem em 142. O erro novo é "em qual vídeo aparece o gráfico de vendas?", cujo assunto voltou como "vídeo".
+- **Não medido:** reuniões e gravações de tela de verdade. O clipe mostra imagens paradas sobre uma palestra.
+
+## Rostos
+
+> `go tool mage evalFaces`, depois de `go tool mage faceModels` · Ryzen 5 5500, 6 núcleos · 2026-12-29 · `caf53b0`
+
+| Por foto, com a decodificação | CPU |
+|---|---:|
+| Sem rosto | 0,18 s |
+| Seis rostos | 0,56 s |
+
+- **Não usa GPU:** os dois modelos rodam em Go puro, na CPU. Achar os rostos leva cerca de 80 ms, e cada rosto achado, mais uns 70 ms.
+- **Mesma pessoa ou não:** nas fotos da NASA (`testdata/faces`), duas fotos da mesma pessoa são ao menos 45% parecidas, e de pessoas diferentes, no máximo 42%. O `cade faces review` sugere a partir de 36%, o limiar do próprio OpenCV, que 1 dos 129 pares de pessoas diferentes ultrapassa: por isso é você quem confirma cada sugestão.
+- **Mesmo resultado do OpenCV:** os 128 números são de 99,9% a 100% parecidos com os que o OpenCV calcula com os mesmos modelos.
+- **Nada achado onde não há rosto:** nenhum rosto falso nas imagens de teste (`testdata/images`), e as seis pessoas da foto da tripulação são achadas.
+- **Busca:** a suíte ganha uma foto que só um rosto confirmado responde. No conjunto de teste, recall 1,00, MRR 0,86 e rejeição 1,00, como antes; o plano segue em 145 de 169 perguntas totalmente certas, e a cobertura das descrições de imagem, em 1,00.
+- **Espere mais erros nas suas fotos.** Estas são de poucas pessoas, com boa luz e quase sempre de frente. Crianças, fotos antigas, rostos de perfil e pequenos não foram medidos.
 
 ## Memória
 

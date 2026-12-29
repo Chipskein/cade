@@ -104,16 +104,23 @@ func askToFirstToken(b *testing.B, paths coldAskPaths, question, stateDir string
 		b.Fatal(err)
 	}
 	defer generator.Close()
-	plan, err := queryplan.NewPlanner(generator).Plan(context.Background(), question)
-	if err != nil {
-		b.Fatal(err)
-	}
+	query := planAsk(b, generator, question)
 	embedder, err := llamacpp.LoadEmbedder(llamacpp.ModelOptions{Path: paths.embedding, GPULayers: -1})
 	if err != nil {
 		b.Fatal(err)
 	}
 	defer embedder.Close()
-	answerFirstToken(b, generator, embedder, queryplan.Resolve(question, plan, queryplan.Overrides{}, time.Now()), topK)
+	answerFirstToken(b, generator, embedder, query, topK)
+}
+
+// planAsk reads question as `cade ask` does, by rules or with generator.
+func planAsk(b *testing.B, generator llm.StructuredGenerator, question string) queryplan.Query {
+	b.Helper()
+	plan, err := queryplan.NewPlanner(generator).Plan(context.Background(), question)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return queryplan.Resolve(question, plan, queryplan.Overrides{}, time.Now())
 }
 
 func answerFirstToken(b *testing.B, generator llm.Generator, embedder llm.Embedder, query queryplan.Query, topK int) {

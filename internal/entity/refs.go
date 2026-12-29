@@ -1,7 +1,9 @@
 package entity
 
 import (
+	"fmt"
 	pathpkg "path"
+	"time"
 
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/listing"
@@ -18,7 +20,7 @@ var personRoles = map[listing.Role]Role{
 
 // RefsOf lists the entities ev refers to, once per role: the people the
 // people index keeps (same names, same keys; the first spelling wins), for
-// a file event its file and the image it holds, and for a commit the files
+// a file event its file and the image or audio it holds, and for a commit the files
 // it changed.
 //
 //	refs := entity.RefsOf(ev) // [{person "ana prado" "ana prado" sender}]
@@ -29,6 +31,56 @@ func RefsOf(ev event.Event) []Ref {
 	}
 	if image, found := imageRef(ev); found {
 		refs = append(refs, image)
+	}
+	if audio, found := audioRef(ev); found {
+		refs = append(refs, audio)
+	}
+	refs = append(refs, videoRefs(ev)...)
+	return append(refs, pageImageRefs(ev)...)
+}
+
+// audioRef is the audio a file holds, keyed by its SHA-256 like an image.
+func audioRef(ev event.Event) (Ref, bool) {
+	hash := ev.Audio().SHA256
+	if hash == "" {
+		return Ref{}, false
+	}
+	return Ref{Type: TypeAudio, Key: hash, Name: pathpkg.Base(ev.File().Path), Role: RolePlays}, true
+}
+
+// pageImageRefs are a PDF's scanned pages, keyed by hash like any image, so a
+// page repeated in another file is one entity with one description; once per
+// hash, since scanners repeat a blank page.
+func pageImageRefs(ev event.Event) []Ref {
+	var refs []Ref
+	seen := map[string]bool{}
+	for _, page := range ev.PDFPageImages() {
+		if seen[page.Image.SHA256] {
+			continue
+		}
+		seen[page.Image.SHA256] = true
+		name := fmt.Sprintf("%s, p. %d", pathpkg.Base(ev.File().Path), page.Number)
+		refs = append(refs, Ref{Type: TypeImage, Key: page.Image.SHA256, Name: name, Role: RolePageImage})
+	}
+	return refs
+}
+
+// videoRefs are the video a file holds, keyed by its SHA-256, and its described
+// pictures, once per hash: a screen can come back to what it showed.
+func videoRefs(ev event.Event) []Ref {
+	video := ev.Video()
+	if video.SHA256 == "" {
+		return nil
+	}
+	refs := []Ref{{Type: TypeVideo, Key: video.SHA256, Name: pathpkg.Base(ev.File().Path), Role: RoleRecords}}
+	seen := map[string]bool{}
+	for _, frame := range video.Frames {
+		if seen[frame.Image.SHA256] {
+			continue
+		}
+		seen[frame.Image.SHA256] = true
+		name := fmt.Sprintf("%s, %v", pathpkg.Base(ev.File().Path), frame.At.Truncate(time.Second))
+		refs = append(refs, Ref{Type: TypeImage, Key: frame.Image.SHA256, Name: name, Role: RoleVideoFrame})
 	}
 	return refs
 }
@@ -72,7 +124,7 @@ func fileRef(ev event.Event) (Ref, bool) {
 	if ev.Source != event.SourceFile || path == "" {
 		return Ref{}, false
 	}
-	return Ref{Type: TypeFile, Key: path, Name: pathpkg.Base(path), Role: RoleSubject}, true
+	return Ref{Type: TypeFile, Key: ev.FileKey(), Name: pathpkg.Base(path), Role: RoleSubject}, true
 }
 
 // changedFileRefs are a commit's files as File entities. The key is the

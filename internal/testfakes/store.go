@@ -58,12 +58,16 @@ type FakeEventStore struct {
 	Slots          storage.VectorSlots
 	CompactedSlots storage.VectorSlots
 	Compactions    int
+	// WordErasures counts the EraseReplacedWords calls.
+	WordErasures int
 	// entityIDs keeps each entity's id once given, as the real store does.
 	entityIDs map[entityIdentity]int64
 	// Representations back the storage.RepresentationIndex methods.
 	Representations       map[storage.EntityKey][]storage.StoredRepresentation
 	RepresentationVectors map[int64][]float32
 	representationCount   int64
+	// Faces back the storage.FaceIndex methods.
+	Faces FakeFaces
 }
 
 // NewFakeEventStore returns an empty store.
@@ -155,6 +159,24 @@ func (f *FakeEventStore) DeleteEvent(_ context.Context, uid string) (bool, error
 	}
 	f.Forgotten[uid] = true
 	return true, f.FailWith
+}
+
+// ForgetEvents deletes the events one by one, as DeleteEvent.
+func (f *FakeEventStore) ForgetEvents(ctx context.Context, uids []string, progress storage.ForgetProgress) (int, error) {
+	removed := 0
+	for i, uid := range uids {
+		deleted, err := f.DeleteEvent(ctx, uid)
+		if err != nil {
+			return removed, err
+		}
+		if deleted {
+			removed++
+		}
+		if progress != nil {
+			progress(i + 1)
+		}
+	}
+	return removed, nil
 }
 
 // RekeyEvents renames stored UIDs and carries forgotten marks, like the
@@ -383,8 +405,27 @@ func (f *FakeEventStore) DescribedImage(_ context.Context, sha256 string) (event
 		if image := ev.Image(); image.SHA256 == sha256 && image.Status == event.CaptionDescribed {
 			return image, true, f.FailWith
 		}
+		if image, found := describedListedImage(ev, sha256); found {
+			return image, true, f.FailWith
+		}
 	}
 	return event.Image{}, false, f.FailWith
+}
+
+// describedListedImage finds a scanned page of a PDF, or a picture of a video,
+// by hash, with its text.
+func describedListedImage(ev event.Event, sha256 string) (event.Image, bool) {
+	for _, page := range ev.PDFPageImages() {
+		if page.Image.SHA256 == sha256 && page.Image.Description != "" {
+			return page.Image, true
+		}
+	}
+	for _, frame := range ev.Video().Frames {
+		if frame.Image.SHA256 == sha256 && frame.Image.Description != "" {
+			return frame.Image, true
+		}
+	}
+	return event.Image{}, false
 }
 
 // OutdatedImages lists the described, present image events whose model or
@@ -399,6 +440,11 @@ func (f *FakeEventStore) OutdatedImages(_ context.Context, model string, promptV
 		}
 	}
 	return outdated, f.FailWith
+}
+
+func (f *FakeEventStore) EraseReplacedWords(context.Context) error {
+	f.WordErasures++
+	return f.FailWith
 }
 
 func (f *FakeEventStore) VectorSlots(context.Context) (storage.VectorSlots, error) {

@@ -71,6 +71,9 @@ func TestModels() error { return tasks().TestModels() }
 // Eval runs the plan, caption, retrieval and injection suites with the real models.
 func Eval() { mg.SerialDeps(EvalPlan, EvalCaptions, EvalRetrieval, EvalInjection) }
 
+// EvalFaces finds and compares the faces of testdata/faces, and times a photo.
+func EvalFaces() error { return tasks().EvalFaces() }
+
 // EvalCaptions describes the image fixtures (testdata/queries/captions.json) and caches them for the other suites.
 func EvalCaptions() error { return tasks().EvalCaptions() }
 
@@ -118,6 +121,12 @@ func LlamaVulkan() error { return tasks().EnsureLlama(devtasks.LlamaVulkan) }
 
 // Models downloads the models to $MODELS_DIR (default ~/.local/share/cade/models).
 func Models() error { return tasks().Models() }
+
+// SpeechModels downloads the models that transcribe audios (sources.audio) to $MODELS_DIR.
+func SpeechModels() error { return tasks().SpeechModels() }
+
+// FaceModels downloads the models that find and compare faces (sources.faces) to $MODELS_DIR.
+func FaceModels() error { return tasks().FaceModels() }
 
 // Clean removes bin/, dist/, coverage.out and the llama.cpp builds.
 func Clean() error { return tasks().Clean() }

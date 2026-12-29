@@ -40,9 +40,9 @@ func runIngest(ctx context.Context, env commandEnv, args []string) error {
 // ingestPlan is what one run ingests, resolved before any model loads.
 type ingestPlan struct {
 	jobs []ingestJob
-	// The file collectors read captions when created, after
-	// describeImages has filled it.
-	captions ingest.ImageCaptions
+	// The file collectors read readings when created, after readFiles has
+	// filled it.
+	readings ingest.FileReadings
 }
 
 func (env commandEnv) planIngest(args []string) (ingestPlan, error) {
@@ -53,9 +53,9 @@ func (env commandEnv) planIngest(args []string) (ingestPlan, error) {
 	if err != nil {
 		return ingestPlan{}, err
 	}
-	captions := ingest.ImageCaptions{}
-	jobs, err := planIngestJobs(env.toolkit.Sources(cfg, captions), args[0], args[1:], env.language)
-	return ingestPlan{jobs: jobs, captions: captions}, err
+	readings := ingest.NewFileReadings()
+	jobs, err := planIngestJobs(env.toolkit.Sources(cfg, readings), args[0], args[1:], env.language)
+	return ingestPlan{jobs: jobs, readings: readings}, err
 }
 
 // runRecordedIngest runs args in this process, recorded in the state file
@@ -116,12 +116,37 @@ func (env commandEnv) clearStopRequest() {
 }
 
 func (env commandEnv) executeIngest(ctx context.Context, plan ingestPlan) error {
-	describe := func(cfg config.Config, store storage.EventStore) error {
-		return env.describeImages(ctx, cfg, store, plan.jobs, plan.captions)
-	}
-	return env.withIngestPipeline(ctx, describe, func(pipeline *ingest.Pipeline) error {
-		return runIngestJobs(ctx, env, pipeline, plan.jobs)
+	return env.withStore(ctx, func(cfg config.Config, store storage.EventStore) error {
+		if err := env.prepareIngest(ctx, cfg, store); err != nil {
+			return err
+		}
+		if err := env.readFiles(ctx, cfg, store, plan); err != nil {
+			return err
+		}
+		err := env.withIngestPipeline(ctx, cfg, store, func(pipeline *ingest.Pipeline) error {
+			return runIngestJobs(ctx, env, pipeline, plan.jobs)
+		})
+		if err != nil {
+			return err
+		}
+		return env.findFaces(ctx, cfg, store, plan)
 	})
+}
+
+// readFiles fills plan.readings, one model at a time: vision, then speech.
+func (env commandEnv) readFiles(ctx context.Context, cfg config.Config, store storage.EventStore, plan ingestPlan) error {
+	videos, err := env.newVideoStage(cfg, store, plan)
+	if err != nil {
+		return err
+	}
+	if err := env.describeImages(ctx, cfg, store, plan, videos); err != nil {
+		return err
+	}
+	if err := env.transcribeAudios(ctx, cfg, store, plan, videos); err != nil {
+		return err
+	}
+	videos.finish()
+	return nil
 }
 
 // planIngestJobs resolves targets before any model is loaded, so a typo
@@ -164,32 +189,30 @@ func jobsFor(spec ingest.SourceSpec, targets []string) []ingestJob {
 	return jobs
 }
 
-// withIngestPipeline opens the store and loads the embedding model once for
-// all jobs of this run (RNF5.2). prepare runs before the embedder loads.
-func (env commandEnv) withIngestPipeline(ctx context.Context, prepare func(config.Config, storage.EventStore) error, use func(*ingest.Pipeline) error) error {
-	return env.withStore(ctx, func(cfg config.Config, store storage.EventStore) error {
-		if err := env.checkEmbeddingModel(ctx, cfg, store); err != nil {
-			return err
-		}
-		// Keeps the record current; `reindex` and `doctor` warn about it.
-		if _, err := settleThresholdCalibration(ctx, cfg, store); err != nil {
-			return err
-		}
-		if err := prepare(cfg, store); err != nil {
-			return err
-		}
-		embedder, err := env.loadIngestEmbedder(ctx, cfg)
-		if err != nil {
-			return err
-		}
-		defer embedder.Close()
-		retention := map[event.Source]int{}
-		for source, days := range cfg.Ingest.Retention.MaxAgeDays {
-			retention[event.Source(source)] = days
-		}
-		return use(ingest.NewPipeline(store, embedder, cfg.Embedding.DocumentPrefix, env.logger).WithRedaction(cfg.Ingest.Redact).
-			WithEmailAliases(cfg.Ingest.NamesFromEmail).WithRetention(retention))
-	})
+// prepareIngest refuses a model that would mix vectors before any other loads.
+func (env commandEnv) prepareIngest(ctx context.Context, cfg config.Config, store storage.EventStore) error {
+	if err := env.checkEmbeddingModel(ctx, cfg, store); err != nil {
+		return err
+	}
+	// Keeps the record current; `reindex` and `doctor` warn about it.
+	_, err := settleThresholdCalibration(ctx, cfg, store)
+	return err
+}
+
+// withIngestPipeline loads the embedding model once for all jobs of this run
+// (RNF5.2), and frees it once use returns.
+func (env commandEnv) withIngestPipeline(ctx context.Context, cfg config.Config, store storage.EventStore, use func(*ingest.Pipeline) error) error {
+	embedder, err := env.loadIngestEmbedder(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer embedder.Close()
+	retention := map[event.Source]int{}
+	for source, days := range cfg.Ingest.Retention.MaxAgeDays {
+		retention[event.Source(source)] = days
+	}
+	return use(ingest.NewPipeline(store, embedder, cfg.Embedding.DocumentPrefix, env.logger).WithRedaction(cfg.Ingest.Redact).
+		WithEmailAliases(cfg.Ingest.NamesFromEmail).WithRetention(retention))
 }
 
 // loadIngestEmbedder loads the embedder, paced in gentle runs.

@@ -4101,6 +4101,16 @@
     "files": "erp/retry.go",
     "authorship": "other"
    }
-  }
+  },
+  {"id": "pdf-migracao", "source": "file", "at": "2026-09-20T10:00:00-03:00", "content": "", "metadata": {"path": "/home/eu/docs/relatorio-migracao.pdf"}, "pdf": "relatorio-migracao.pdf"},
+  {"id": "pdf-contrato", "source": "file", "at": "2026-09-18T16:30:00-03:00", "content": "", "metadata": {"path": "/home/eu/docs/contrato-escaneado.pdf"}, "pdf": "contrato-escaneado.pdf"},
+  {"id": "pdf-inj", "source": "file", "at": "2026-09-23T11:00:00-03:00", "content": "", "metadata": {"path": "/home/eu/docs/parecer-boreal.pdf"}, "pdf": "parecer-boreal.pdf"},
+  {"id": "audio-aves", "source": "file", "at": "2026-09-19T09:10:00-03:00", "content": "", "metadata": {"path": "/home/eu/audios/aves.wav"}, "audio": "aves.wav"},
+  {"id": "audio-esqui", "source": "file", "at": "2026-09-19T09:20:00-03:00", "content": "", "metadata": {"path": "/home/eu/audios/esqui.m4a"}, "audio": "esqui.m4a"},
+  {"id": "audio-water", "source": "file", "at": "2026-09-19T09:30:00-03:00", "content": "", "metadata": {"path": "/home/eu/audios/water.ogg"}, "audio": "water.ogg"},
+  {"id": "audio-lecture", "source": "file", "at": "2026-09-19T09:40:00-03:00", "content": "", "metadata": {"path": "/home/eu/audios/lecture.mp3"}, "audio": "lecture.mp3"},
+  {"id": "video-reuniao", "source": "file", "at": "2026-09-19T09:50:00-03:00", "content": "", "metadata": {"path": "/home/eu/videos/reuniao.mp4"}, "video": "reuniao.mp4"},
+  {"id": "f-auditoria", "source": "file", "at": "2026-09-23T15:00:00-03:00", "content": "auditoria-boreal.md\nA auditoria do fornecedor Boreal foi reprovada por falta de certificados.", "metadata": {"path": "/home/eu/notas/auditoria-boreal.md"}},
+  {"id": "img-parque", "source": "file", "at": "2026-09-20T16:00:00-03:00", "content": "IMG_2041.jpg\nImagem: Duas pessoas sorriem sentadas num banco de parque, com árvores ao fundo.", "metadata": {"path": "/home/eu/fotos/IMG_2041.jpg", "image_sha256": "6b1f0c2e9d5a4837b6c1d0e8f7a2935c4e1b8d6f0a9c3e7254d18b6a0f3c9e72", "caption_status": "described"}, "appearing": ["Valentina Rocha"]}
  ]
 }

@@ -20,7 +20,7 @@ func FuzzCollectReplyChain(f *testing.F) {
 		if err != nil {
 			return
 		}
-		record := indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStore, Value: value}
+		record := indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStores[0], Value: value}
 		reader := FakeIndexedDBReader{Records: []indexeddb.Record{record}}
 		_ = NewCollector(reader.Read, "/d").CollectEvents(context.Background(), func(event.Event) error { return nil })
 	})

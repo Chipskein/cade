@@ -23,6 +23,7 @@ type Record struct {
 	Entities        []Entity         `json:"entities,omitempty"`
 	Relations       []Relation       `json:"relations,omitempty"`
 	Representations []Representation `json:"representations,omitempty"`
+	Faces           []Face           `json:"faces,omitempty"`
 }
 
 // Person is a name the people index keeps for the event.
@@ -63,6 +64,25 @@ type Representation struct {
 	Content  string    `json:"content"`
 }
 
+// Face is a face found in the image the event shows (#23), numbered from the
+// left. Its vector is left out, as every vector; Person is who the user said
+// it is.
+type Face struct {
+	Image      EntityKey `json:"image"`
+	Number     int       `json:"number"`
+	Box        Box       `json:"box"`
+	Confidence float64   `json:"confidence"`
+	Person     string    `json:"person,omitempty"`
+}
+
+// Box is a place in an image, in fractions of its sides.
+type Box struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
 func keyOf(stored storage.Entity) EntityKey {
 	return EntityKey{Type: string(stored.Type), Key: stored.Key}
 }
@@ -90,4 +110,12 @@ func representationsOf(owner storage.Entity, stored []storage.StoredRepresentati
 			Model: rep.Model, Revision: rep.Revision, Content: rep.Content})
 	}
 	return representations
+}
+
+func facesOf(image storage.Entity, stored []storage.StoredFace) []Face {
+	var faces []Face
+	for _, found := range stored {
+		faces = append(faces, Face{Image: keyOf(image), Number: found.Number, Box: Box(found.Box), Confidence: found.Confidence, Person: found.Person})
+	}
+	return faces
 }

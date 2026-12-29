@@ -8,6 +8,7 @@ import (
 
 	"github.com/chipskein/cade/internal/entity"
 	"github.com/chipskein/cade/internal/event"
+	"github.com/chipskein/cade/internal/face"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/testcheck"
 )
@@ -41,6 +42,7 @@ func graphCorpus() []event.Event {
 		{UID: "teams-cited", Source: event.SourceTeams, Timestamp: baseTime, Content: cited.Content(), Metadata: cited.Metadata()},
 		commit("git-rui", "Rui Costa", "erp/retry.go"), commit("git-carla", "Carla Dias", "erp/retry.go"),
 		commit("git-cache", "Rui Costa", "catalog/cache.go"),
+		image("img-beach", "/fotos/praia.png", "c3", "duas pessoas numa praia"),
 	}
 }
 
@@ -50,6 +52,12 @@ func storeWithGraphCorpus(t *testing.T) (*Store, []event.Event) {
 	for _, ev := range corpus {
 		mustSave(t, store, ev, []float32{1, 0}) // a chunk, so the text is indexed
 	}
+	// The user says who is on the beach; no text does.
+	testcheck.NoError(t, store.SaveFaces(context.Background(), "c3", "yunet+sface", []face.Face{faceAt(0), faceAt(50), faceAt(90)}))
+	beach := facesOf(t, store, "c3")
+	judge(t, store, beach[0].ID, "Zé", storage.FaceConfirmed)
+	judge(t, store, beach[1].ID, "Thiago de Souza", storage.FaceConfirmed)
+	judge(t, store, beach[2].ID, "Joana Lima", storage.FaceRejected)
 	return store, corpus
 }
 
@@ -80,6 +88,9 @@ func graphLinks(t *testing.T, store *Store, uid string, contents map[string]stri
 	var graph storage.GraphLinks
 	for _, link := range links {
 		graph.EntityIDs = append(graph.EntityIDs, link.ID)
+		if link.Role == entity.RoleAppears {
+			graph.PeopleKeys = append(graph.PeopleKeys, link.Key)
+		}
 		if link.Role == entity.RoleShows {
 			graph.ShownTexts = append(graph.ShownTexts, showingContents(t, store, link.ID, contents)...)
 		}
@@ -125,14 +136,18 @@ func retryFileID(t *testing.T, store *Store) int64 {
 func TestEventsMatchingSelectsWhatTheGraphFilterKeeps(t *testing.T) {
 	store, corpus := storeWithGraphCorpus(t)
 	filters := map[string]storage.GraphFilter{
-		"images":           {Modality: entity.TypeImage},
-		"João":             {Appearing: []string{"João"}},
-		"projeto do Orion": {Appearing: []string{"projeto do Orion"}},
-		"João in images":   {Modality: entity.TypeImage, Appearing: []string{"João"}},
-		"João and Pedro":   {Appearing: []string{"João", "Pedro"}},
-		"Pedro's images":   {Modality: entity.TypeImage, Appearing: []string{"Pedro", "transferência"}},
-		"no words":         {Appearing: []string{"Zé"}},
-		"retry file":       {EntityIDs: []int64{retryFileID(t, store)}},
+		"images":                    {Modality: entity.TypeImage},
+		"João":                      {Appearing: []string{"João"}},
+		"projeto do Orion":          {Appearing: []string{"projeto do Orion"}},
+		"João in images":            {Modality: entity.TypeImage, Appearing: []string{"João"}},
+		"João and Pedro":            {Appearing: []string{"João", "Pedro"}},
+		"Pedro's images":            {Modality: entity.TypeImage, Appearing: []string{"Pedro", "transferência"}},
+		"no words":                  {Appearing: []string{"Li"}},
+		"a face, short name":        {Appearing: []string{"Zé"}},
+		"a face, spelled otherwise": {Modality: entity.TypeImage, Appearing: []string{"Tiago Souza"}},
+		"two faces":                 {Appearing: []string{"Zé", "Thiago"}},
+		"a rejected face":           {Appearing: []string{"Joana"}},
+		"retry file":                {EntityIDs: []int64{retryFileID(t, store)}},
 	}
 	for name, graph := range filters {
 		want, got := keptInMemory(t, store, corpus, graph), keptInStore(t, store, graph)
@@ -150,9 +165,12 @@ func TestGraphFilterKeepsImagesAndTheNamesInThem(t *testing.T) {
 		"João in images":  keptInStore(t, store, storage.GraphFilter{Modality: entity.TypeImage, Appearing: []string{"João"}}),
 		"Pedro's of João": keptInStore(t, store, storage.GraphFilter{Appearing: []string{"João", "Pedro"}}),
 		"retry file":      keptInStore(t, store, storage.GraphFilter{EntityIDs: []int64{retryFileID(t, store)}}),
+		"two faces":       keptInStore(t, store, storage.GraphFilter{Appearing: []string{"Zé", "Thiago"}}),
+		"a rejected face": keptInStore(t, store, storage.GraphFilter{Appearing: []string{"Joana"}}),
 	}
 	want := map[string][]string{
-		"images":         {"img-orion", "img-receipt", "wa-photo"},
+		"two faces":      {"img-beach"},
+		"images":         {"img-beach", "img-orion", "img-receipt", "wa-photo"},
 		"João in images": {"img-orion", "img-receipt", "wa-photo"},
 		// The file is the same picture Pedro sent, so it counts too.
 		"Pedro's of João": {"img-receipt", "wa-photo"},
@@ -168,9 +186,9 @@ func TestGraphFilterKeepsImagesAndTheNamesInThem(t *testing.T) {
 func TestResolveAppearingDropsNamesNobodyHas(t *testing.T) {
 	store, _ := storeWithGraphCorpus(t)
 	scope := storage.EventFilter{From: time.Unix(0, 0), To: baseTime.AddDate(1, 0, 0), Graph: storage.GraphFilter{Modality: entity.TypeImage}}
-	filter, unknown, err := storage.ResolveAppearing(context.Background(), store, scope, []string{"João", "Beatriz", "Zé"})
+	filter, unknown, err := storage.ResolveAppearing(context.Background(), store, scope, []string{"João", "Beatriz", "Li"})
 	testcheck.NoError(t, err)
-	if !slices.Equal(filter.Graph.Appearing, []string{"João"}) || !slices.Equal(unknown, []string{"Beatriz", "Zé"}) {
-		t.Fatalf("expected João kept and Beatriz and Zé unknown, got %v / %v", filter.Graph.Appearing, unknown)
+	if !slices.Equal(filter.Graph.Appearing, []string{"João"}) || !slices.Equal(unknown, []string{"Beatriz", "Li"}) {
+		t.Fatalf("expected João kept and Beatriz and Li unknown, got %v / %v", filter.Graph.Appearing, unknown)
 	}
 }

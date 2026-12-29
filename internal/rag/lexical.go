@@ -84,14 +84,32 @@ eu me meu minha meus minhas voce foi era fiz fez tem ter ja isso esse essa este 
 the a an of in on at to for with about what which who when where how did do does was were is are i my me it this that and or
 ontem hoje yesterday today semana week mes month`)
 
+const (
+	// minKeywordLength drops the short words that match everywhere.
+	minKeywordLength = 3
+	// minPrefixLength is the shortest word also searched as a prefix: three
+	// letters begin too many unrelated words.
+	minPrefixLength = 4
+)
+
+// keywordTerm is word as an FTS5 term. The prefix makes "erro" find
+// "erros", and the "error:" on a screen whose description says "falha"
+// (#127).
+func keywordTerm(word string) string {
+	if len(word) < minPrefixLength {
+		return `"` + word + `"`
+	}
+	return `"` + word + `"*`
+}
+
 // wordsMatch ORs the content words of text, folded, for BM25 ranking.
 func wordsMatch(text string) string {
 	var terms []string
 	seen := map[string]bool{}
 	for _, word := range strings.FieldsFunc(textnorm.Fold(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		if len(word) >= 3 && !lexicalStopwords[word] && !seen[word] {
+		if len(word) >= minKeywordLength && !lexicalStopwords[word] && !seen[word] {
 			seen[word] = true
-			terms = append(terms, `"`+word+`"`)
+			terms = append(terms, keywordTerm(word))
 		}
 	}
 	return strings.Join(terms, " OR ")

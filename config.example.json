@@ -6,11 +6,25 @@
     "retention": { "max_age_days": { "git": 0, "browser": 0, "file": 0, "teams": 0 } },
     "max_image_bytes": 20971520,
     "max_images_per_run": 50,
+    "max_pdf_bytes": 67108864,
+    "max_pdf_pages": 500,
+    "max_audio_bytes": 268435456,
+    "max_audio_minutes": 180,
+    "max_audios_per_run": 20,
+    "max_video_bytes": 8589934592,
+    "max_video_minutes": 180,
+    "video_frames_per_minute": 2,
+    "max_frames_per_video": 60,
+    "max_videos_per_run": 5,
+    "max_face_images_per_run": 500,
     "background": {
       "threads": 2,
       "gpu_layers": -1,
       "busy_percent": 50,
-      "max_images_per_run": 500
+      "max_images_per_run": 500,
+      "max_audios_per_run": 200,
+      "max_videos_per_run": 50,
+      "max_face_images_per_run": 5000
     }
   },
   "embedding": {
@@ -30,6 +44,25 @@
   "vision": {
     "projector_path": "~/.local/share/cade/models/mmproj-Qwen3.5-2B-F16.gguf",
     "context_tokens": 2048
+  },
+  "audio": {
+    "model_path": "~/.local/share/cade/models/Qwen3-ASR-1.7B-Q8_0.gguf",
+    "projector_path": "~/.local/share/cade/models/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
+    "context_tokens": 1024,
+    "threads": 0,
+    "gpu_layers": -1
+  },
+  "faces": {
+    "detector_path": "~/.local/share/cade/models/face_detection_yunet_2023mar.onnx",
+    "recognizer_path": "~/.local/share/cade/models/face_recognition_sface_2021dec.onnx"
+  },
+  "daemon": {
+    "idle_minutes": 10
+  },
+  "sync": {
+    "sources": [],
+    "faces": false,
+    "computer_name": ""
   },
   "retrieval": {
     "top_k": 6,
@@ -73,7 +106,11 @@
     ],
     "ignored_file_globs": [".env*", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "*.p12", "*.pfx", "credentials*", ".netrc", ".npmrc", ".pypirc", ".git-credentials"],
     "max_file_bytes": 262144,
-    "images": false
+    "images": false,
+    "pdfs": false,
+    "audio": false,
+    "video": false,
+    "faces": false
   },
   "tasks": {
     "task_url_patterns": [

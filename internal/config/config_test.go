@@ -8,13 +8,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chipskein/cade/internal/homepath"
 	"github.com/chipskein/cade/internal/testcheck"
 )
 
 func TestLoadMissingFileReturnsExpandedDefaults(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "absent.json"))
 	home, _ := os.UserHomeDir()
-	if err != nil || cfg.DatabasePath != ExpandHomeIn(defaultDataDir+"/cade.db", home) {
+	if err != nil || cfg.DatabasePath != homepath.ExpandIn(defaultDataDir+"/cade.db", home) {
 		t.Fatalf("expected expanded default database path, got %q (err %v)", cfg.DatabasePath, err)
 	}
 }
@@ -102,21 +103,6 @@ func TestContractHomeComparesNativeSeparatorsAsSlashes(t *testing.T) {
 	home := filepath.FromSlash("C:/Users/me")
 	if got := ContractHome(filepath.FromSlash("C:/Users/me/src"), home); got != "~/src" {
 		t.Fatalf("expected ~/src, got %q", got)
-	}
-}
-
-func TestExpandHomeInWritesSlashes(t *testing.T) {
-	if got := ExpandHomeIn("~/notes/a", filepath.FromSlash("C:/Users/me")); got != "C:/Users/me/notes/a" {
-		t.Fatalf("expected C:/Users/me/notes/a, got %q", got)
-	}
-}
-
-func TestExpandHomeIn(t *testing.T) {
-	cases := map[string]string{"~": "/h", "~/x/y": "/h/x/y", "/abs": "/abs", "rel/~": "rel/~"}
-	for input, expected := range cases {
-		if got := ExpandHomeIn(input, "/h"); got != expected {
-			t.Errorf("ExpandHomeIn(%q) = %q, expected %q", input, got, expected)
-		}
 	}
 }
 
@@ -228,7 +214,7 @@ func TestLoadExpandsIndexedDBSchemaPaths(t *testing.T) {
 	testcheck.NoError(t, os.WriteFile(path, []byte(`{"sources": {"indexeddb_dirs": {"whatsapp": ["~/.floorp/p/storage/default/https+++web.whatsapp.com/idb"]}}}`), 0o600))
 	cfg, err := Load(path)
 	home, _ := os.UserHomeDir()
-	if err != nil || cfg.Sources.IndexedDBSchemaDir != ExpandHomeIn(defaultIndexedDBSchemaDir, home) {
+	if err != nil || cfg.Sources.IndexedDBSchemaDir != homepath.ExpandIn(defaultIndexedDBSchemaDir, home) {
 		t.Fatalf("expected the default schema directory expanded, got %q (err %v)", cfg.Sources.IndexedDBSchemaDir, err)
 	}
 	if got := cfg.Sources.IndexedDBDirs["whatsapp"]; len(got) != 1 || !strings.HasPrefix(got[0], filepath.ToSlash(home)+"/.floorp/") {
@@ -277,17 +263,17 @@ func TestLoadAcceptsStorageOrigins(t *testing.T) {
 	}
 }
 
-func TestDataAndSchemaDirsFollowEachSystem(t *testing.T) {
-	cases := []struct{ goos, data, schemas string }{
-		{"linux", "~/.local/share/cade", "~/.config/cade"},
-		{"freebsd", "~/.local/share/cade", "~/.config/cade"},
-		{"darwin", "~/.local/share/cade", "~/Library/Application Support/cade"},
-		{"windows", "~/AppData/Local/cade", "~/AppData/Roaming/cade"},
+func TestSchemaDirsFollowEachSystem(t *testing.T) {
+	cases := []struct{ goos, schemas string }{
+		{"linux", "~/.config/cade"},
+		{"freebsd", "~/.config/cade"},
+		{"darwin", "~/Library/Application Support/cade"},
+		{"windows", "~/AppData/Roaming/cade"},
 	}
 	for _, c := range cases {
-		data, schemas := DataDirFor(c.goos), bySystem(configDirsBySystem, xdgConfigDir, c.goos)
-		if data != c.data || schemas != c.schemas {
-			t.Errorf("%s: expected %s and %s, got %s and %s", c.goos, c.data, c.schemas, data, schemas)
+		schemas := bySystem(configDirsBySystem, xdgConfigDir, c.goos)
+		if schemas != c.schemas {
+			t.Errorf("%s: expected %s, got %s", c.goos, c.schemas, schemas)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"maps"
 	pathpkg "path"
 	"slices"
 	"unicode/utf8"
@@ -26,6 +27,15 @@ type Options struct {
 	// Captions holds the images described before this collector runs; an
 	// image in it gets its description as text instead of just its name.
 	Captions ingest.ImageCaptions
+	// PDFs holds the PDFs read before this collector runs; a PDF in it gets
+	// its pages as text instead of just its name.
+	PDFs ingest.PDFReadings
+	// Audios holds the audios transcribed before this collector runs; an
+	// audio in it gets what was said as text.
+	Audios ingest.AudioReadings
+	// Videos holds the videos read before this collector runs; a video in it
+	// gets what it shows and what was said as text.
+	Videos ingest.VideoReadings
 }
 
 // OptionsFor reads the file source settings; captions may be nil.
@@ -120,6 +130,15 @@ func (c *Collector) emitFile(path string, entry fs.DirEntry, emit ingest.EmitFun
 	if image, described := c.opts.Captions[absolutePath]; described {
 		return emit(imageEvent(fileEvent(absolutePath, info, image.SearchableText()), image))
 	}
+	if reading, read := c.opts.PDFs[absolutePath]; read {
+		return emit(pdfEvent(fileEvent(absolutePath, info, reading.Text), reading))
+	}
+	if audio, heard := c.opts.Audios[absolutePath]; heard {
+		return emit(audioEvent(fileEvent(absolutePath, info, audio.SearchableText()), audio))
+	}
+	if reading, watched := c.opts.Videos[absolutePath]; watched {
+		return emit(videoEvent(fileEvent(absolutePath, info, reading.Text), reading))
+	}
 	text, err := c.readText(path, info.Size())
 	if err != nil {
 		return err
@@ -132,6 +151,30 @@ func imageEvent(file event.Event, image event.Image) event.Event {
 	for key, value := range image.Metadata() {
 		file.Metadata[key] = value
 	}
+	return file
+}
+
+// pdfEvent adds the PDF's metadata to its file event.
+func pdfEvent(file event.Event, reading ingest.PDFReading) event.Event {
+	maps.Copy(file.Metadata, reading.PDF.Metadata())
+	if len(reading.PageImages) > 0 {
+		maps.Copy(file.Metadata, event.PDFPageImagesMetadata(reading.PageImages))
+	}
+	return file
+}
+
+// audioEvent adds the audio's metadata to its file event.
+func audioEvent(file event.Event, audio event.Audio) event.Event {
+	maps.Copy(file.Metadata, audio.Metadata())
+	return file
+}
+
+// videoEvent adds the metadata of the video and of its sound to its file event.
+func videoEvent(file event.Event, reading ingest.VideoReading) event.Event {
+	if reading.Speech.Status != event.AudioNone {
+		maps.Copy(file.Metadata, reading.Speech.Metadata())
+	}
+	maps.Copy(file.Metadata, reading.Video.Metadata())
 	return file
 }
 

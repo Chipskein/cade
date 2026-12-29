@@ -142,19 +142,19 @@ func evidenceText(hit storage.ScoredEvent) string {
 	if hit.ChunkCount > 1 {
 		return hit.Chunk.Text(hit.Event.Content)
 	}
-	return hit.Event.Content
+	return strings.ReplaceAll(hit.Event.Content, chunking.PageSeparator, "\n")
 }
 
 // EvidenceNote joins what a source line adds to the event: whether it gives
-// the assistant orders, which chunk of a long event matched and how many
-// repeats were folded, e.g. "arquitetura.md, trecho 7 de 20; 3 versões,
+// the assistant orders, which chunk of a long event matched, who appears in its
+// picture and how many repeats were folded, e.g. "arquitetura.md, trecho 7 de 20; 3 versões,
 // última em …". The prompt uses PromptWording; the CLI's sources list, the
 // user's language.
 //
 //	note := rag.EvidenceNote(hit, time.Local, rag.EnglishWording)
 func EvidenceNote(hit storage.ScoredEvent, location *time.Location, wording NoteWording) string {
 	var notes []string
-	for _, note := range []string{untrustedMark(hit.Event, wording), chunkNote(hit, wording), RepeatNote(hit, location, wording)} {
+	for _, note := range []string{untrustedMark(hit.Event, wording), chunkNote(hit, wording), appearingNote(hit, wording), RepeatNote(hit, location, wording)} {
 		if note != "" {
 			notes = append(notes, note)
 		}
@@ -162,9 +162,71 @@ func EvidenceNote(hit storage.ScoredEvent, location *time.Location, wording Note
 	return strings.Join(notes, "; ")
 }
 
+// appearingNote names the people the user confirmed in the picture.
+func appearingNote(hit storage.ScoredEvent, wording NoteWording) string {
+	if len(hit.Appearing) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(wording.Appearing, strings.Join(hit.Appearing, ", "))
+}
+
+// CitedPage is the page of a PDF that hit matched (#108). Only a matched chunk
+// has one: a PDF brought in as a time neighbor has no chunk, and citing "p. 1"
+// for it would be made up.
+//
+//	if page, known := rag.CitedPage(hit); known { ... }
+func CitedPage(hit storage.ScoredEvent) (int, bool) {
+	if hit.Event.PDF().Pages == 0 || hit.Chunk.End == 0 {
+		return 0, false
+	}
+	return chunking.PageOf(hit.Event.Content, hit.Chunk.Start), true
+}
+
+// CitedInstant is when, in an audio or a video, the part that hit matched starts (#59).
+// Like a page, only a matched chunk has one.
+//
+//	if instant, known := rag.CitedInstant(hit); known { ... }
+func CitedInstant(hit storage.ScoredEvent) (time.Duration, bool) {
+	starts := partStarts(hit.Event)
+	part := chunking.PageOf(hit.Event.Content, hit.Chunk.Start)
+	if hit.Chunk.End == 0 || part > len(starts) {
+		return 0, false
+	}
+	return starts[part-1], true
+}
+
+// partStarts is when each part of ev's text starts. A video's sound also has
+// starts of its own, which do not count the pictures between.
+func partStarts(ev event.Event) []time.Duration {
+	if video := ev.Video(); video.Status != event.VideoNone {
+		return video.PartStarts
+	}
+	return ev.Audio().PartStarts
+}
+
+// Clock writes an instant as a player shows it: 12:40, or 1:02:03.
+//
+//	rag.Clock(760 * time.Second) // "12:40"
+func Clock(instant time.Duration) string {
+	seconds := int(instant.Seconds())
+	hours, minutes := seconds/3600, seconds/60%60
+	if hours == 0 {
+		return fmt.Sprintf("%d:%02d", minutes, seconds%60)
+	}
+	return fmt.Sprintf("%d:%02d:%02d", hours, minutes, seconds%60)
+}
+
 // chunkNote names the part of a long event; for files, with the file name,
-// since only the first chunk starts with it.
+// since only the first chunk starts with it. A PDF's page, or an audio's
+// instant, says more than a chunk's position: the reader can open the file
+// there.
 func chunkNote(hit storage.ScoredEvent, wording NoteWording) string {
+	if page, known := CitedPage(hit); known {
+		return filepath.Base(hit.Event.File().Path) + ", " + fmt.Sprintf(wording.Page, page)
+	}
+	if instant, known := CitedInstant(hit); known {
+		return filepath.Base(hit.Event.File().Path) + ", " + Clock(instant)
+	}
 	if hit.ChunkCount <= 1 {
 		return ""
 	}

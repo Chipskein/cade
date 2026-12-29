@@ -8,6 +8,7 @@ import (
 
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/discovery"
+	"github.com/chipskein/cade/internal/homepath"
 	"github.com/chipskein/cade/internal/rootfs"
 )
 
@@ -54,7 +55,48 @@ func (env commandEnv) askSources(prompt *initPrompt, home string, sources config
 			"Leva ~2 s por imagem com GPU e ~20 s em CPU, até 50 por `cade ingest`. [s/N]: ",
 		"\nDescribe the images (png, jpg, webp) in these folders with the local model, to find them by what they show?\n"+
 			"Takes ~2 s per image on a GPU and ~20 s on a CPU, up to 50 per `cade ingest`. [y/N]: "))
+	sources.PDFs = len(sources.Directories) > 0 && prompt.confirm(language.pick(
+		"\nLer o texto dos PDFs dessas pastas, para achá-los por uma frase? [s/N]: ",
+		"\nRead the text of the PDFs in these folders, to find them by a sentence? [y/N]: "))
+	sources.Audio = len(sources.Directories) > 0 && prompt.confirm(language.pick(
+		"\nTranscrever os áudios (wav, mp3, flac, ogg, m4a) dessas pastas com um modelo local, para achá-los pelo que foi dito?\n"+
+			"A fala de outras pessoas também vai para o banco. Leva ~2 s por minuto de áudio com GPU e ~26 s em CPU,\n"+
+			"e pede um modelo de 2,5 GB (`go tool mage speechModels`). [s/N]: ",
+		"\nTranscribe the audios (wav, mp3, flac, ogg, m4a) in these folders with a local model, to find them by what was said?\n"+
+			"What other people say goes into the database too. Takes ~2 s per minute of audio on a GPU and ~26 s on a CPU,\n"+
+			"and needs a 2.5 GB model (`go tool mage speechModels`). [y/N]: "))
+	sources.Video = askVideo(prompt, sources)
+	sources.Faces = sources.Images && askFaces(prompt)
 	return sources
+}
+
+// askVideo asks only with images or audio on: without either, nothing would be
+// read from a video (#60).
+func askVideo(prompt *initPrompt, sources config.SourcesConfig) bool {
+	if !sources.Images && !sources.Audio {
+		return false
+	}
+	return prompt.confirm(prompt.language.pick(
+		"\nLer também os vídeos (mp4, mov, mkv, webm) dessas pastas: os quadros, com imagens ligadas, e a fala, com áudios ligados?\n"+
+			"O que aparece e o que outras pessoas dizem na gravação vão para o banco. Uma hora de vídeo leva até ~4 min com GPU\n"+
+			"e ~45 min em CPU, até 5 vídeos por `cade ingest`. [s/N]: ",
+		"\nRead the videos (mp4, mov, mkv, webm) in these folders too: the pictures, with images on, and the speech, with audios on?\n"+
+			"What is on screen and what other people say in a recording go into the database. An hour of video takes up to ~4 min\n"+
+			"on a GPU and ~45 min on a CPU, up to 5 videos per `cade ingest`. [y/N]: "))
+}
+
+// askFaces says first that this keeps biometric data of other people, who did
+// not agree to it, so nobody turns it on without knowing (PRIVACY; #23).
+func askFaces(prompt *initPrompt) bool {
+	return prompt.confirm(prompt.language.pick(
+		"\nAchar os rostos nas fotos dessas pastas, para você dizer de quem são e achar as fotos de cada pessoa?\n"+
+			"Isso guarda dados biométricos: números que reconhecem o rosto de outras pessoas, que não foram consultadas.\n"+
+			"Eles ficam só neste computador, ninguém recebe nome sem você confirmar, e `cade faces forget` apaga tudo.\n"+
+			"Pede dois modelos, 39 MB no total (`go tool mage faceModels`) e leva menos de 1 s por foto em CPU. [s/N]: ",
+		"\nFind the faces in the photos of these folders, so you can say who they are and find each person's photos?\n"+
+			"This keeps biometric data: numbers that recognize the faces of other people, who were not asked.\n"+
+			"They stay on this computer, nobody is named without your word, and `cade faces forget` deletes it all.\n"+
+			"Needs two models, 39 MB in all (`go tool mage faceModels`) and takes under 1 s per photo on a CPU. [y/N]: "))
 }
 
 // chooseFound asks about candidates, or says none were found.
@@ -117,7 +159,7 @@ func (env commandEnv) printInitSummary(sources config.SourcesConfig) {
 // is under the working directory. It writes "/", as the config and the
 // database keep paths on every system (#54).
 func resolvePath(path, home string) string {
-	absolute, err := filepath.Abs(config.ExpandHomeIn(path, home))
+	absolute, err := filepath.Abs(homepath.ExpandIn(path, home))
 	if err != nil {
 		return path
 	}

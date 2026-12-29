@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/chipskein/cade/internal/config"
+	"github.com/chipskein/cade/internal/homepath"
 )
 
 // EnvVar names an environment variable that overrides a build setting,
@@ -39,6 +39,10 @@ const (
 	EnvGenerationModel EnvVar = "GENERATION_MODEL"
 	EnvVisionProjector EnvVar = "VISION_PROJECTOR"
 	EnvRerankerModel   EnvVar = "RERANKER_MODEL"
+	EnvSpeechModel     EnvVar = "SPEECH_MODEL"
+	EnvSpeechProjector EnvVar = "SPEECH_PROJECTOR"
+	EnvFaceDetector    EnvVar = "FACE_DETECTOR"
+	EnvFaceRecognizer  EnvVar = "FACE_RECOGNIZER"
 )
 
 // settingDefaults are the values used when the variable is unset. HOME-based
@@ -103,12 +107,12 @@ type Settings struct {
 }
 
 // LoadSettings applies env over the defaults; the models go where cade on
-// goos looks for them (config.DataDirFor).
+// goos looks for them (homepath.DataDirFor).
 //
 //	settings := LoadSettings(ProcessEnvironment{}, runtime.GOOS)
 func LoadSettings(env Environment, goos string) Settings {
 	home := setting(env, EnvHome)
-	modelsDir := filepath.FromSlash(config.ExpandHomeIn(config.DataDirFor(goos)+modelsUnderDataDir, home))
+	modelsDir := filepath.FromSlash(homepath.ExpandIn(homepath.DataDirFor(goos)+modelsUnderDataDir, home))
 	settings := Settings{
 		CudaArch: setting(env, EnvCudaArch), CudaHome: setting(env, EnvCudaHome),
 		NvccCCBin: setting(env, EnvNvccCCBin), LlamaNative: setting(env, EnvLlamaNative),

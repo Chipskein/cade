@@ -41,6 +41,9 @@ func TestReindexCaptionsDescribesOutdatedImagesAgain(t *testing.T) {
 	if stored.Image().Model != "Qwen3.5-2B-Q4_K_M.gguf" || !strings.Contains(stored.Content, "um terminal novo") || strings.Contains(stored.Content, "antiga") {
 		t.Fatalf("expected the new description stored, got %+v", stored)
 	}
+	if world.store.WordErasures != 1 {
+		t.Fatalf("expected the old description's words erased once, got %d", world.store.WordErasures)
+	}
 	if !world.describer.Closed || world.describerOpenAtEmbedderLoad || len(world.embedder.Inputs) == 0 {
 		t.Fatalf("expected the vision model freed before embedding the new text, got open=%v embeds=%d", world.describerOpenAtEmbedderLoad, len(world.embedder.Inputs))
 	}
