@@ -18,10 +18,6 @@ const MaxTokens = 448
 // ContextTokens holds a segment (about 400 tokens), its reply and the prompt.
 const ContextTokens = 1024
 
-// silencePower is about -60 dBFS, below any recorded voice. Such a segment is
-// not given to the model, which can make up speech for silence.
-const silencePower = 1e-6
-
 // Part is what was said in a stretch of an audio; Text is empty when nobody
 // speaks.
 type Part struct {
@@ -92,7 +88,7 @@ func Transcribe(ctx context.Context, stream audiofile.Stream, model llm.Transcri
 }
 
 func transcribeSegment(ctx context.Context, model llm.Transcriber, part segment) (string, error) {
-	if power(part.samples) < silencePower {
+	if !mayHoldSpeech(part.samples) {
 		return "", ctx.Err()
 	}
 	reply, err := model.TranscribeAudio(ctx, part.samples, MaxTokens)

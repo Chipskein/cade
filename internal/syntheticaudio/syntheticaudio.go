@@ -11,7 +11,11 @@ import (
 const (
 	toneAmplitude  = 0.5
 	bytesPerSample = 2
-	pcmHeaderBytes = 16
+	// A syllable in two is at a quarter of the volume, 12 dB below.
+	voiceHertz         = 300
+	syllablesPerSecond = 5
+	unstressedVolume   = 0.25
+	pcmHeaderBytes     = 16
 	// riffHeaderBytes is everything of the RIFF size but the samples.
 	riffHeaderBytes = 36
 	pcmFormat       = 1
@@ -24,6 +28,21 @@ func Tone(hertz float64, rate, count int) []float32 {
 	samples := make([]float32, count)
 	for index := range samples {
 		samples[index] = float32(toneAmplitude * math.Sin(2*math.Pi*hertz*float64(index)/float64(rate)))
+	}
+	return samples
+}
+
+// Speech is count samples at rate whose volume rises and falls as syllables
+// do: a steady Tone is taken for noise.
+//
+//	second := syntheticaudio.Speech(16000, 16000)
+func Speech(rate, count int) []float32 {
+	samples := Tone(voiceHertz, rate, count)
+	syllable := rate / syllablesPerSecond
+	for index := range samples {
+		if index/syllable%2 == 1 {
+			samples[index] *= unstressedVolume
+		}
 	}
 	return samples
 }

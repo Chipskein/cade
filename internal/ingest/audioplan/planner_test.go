@@ -36,7 +36,7 @@ type planWorld struct {
 
 func newPlanWorld() *planWorld {
 	speech := func() audiofile.Stream {
-		return &testfakes.FakeAudioStream{Samples: syntheticaudio.Tone(440, llm.AudioSampleRate, llm.AudioSampleRate)}
+		return &testfakes.FakeAudioStream{Samples: syntheticaudio.Speech(llm.AudioSampleRate, llm.AudioSampleRate)}
 	}
 	world := &planWorld{
 		store:  testfakes.NewFakeEventStore(),

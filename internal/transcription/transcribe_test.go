@@ -12,10 +12,8 @@ import (
 	"github.com/chipskein/cade/internal/testfakes"
 )
 
-const testToneHz = 300
-
 func speech(length time.Duration) []float32 {
-	return syntheticaudio.Tone(testToneHz, llm.AudioSampleRate, samplesIn(length))
+	return syntheticaudio.Speech(llm.AudioSampleRate, samplesIn(length))
 }
 
 func silence(length time.Duration) []float32 {

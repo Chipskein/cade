@@ -3,6 +3,7 @@ package syntheticaudio
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 )
 
@@ -23,5 +24,14 @@ func TestWAVDeclaresItsOwnSize(t *testing.T) {
 	}
 	if declared := binary.LittleEndian.Uint32(raw[4:]); int(declared) != len(raw)-8 {
 		t.Fatalf("expected a declared size of %d, got %d", len(raw)-8, declared)
+	}
+}
+
+func TestSpeechRisesAndFalls(t *testing.T) {
+	const rate = 1000
+	samples := Speech(rate, rate)
+	loud, quiet := slices.Max(samples[:200]), slices.Max(samples[200:400])
+	if len(samples) != rate || quiet <= 0 || quiet > loud/2 {
+		t.Fatalf("expected a loud syllable then a quiet one, got %v and %v", loud, quiet)
 	}
 }
