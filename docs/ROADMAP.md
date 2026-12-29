@@ -13,7 +13,7 @@ Cada fase é uma issue no GitHub, com as tasks e os arquivos de cada uma. Aqui f
 - Uma fase (ou parte dela) por vez. Cada task é um commit que passa no `go tool mage check` sozinho e muda no máximo 10 arquivos, contando testes e docs ([AGENTS.md](../AGENTS.md)).
 - Cada entrega vem com testes (`go tool mage test`), a suíte (`go tool mage eval`) quando afeta busca ou plano, `go tool mage bench` quando afeta desempenho, e docs (README EN/PT, `docs/USECASES.md`, PRIVACY quando toca dados, CHANGELOG, e os diagramas de `docs/ARCHITECTURE.md` quando muda quem chama quem).
 - Mudança de esquema é migração (`PRAGMA user_version`, com cópia quando reescreve dados), nunca `forget` + `ingest`: reimportar perde dados, porque o cache do Teams expira e o histórico do Chrome guarda só ~90 dias.
-- Tudo continua local, sem rede em tempo de execução. Propostas que dependem de rede (por exemplo, consultar a API do GitHub para saber se um PR foi mergeado) ficam fora.
+- Tudo continua local, sem rede em tempo de execução. Propostas que dependem de rede (por exemplo, consultar a API do GitHub para saber se um PR foi mergeado) ficam fora. A única exceção é o `cade sync` ([fase 39a](#fase-39a--vários-computadores)): entre computadores da própria pessoa, e só quando ela roda o comando.
 
 ## Foco da v0.2.0
 
@@ -34,6 +34,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 2. **Fechar o que ficou aberto:** macOS e Windows numa máquina real e as medições do CI (#110).
 3. **Fontes multimodais:** PDFs (#108), áudios pela transcrição (#59), vídeos pelos quadros e pela fala (#60) e rostos (#23). Todos usam as representações da [fase 28](#fase-28--representações-multimodais), vêm desligados por padrão e seguem as [regras para dados sensíveis e biométricos](../PRIVACY.pt-BR.md#regras-para-dados-sensíveis-e-biométricos).
 4. **Custo da pergunta:** o modo daemon do `ask` (#109), medido no fim, com o `ask` como as fases anteriores o deixarem.
+5. **Vários computadores:** juntar os dados da mesma pessoa (#124), com as migrações no mesmo lançamento das outras.
 
 ## Situação
 
@@ -65,6 +66,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | feito | médio | alto |
 | 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | feito | médio | alto |
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
+| 39a | [Vários computadores](#fase-39a--vários-computadores) | [#124](https://github.com/Chipskein/cade/issues/124) | em andamento | alto | alto |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | a fazer | pré-requisito do lançamento | baixo |
 | — | [A definir](#a-definir) | — | em aberto | — | — |
 
@@ -86,6 +88,7 @@ Na v0.3.0:
 - **Áudio antes de vídeo (36, 37):** o vídeo usa a transcrição do áudio para a trilha de fala.
 - **Rostos por último entre as fontes (38):** é dado biométrico, precisa de outro runtime de inferência e de um modelo com licença compatível com a GPLv3.
 - **Daemon no fim (39):** é independente e pode correr em paralelo. Fica no fim porque só dá para decidir se compensa medindo o `ask` como as fases anteriores o deixarem.
+- **Vários computadores depois das fontes (39a):** o que viaja de um computador para outro inclui os derivados das fases 35 a 38, então o formato só fecha depois delas.
 - **Empacotamento (40) por último.**
 
 ### Onde cada fase entra no código
@@ -465,6 +468,18 @@ O processo da v0.1.0 continua:
 - **Aceite:** a decisão medida, com o tempo ganho por pergunta contra a memória ocupada (~2,5 GB de GPU ou ~3,9 GB de RAM). Se implementado, `ask` e `ask --json` iguais com e sem o daemon.
 - **Resultado:** implementado, opt-in (`cade daemon start`). A regra era cortar pelo menos 50% do tempo até o primeiro token na GPU com o cache quente, e a medição deu 78% (pergunta lida por regras) e 59% (lida pelo modelo), por ~2,2 GB de memória da GPU ([BENCHMARKS](BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)). O segundo número depende do atalho da gramática, da mesma fase; sem ele eram 34%. Na CPU o daemon quase não ajuda.
 - **Pendente:** conferir o named pipe numa instalação de verdade do Windows; o CI cobre os testes dele.
+
+## Fase 39a — Vários computadores
+
+**Issue:** [#124](https://github.com/Chipskein/cade/issues/124).
+
+- **Problema:** cada computador tem o seu banco, e o `ask` só acha o que aquele computador ingeriu. O `cade export` escreve os eventos, mas nada os lê de volta, e dois arquivos com o mesmo caminho em computadores diferentes têm o mesmo UID.
+- **Mudança:** `cade sync` troca o que falta entre dois bancos da mesma pessoa, com os derivados e os vetores: por SSH, direto na rede local (pareados por um código) ou num pacote cifrado. Cada instalação ganha um id, e um arquivo de outro computador leva o id dele. O que o `cade forget` apaga some dos outros na sincronização seguinte.
+- **Decisões:**
+  - O código de rede fica no próprio cade, num pacote só, e um teste impede que outro o use. `net/http` continua fora.
+  - `cade forget <fonte>` vale só para o computador em que foi rodado; `--everywhere` apaga em todos. O forget de eventos (`--uid`, `--match`, `--person`) sempre se propaga.
+  - Os rostos só vão com `sync.faces` ligado.
+- **Aceite:** os critérios da issue; nada sai do computador e nenhuma porta é aberta sem o comando; um banco existente migra sem `forget` + `ingest`; dados enviados e tempo no BENCHMARKS.
 
 ## Fase 40 — Empacotamento da v0.3.0
 
