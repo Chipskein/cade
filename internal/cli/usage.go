@@ -54,6 +54,8 @@ Comandos:
                                         chave de recuperação
   decrypt [--yes]                       volta o banco para texto puro e apaga a chave
   forget <fonte> | --uid UID            apaga eventos de uma fonte ou um evento;
+                                        com --everywhere, a fonte sai também dos seus
+                                        outros computadores e não volta;
   forget --match TEXTO [--source F]     localiza eventos; --yes confirma em scripts
                                         (também aceita --from D --to D);
                                         o que já saiu da fonte (ex.: cache do Teams
@@ -161,6 +163,8 @@ Commands:
   decrypt [--yes]                       puts the database back in plain text and
                                         deletes the key
   forget <source> | --uid UID           deletes a source's events or one event;
+                                        with --everywhere, the source also leaves your
+                                        other computers, for good;
   forget --match TEXT [--source S]      finds events; --yes confirms in scripts
                                         (also accepts --from D --to D);
                                         what left the source (e.g. an expired Teams

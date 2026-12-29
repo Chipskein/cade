@@ -267,6 +267,8 @@ type DatabaseState struct {
 	ReindexPending  bool
 	// VectorSlots measures the vector blocks, for `cade compact`.
 	VectorSlots VectorSlots
+	// SyncedComputers are the user's other computers (#124).
+	SyncedComputers []SyncedComputer
 }
 
 // ThresholdCalibration pairs the retrieval distance gates with the

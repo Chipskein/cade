@@ -80,6 +80,9 @@ const installationIDSettingKey = "sync_installation_id"
 
 const newInstallationID = `lower(hex(randomblob(16)))`
 
+// syncSchemaVersion is the first with the tables above.
+const syncSchemaVersion = 23
+
 // createSync is schema version 23. The events already stored are numbered in
 // the order they were stored, so the first sync sends them all.
 func createSync(ctx context.Context, tx *sql.Tx) error {
