@@ -251,3 +251,18 @@ func TestDoctorReportsARejectedKey(t *testing.T) {
 		t.Errorf("stdout = %q, want the rejection and the key's source", stdout)
 	}
 }
+
+func TestDoctorShowsTheDaemon(t *testing.T) {
+	world := doctorWorld()
+	if code, stdout, _ := world.run("doctor"); code != 0 || !strings.Contains(stdout, "—      daemon                 parado") {
+		t.Fatalf("expected no daemon and no problem, got %d %q", code, stdout)
+	}
+	startDaemon(t, world)
+	if _, stdout, _ := world.run("doctor"); !strings.Contains(stdout, "ok     daemon                 rodando (pid 1234)") {
+		t.Fatalf("expected the daemon running, got %q", stdout)
+	}
+	world.cfg.Generation.ModelPath += ".new"
+	if code, stdout, _ := world.run("doctor"); !strings.Contains(stdout, "o ask não usa este daemon") {
+		t.Fatalf("expected the stale daemon reported, got %d %q", code, stdout)
+	}
+}

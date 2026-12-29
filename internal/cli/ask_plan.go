@@ -49,7 +49,7 @@ func (env commandEnv) interpret(ctx context.Context, models *askModels, text str
 		env.logger.Debug("question read by rules", "question_chars", len(text))
 		return plan, nil
 	}
-	generator, err := models.loadedGenerator()
+	generator, err := models.loadedGenerator(ctx)
 	if err != nil {
 		return queryplan.Plan{}, err
 	}
