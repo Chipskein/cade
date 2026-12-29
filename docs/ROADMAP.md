@@ -64,7 +64,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 36 | [Busca em áudios pela transcrição](#fase-36--busca-em-áudios-pela-transcrição) | [#59](https://github.com/Chipskein/cade/issues/59) | a fazer | alto | alto |
 | 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | a fazer | médio | alto |
 | 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | a fazer | médio | alto |
-| 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | a fazer | médio | médio |
+| 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | a fazer | pré-requisito do lançamento | baixo |
 | — | [A definir](#a-definir) | — | em aberto | — | — |
 
@@ -455,6 +455,8 @@ O processo da v0.1.0 continua:
 - **Problema:** cada `cade ask` carrega os dois modelos. Com o cache de página frio, isso domina na GPU (7,7 s de 8,5 s). Em CPU, o que domina é ler as evidências, que um daemon não evita; a fase 17 reduziu esse custo com o `top_k` 6.
 - **Mudança:** primeiro medir. Se compensar, um processo opt-in que mantém os modelos carregados, atende o `cade ask` por um socket Unix só do dono e encerra depois de um tempo parado. Sem código de rede no binário.
 - **Aceite:** a decisão medida, com o tempo ganho por pergunta contra a memória ocupada (~2,5 GB de GPU ou ~3,9 GB de RAM). Se implementado, `ask` e `ask --json` iguais com e sem o daemon.
+- **Resultado:** implementado, opt-in (`cade daemon start`). A regra era cortar pelo menos 50% do tempo até o primeiro token na GPU com o cache quente, e a medição deu 78% (pergunta lida por regras) e 59% (lida pelo modelo), por ~2,2 GB de memória da GPU ([BENCHMARKS](BENCHMARKS.pt-BR.md#ask-com-os-modelos-carregados-109)). O segundo número depende do atalho da gramática, da mesma fase; sem ele eram 34%. Na CPU o daemon quase não ajuda.
+- **Pendente:** conferir o named pipe numa instalação de verdade do Windows; o CI cobre os testes dele.
 
 ## Fase 40 — Empacotamento da v0.3.0
 
