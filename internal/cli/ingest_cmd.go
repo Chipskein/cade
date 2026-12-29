@@ -40,10 +40,9 @@ func runIngest(ctx context.Context, env commandEnv, args []string) error {
 // ingestPlan is what one run ingests, resolved before any model loads.
 type ingestPlan struct {
 	jobs []ingestJob
-	// The file collectors read captions when created, after
-	// describeImages has filled it.
-	captions ingest.ImageCaptions
-	pdfs     ingest.PDFReadings
+	// The file collectors read readings when created, after readFiles has
+	// filled it.
+	readings ingest.FileReadings
 }
 
 func (env commandEnv) planIngest(args []string) (ingestPlan, error) {
@@ -54,9 +53,9 @@ func (env commandEnv) planIngest(args []string) (ingestPlan, error) {
 	if err != nil {
 		return ingestPlan{}, err
 	}
-	captions, pdfs := ingest.ImageCaptions{}, ingest.PDFReadings{}
-	jobs, err := planIngestJobs(env.toolkit.Sources(cfg, captions, pdfs), args[0], args[1:], env.language)
-	return ingestPlan{jobs: jobs, captions: captions, pdfs: pdfs}, err
+	readings := ingest.NewFileReadings()
+	jobs, err := planIngestJobs(env.toolkit.Sources(cfg, readings), args[0], args[1:], env.language)
+	return ingestPlan{jobs: jobs, readings: readings}, err
 }
 
 // runRecordedIngest runs args in this process, recorded in the state file
@@ -117,10 +116,10 @@ func (env commandEnv) clearStopRequest() {
 }
 
 func (env commandEnv) executeIngest(ctx context.Context, plan ingestPlan) error {
-	describe := func(cfg config.Config, store storage.EventStore) error {
-		return env.describeImages(ctx, cfg, store, plan.jobs, plan.captions, plan.pdfs)
+	readFiles := func(cfg config.Config, store storage.EventStore) error {
+		return env.describeImages(ctx, cfg, store, plan)
 	}
-	return env.withIngestPipeline(ctx, describe, func(pipeline *ingest.Pipeline) error {
+	return env.withIngestPipeline(ctx, readFiles, func(pipeline *ingest.Pipeline) error {
 		return runIngestJobs(ctx, env, pipeline, plan.jobs)
 	})
 }

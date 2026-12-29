@@ -8,6 +8,7 @@ import (
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/export"
+	"github.com/chipskein/cade/internal/ingest"
 	"github.com/chipskein/cade/internal/storage"
 )
 
@@ -79,7 +80,7 @@ func (env commandEnv) checkExportSource(cfg config.Config, source event.Source) 
 	if source == "" {
 		return nil
 	}
-	for _, spec := range env.toolkit.Sources(cfg, nil, nil) {
+	for _, spec := range env.toolkit.Sources(cfg, ingest.FileReadings{}) {
 		if spec.Name == string(source) {
 			return nil
 		}

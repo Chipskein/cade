@@ -52,3 +52,18 @@ type PDFReading struct {
 // before the embedder loads (#108); a file absent from it is ingested as
 // before, by its name.
 type PDFReadings map[string]PDFReading
+
+// FileReadings is what the first stages of `ingest` learned from the files the
+// models read, for the collectors, which have neither the models nor the
+// store. Its maps are filled after the collectors' specs are made.
+type FileReadings struct {
+	Captions ImageCaptions
+	PDFs     PDFReadings
+}
+
+// NewFileReadings has every map ready to be filled.
+//
+//	readings := ingest.NewFileReadings()
+func NewFileReadings() FileReadings {
+	return FileReadings{Captions: ImageCaptions{}, PDFs: PDFReadings{}}
+}

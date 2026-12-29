@@ -105,10 +105,9 @@ type Toolkit struct {
 	TeamsPictures func(ctx context.Context, indexedDBDir string) (map[string][]byte, error)
 	// PDFReader opens the PDFs of the file source (#108).
 	PDFReader pdffile.Reader
-	// Sources builds the collectors; the file and Teams sources read
-	// captions and the file source pdfs, which the first stages of `ingest`
-	// fill.
-	Sources func(cfg config.Config, captions ingest.ImageCaptions, pdfs ingest.PDFReadings) []ingest.SourceSpec
+	// Sources builds the collectors; the file and Teams sources take from
+	// readings what the first stages of `ingest` put there.
+	Sources func(cfg config.Config, readings ingest.FileReadings) []ingest.SourceSpec
 	// StoreReaders build the readers of the browser storages schemas map:
 	// discovery finds which one a location holds, checks read the kind a
 	// schema names. The request cache readers only read the URLs of

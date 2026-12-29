@@ -249,7 +249,7 @@ func (w *fakeWorld) loadGenerator(config.ModelConfig, *slog.Logger) (LoadedGener
 	return w.generator, nil
 }
 
-func (w *fakeWorld) sources(cfg config.Config, captions ingest.ImageCaptions, pdfs ingest.PDFReadings) []ingest.SourceSpec {
+func (w *fakeWorld) sources(cfg config.Config, readings ingest.FileReadings) []ingest.SourceSpec {
 	collector := FakeCollector{Events: []event.Event{sampleCommit}}
 	newCollector := func(string) (ingest.EventCollector, error) { return collector, nil }
 	newFileCollector := newCollector
@@ -262,8 +262,8 @@ func (w *fakeWorld) sources(cfg config.Config, captions ingest.ImageCaptions, pd
 				return nil, err
 			}
 			files, err := fs.Sub(w.files, rootfs.Name(absolute))
-			opts := filesource.OptionsFor(cfg.Sources, captions)
-			opts.PDFs = pdfs
+			opts := filesource.OptionsFor(cfg.Sources, readings.Captions)
+			opts.PDFs = readings.PDFs
 			return filesource.NewCollector(files, absolute, opts), err
 		}
 	}
