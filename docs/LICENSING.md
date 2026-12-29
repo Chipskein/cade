@@ -38,6 +38,10 @@ Taken from `go version -m bin/cade`, from `go.mod` and from the cgo `LDFLAGS` of
 | pion/opus v0.2.0, the Opus decoder (#59) | MIT, parts BSD-2-Clause and BSD-3-Clause | yes | yes |
 | jfreymuth/oggvorbis v1.0.6 and jfreymuth/vorbis (#59) | MIT | yes | yes |
 | gen2brain/aac v0.2.1, the AAC decoder of m4a (#59) | MIT | yes | yes |
+| gen2brain/demux v0.1.2, the MP4 and Matroska reader of videos (#60) | MIT | yes | yes |
+| gen2brain/h264 v0.1.3 and gen2brain/h265 v0.3.4, video decoders (#60) | MIT | yes | yes |
+| gen2brain/vpx v0.4.1, the VP8 and VP9 decoder (#60) | BSD-3-Clause | yes | yes |
+| gen2brain/gav1d v0.4.1, the AV1 decoder (#60) | BSD-2-Clause | yes | yes |
 | miniaudio, vendored by llama.cpp, for wav, mp3 and flac (#59) | public domain or MIT-0 | yes | yes |
 | golang.org/x/image v0.46.0 (`webp`, `draw`, `ccitt`) | BSD-3-Clause | yes | yes |
 | golang.org/x/term v0.46.0 | BSD-3-Clause | yes | yes |
@@ -45,6 +49,20 @@ Taken from `go version -m bin/cade`, from `go.mod` and from the cgo `LDFLAGS` of
 The vendored llama.cpp libraries were not listed in `THIRD_PARTY_NOTICES.md` before this review; they are now, with the texts that require a notice.
 
 SQLite3 Multiple Ciphers came in on 2026-10-13 for the encrypted database (#111), after #57 compared it with SQLCipher. Both are compatible; sqlite3mc was chosen partly because SQLCipher needs OpenSSL (Apache-2.0) on Linux and Windows, which a GPLv2 binary could not link and which adds another library to every build. `go tool mage` builds it from the release amalgamation, checked against its SHA-256 (`internal/devtasks/sqlite3mc.go`).
+
+### Decoding videos (#60)
+
+Three ways were compared before writing any code. All of them are compatible with the GPLv3, so the license did not decide:
+
+| | Pure Go (chosen) | The system's ffmpeg | libav* through cgo |
+|---|---|---|---|
+| License | MIT and BSD, linked | none on cade: another process | LGPL-2.1-or-later or GPL, by how it is built, linked |
+| Formats | mp4, mov, mkv, webm; H.264, H.265, VP8, VP9, AV1 | nearly all | the ones built in |
+| Linux, macOS, Windows | the same, nothing to install | the user installs it; versions vary | one FFmpeg build per system |
+| Network code | none | has it, to be kept off | can be left out |
+
+- **The check that decided:** about 6,100 pictures of 23 videos in the five codecs, eight of them public samples, came out equal byte for byte to ffmpeg's; about 2,400 damaged files caused no panic and no hang.
+- **Patents:** H.264 and H.265 are covered by patents in some countries, and a copyright license does not grant them; the authors of the decoders say so. The same holds for FFmpeg. VP8, VP9 and AV1 come with a patent grant from their authors.
 
 ## Outside the binary
 

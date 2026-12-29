@@ -58,11 +58,11 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 31 | [Empacotamento da v0.2.0](#fase-31--empacotamento-da-v020) | — | feito | pré-requisito do lançamento | baixo |
 | 32 | [FreeBSD, macOS e Windows (v0.2.1)](#fase-32--freebsd-macos-e-windows-v021) | [#101](https://github.com/Chipskein/cade/issues/101), [#53](https://github.com/Chipskein/cade/issues/53), [#54](https://github.com/Chipskein/cade/issues/54) | feito | médio | alto |
 | 33 | [Criptografia do banco](#fase-33--criptografia-do-banco) | [#57](https://github.com/Chipskein/cade/issues/57) | feito | alto | médio |
-| 33a | [Banco cifrado (opt-in)](#fase-33a--banco-cifrado-opt-in) | [#111](https://github.com/Chipskein/cade/issues/111) | a fazer | alto | alto |
-| 34 | [Pendências da v0.2.1 e do CI](#fase-34--pendências-da-v021-e-do-ci) | [#110](https://github.com/Chipskein/cade/issues/110) | a fazer | médio | baixo |
+| 33a | [Banco cifrado (opt-in)](#fase-33a--banco-cifrado-opt-in) | [#111](https://github.com/Chipskein/cade/issues/111) | feito | alto | alto |
+| 34 | [Pendências da v0.2.1 e do CI](#fase-34--pendências-da-v021-e-do-ci) | [#110](https://github.com/Chipskein/cade/issues/110) | parcial | médio | baixo |
 | 35 | [Busca em PDFs](#fase-35--busca-em-pdfs) | [#108](https://github.com/Chipskein/cade/issues/108) | feito | alto | médio |
 | 36 | [Busca em áudios pela transcrição](#fase-36--busca-em-áudios-pela-transcrição) | [#59](https://github.com/Chipskein/cade/issues/59) | feito | alto | alto |
-| 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | a fazer | médio | alto |
+| 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | feito | médio | alto |
 | 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | a fazer | médio | alto |
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | a fazer | pré-requisito do lançamento | baixo |
@@ -406,6 +406,8 @@ O processo da v0.1.0 continua:
   - `cade encrypt` e `cade decrypt`, com backup e chave de recuperação.
   - Um `cache_size` maior compensa a decifragem.
 - **Aceite:** sem `cade encrypt`, tudo igual a hoje. Depois dele, nenhum texto legível no banco, no WAL e nas cópias novas, e `ask`, `ingest` (inclusive pelo timer), `forget`, `doctor` e `export` funcionando. O custo frio e quente no BENCHMARKS. CI verde no Linux, macOS e Windows.
+- **Resultado** ([BENCHMARKS](BENCHMARKS.pt-BR.md#banco-cifrado-111)): entregue no PR [#113](https://github.com/Chipskein/cade/pull/113). Um `ask` frio com 100 mil eventos custa 0,3 s a mais, e o `systemd-creds` soma 0,8 s por comando. O `go tool mage eval` não rodou naquele PR; passou depois, nas fases 35 e 36.
+- **Pendente:** conferir o Keychain num Mac de verdade e a DPAPI num Windows de verdade; hoje os cobrem um fake e o wine.
 
 ## Fase 34 — Pendências da v0.2.1 e do CI
 
@@ -414,6 +416,9 @@ O processo da v0.1.0 continua:
 - **Problema:** o macOS (#53) e o Windows (#54) foram validados só nos runners do GitHub. Os critérios de uso real ficaram sem verificar, e o Metal gerou lixo num Mac virtual. Do CI da fase 10 (v0.0.0), faltam o tempo com o cache quente, um PR quebrado ficando vermelho e quanto o `eval.yml` leva em CPU.
 - **Mudança:** medir o CI e registrar em `docs/DEVELOPMENT.md`. Rodar os critérios da #53 e da #54 numa máquina de verdade, se alguém com um Mac ou um Windows puder. No Mac, se o Metal funcionar, voltar o padrão para a GPU.
 - **Aceite:** as medições do CI em EN e PT. Os critérios das duas plataformas verificados, ou a pendência registrada aqui com o motivo.
+- **Resultado:** a issue fechou em 2026-11-14 sem nenhuma entrega. Os três registros do CI foram tirados depois das execuções que já existiam ([DEVELOPMENT](DEVELOPMENT.pt-BR.md#ci)).
+- **Pendente, por falta de máquina:** os critérios de uso real da #53 e da #54 e o Metal num Mac de verdade. Os arquivos dos dois sistemas continuam experimentais.
+- **Pendente no `eval.yml`:** a execução semanal falha desde 2026-10-05. Na de 2026-12-28, em CPU, o recall no teste foi 0,92 contra o piso de 0,93, porque faltou a imagem `img-deploy`; na GPU, a suíte passa.
 
 ## Fase 35 — Busca em PDFs
 
@@ -440,6 +445,7 @@ O processo da v0.1.0 continua:
 - **Problema:** gravações de tela e reuniões gravadas não têm texto a buscar.
 - **Mudança:** tratar o vídeo como quadros amostrados (descritos como na fase 19) mais uma trilha de áudio (transcrita como na fase 36). Os dois viram representações com o instante. A decodificação (FFmpeg por cgo, o binário do sistema ou Go puro para alguns formatos) é a decisão de licença mais difícil da versão. Vem desligada por padrão (`sources.video`).
 - **Aceite:** um vídeo é encontrado pelo que aparece e pelo que é dito, com o instante na citação; o custo por minuto no BENCHMARKS; `forget` cobrindo quadros e transcrições; `go tool mage eval` e `evalCaptions` sem piorar.
+- **Resultado** ([BENCHMARKS](BENCHMARKS.pt-BR.md#vídeos)): H.264, H.265, VP8, VP9 e AV1 decodificados em Go puro, sem ffmpeg nem cgo, com quadros idênticos aos do ffmpeg. Um minuto de vídeo em 1080p custa 4,6 s na GPU e 63 s na CPU, e o `go tool mage eval` não piorou. Cada quadro é uma entidade `Image` e a fala uma `Audio`, em vez de uma modalidade `video`, porque uma entidade guarda uma representação de cada tipo. Ficaram de fora quem fala e os vídeos do WhatsApp e do Teams, e pode escapar o que fica menos de 10 s na tela.
 
 ## Fase 38 — Rostos
 
@@ -528,7 +534,7 @@ Os da [v0.2.0](https://github.com/Chipskein/cade/blob/v0.2.0/docs/ROADMAP.md#cri
 - [ ] `go tool mage check` e `go tool mage eval` passam, com as métricas reportadas no conjunto de **teste**;
 - [ ] recall, MRR e rejeição no teste ficam iguais ou melhores que o baseline da v0.2.0, em todos os tamanhos da curva de escala, e os casos novos de PDF, áudio e vídeo passam;
 - [x] a decisão sobre a criptografia do banco está no PRIVACY (fase 33);
-- [ ] o `cade encrypt` (fase 33a) faz backup antes, tem teste de que o banco, o WAL e as cópias novas não têm texto legível, e o `doctor` avisa das cópias antigas em texto puro;
+- [x] o `cade encrypt` (fase 33a) faz backup antes, tem teste de que o banco, o WAL e as cópias novas não têm texto legível, e o `doctor` avisa das cópias antigas em texto puro;
 - [ ] cada fonte nova (PDFs, áudios, vídeos, rostos) vem desligada por padrão, e o PRIVACY diz o que ela extrai e onde fica;
 - [ ] `forget` (por fonte, por evento e por pessoa) apaga as representações novas: texto de PDF, transcrições, quadros e rostos (teste de privacidade);
 - [ ] os rostos seguem as regras para dados biométricos do PRIVACY, com um comando que apaga todos;

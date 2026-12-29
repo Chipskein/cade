@@ -31,7 +31,10 @@ func (env commandEnv) recaptionImages(ctx context.Context) error {
 		}
 		tally, err := env.rewriteInBatches(ctx, cfg, store, outdated, env.captionRewrite(cfg))
 		fmt.Fprintln(env.stdout, rewriteLine(tally, recaptionedNoun, skippedRecaptionNoun, cfg.Generation.ModelName(), env.language))
-		return err
+		if err != nil {
+			return err
+		}
+		return env.describeStoredVideosAgain(ctx, cfg, store)
 	})
 }
 

@@ -65,7 +65,23 @@ func (env commandEnv) askSources(prompt *initPrompt, home string, sources config
 		"\nTranscribe the audios (wav, mp3, flac, ogg, m4a) in these folders with a local model, to find them by what was said?\n"+
 			"What other people say goes into the database too. Takes ~2 s per minute of audio on a GPU and ~26 s on a CPU,\n"+
 			"and needs a 2.5 GB model (`go tool mage speechModels`). [y/N]: "))
+	sources.Video = askVideo(prompt, sources)
 	return sources
+}
+
+// askVideo asks only with images or audio on: without either, nothing would be
+// read from a video (#60).
+func askVideo(prompt *initPrompt, sources config.SourcesConfig) bool {
+	if !sources.Images && !sources.Audio {
+		return false
+	}
+	return prompt.confirm(prompt.language.pick(
+		"\nLer também os vídeos (mp4, mov, mkv, webm) dessas pastas: os quadros, com imagens ligadas, e a fala, com áudios ligados?\n"+
+			"O que aparece e o que outras pessoas dizem na gravação vão para o banco. Uma hora de vídeo leva até ~4 min com GPU\n"+
+			"e ~45 min em CPU, até 5 vídeos por `cade ingest`. [s/N]: ",
+		"\nRead the videos (mp4, mov, mkv, webm) in these folders too: the pictures, with images on, and the speech, with audios on?\n"+
+			"What is on screen and what other people say in a recording go into the database. An hour of video takes up to ~4 min\n"+
+			"on a GPU and ~45 min on a CPU, up to 5 videos per `cade ingest`. [y/N]: "))
 }
 
 // chooseFound asks about candidates, or says none were found.

@@ -53,17 +53,22 @@ func (s *Store) TranscribedAudio(ctx context.Context, sha256 string) (event.Audi
 	if err != nil || len(copies) == 0 {
 		return event.Audio{}, false, err
 	}
-	audio := copies[0].Audio()
-	stored, err := s.RepresentationsOf(ctx, audioOwner(sha256))
+	audio, err := s.withTranscript(ctx, copies[0].Audio())
+	return audio, err == nil, err
+}
+
+// withTranscript puts the stored transcript back into an event's audio.
+func (s *Store) withTranscript(ctx context.Context, audio event.Audio) (event.Audio, error) {
+	stored, err := s.RepresentationsOf(ctx, audioOwner(audio.SHA256))
 	if err != nil {
-		return event.Audio{}, false, err
+		return event.Audio{}, err
 	}
 	for _, rep := range stored {
 		if rep.Kind == representation.KindTranscript {
 			audio.Transcript, audio.Model, audio.Revision = rep.Content, rep.Model, rep.Revision
 		}
 	}
-	return audio, true, nil
+	return audio, nil
 }
 
 // OutdatedAudios lists, oldest first, the transcribed audios present in their

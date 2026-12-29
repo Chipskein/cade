@@ -59,13 +59,17 @@ const (
 
 // Metadata is the stored form of a, merged into a file's metadata.
 func (a Audio) Metadata() Metadata {
-	starts := make([]string, len(a.PartStarts))
-	for index, start := range a.PartStarts {
-		starts[index] = milliseconds(start)
-	}
 	return Metadata{keyAudioSHA256: a.SHA256, AudioStatusKey: string(a.Status), keyAudioDuration: milliseconds(a.Duration),
-		keyAudioPartStarts: strings.Join(starts, partStartSeparator), keyAudioModel: a.Model, keyAudioRevision: strconv.Itoa(a.Revision),
+		keyAudioPartStarts: encodePartStarts(a.PartStarts), keyAudioModel: a.Model, keyAudioRevision: strconv.Itoa(a.Revision),
 		keyAudioTranscript: a.Transcript}
+}
+
+func encodePartStarts(starts []time.Duration) string {
+	encoded := make([]string, len(starts))
+	for index, start := range starts {
+		encoded[index] = milliseconds(start)
+	}
+	return strings.Join(encoded, partStartSeparator)
 }
 
 func milliseconds(length time.Duration) string {

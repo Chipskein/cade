@@ -43,7 +43,17 @@ var (
 var (
 	modalityCues = regexp.MustCompile(`\b(imagem|imagens|fotos?|prints?|capturas?|screenshots?|images?|photos?|pictures?)\b`)
 	audioCues    = regexp.MustCompile(`\b(audios?|gravac(ao|oes)|gravad[ao]s?|recordings?|recorded|podcasts?)\b`)
+	videoCues    = regexp.MustCompile(`\b(videos?|filmage(m|ns)|footage)\b`)
 	relatedCues  = regexp.MustCompile(`\b(quem mais|o que mais|outr[ao]s|who else|what else|others?)\b`)
+)
+
+// A question about a video may be about one of a site or a chat ("o vídeo que vi
+// no YouTube"), so only what is said or shown in it points at the files.
+var (
+	insideVideoCues  = regexp.MustCompile(`\b(fal(a|am|amos|ou|aram|ad[ao]s?)|diz|dizem|disse|disseram|aparec\w*|mostr\w*|explic\w*|discut\w*|said|says?|talk\w*|show|shows|showed|shown|mention\w*|appears?|discuss\w*)\b`)
+	videoOfSiteCues  = regexp.MustCompile(`\b(youtube|vimeo|twitch|netflix|tiktok|instagram|sites?|paginas?|links?|canal|channel|browser|navegador|assisti\w*|watched|visit\w*)\b`)
+	videoOfChatCues  = regexp.MustCompile(`\b(teams|whatsapp|chat|conversas?|mensage(m|ns)|messages?|mand(ou|aram|ei)|envi(ou|aram|ei)|sent|send)\b`)
+	videoOfOtherCues = []*regexp.Regexp{videoOfSiteCues, videoOfChatCues}
 )
 
 // guardPlan drops a mode, status, direction, period, modality, entity or
@@ -53,6 +63,7 @@ func guardPlan(plan Plan, question string) Plan {
 	plan = guardTaskReport(plan, text)
 	plan = guardGraph(plan, text)
 	plan = guardAudio(plan, text)
+	plan = guardVideo(plan, text)
 	if !directionSupported(plan.Criteria, text) {
 		plan.Criteria.Direction = listing.AnyDirection
 	}
@@ -82,6 +93,21 @@ func guardAudio(plan Plan, text string) Plan {
 	if plan.Source != event.SourceFile && audioCues.MatchString(text) {
 		plan.Source = ""
 	}
+	return plan
+}
+
+// guardVideo does the same for a question about what is in a video, unless it
+// names a site or a chat (#60).
+func guardVideo(plan Plan, text string) Plan {
+	if plan.Source == event.SourceFile || !videoCues.MatchString(text) || !insideVideoCues.MatchString(text) {
+		return plan
+	}
+	for _, other := range videoOfOtherCues {
+		if other.MatchString(text) {
+			return plan
+		}
+	}
+	plan.Source = ""
 	return plan
 }
 

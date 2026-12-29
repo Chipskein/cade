@@ -64,7 +64,7 @@ type evidenceReport struct {
 	ExcerptEnd   int `json:"excerpt_end"`
 	// Page of a PDF the excerpt is on, from 1; absent for anything else.
 	Page int `json:"page,omitempty"`
-	// InstantSeconds is when the excerpt starts in an audio; absent for
+	// InstantSeconds is when the excerpt starts in an audio or a video; absent for
 	// anything else, since 0 is the start of one.
 	InstantSeconds *int `json:"instant_seconds,omitempty"`
 	// Untrusted marks text that gives the assistant orders (a prompt

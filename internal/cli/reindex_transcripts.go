@@ -28,9 +28,13 @@ func (env commandEnv) transcribeStoredAgain(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		tally, err := env.rewriteInBatches(ctx, cfg, store, outdated, env.transcriptRewrite(cfg))
+		videos, audios := splitVideos(outdated)
+		tally, err := env.rewriteInBatches(ctx, cfg, store, audios, env.transcriptRewrite(cfg))
 		fmt.Fprintln(env.stdout, rewriteLine(tally, retranscribedNoun, skippedAudioNoun, cfg.Audio.ModelName(), env.language))
-		return err
+		if err != nil {
+			return err
+		}
+		return env.transcribeStoredVideosAgain(ctx, cfg, store, videos)
 	})
 }
 

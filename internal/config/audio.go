@@ -47,18 +47,26 @@ func (c Config) validateAudioLimits() error {
 	if !c.Sources.Audio {
 		return nil
 	}
-	limits := []struct {
-		field string
-		value int64
-	}{
+	return expectPositive("sources.audio", []namedLimit{
 		{"ingest.max_audio_bytes", c.Ingest.MaxAudioBytes},
 		{"ingest.max_audio_minutes", int64(c.Ingest.MaxAudioMinutes)},
 		{"ingest.max_audios_per_run", int64(c.Ingest.MaxAudiosPerRun)},
 		{"ingest.background.max_audios_per_run", int64(c.Ingest.Background.MaxAudiosPerRun)},
-	}
+	})
+}
+
+// namedLimit is a limit under its name in the config file.
+type namedLimit struct {
+	field string
+	value int64
+}
+
+// expectPositive reports the first limit that would let nothing through while
+// source is on.
+func expectPositive(source string, limits []namedLimit) error {
 	for _, limit := range limits {
 		if limit.value <= 0 {
-			return fmt.Errorf("%s is %d, expected a positive number with sources.audio on", limit.field, limit.value)
+			return fmt.Errorf("%s is %d, expected a positive number with %s on", limit.field, limit.value, source)
 		}
 	}
 	return nil

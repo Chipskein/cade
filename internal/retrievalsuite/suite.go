@@ -60,7 +60,8 @@ type Suite struct {
 // fixture of testdata/images: its text is the real description, filled by
 // CaptionImages before the corpus is searched. PDF names a fixture of
 // testdata/pdfs, filled the same way by ReadPDFs, and Audio one of
-// testdata/audio, filled by FillAudios.
+// testdata/audio, filled by FillAudios, and Video one of testdata/video, filled
+// by FillVideos.
 type CorpusEvent struct {
 	ID       string         `json:"id"`
 	Group    string         `json:"group,omitempty"`
@@ -71,6 +72,7 @@ type CorpusEvent struct {
 	Image    string         `json:"image,omitempty"`
 	PDF      string         `json:"pdf,omitempty"`
 	Audio    string         `json:"audio,omitempty"`
+	Video    string         `json:"video,omitempty"`
 }
 
 func (e CorpusEvent) group() string {

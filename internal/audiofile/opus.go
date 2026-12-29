@@ -33,7 +33,7 @@ const (
 
 // opusStream decodes to mono at the model's rate, which Opus does by itself.
 type opusStream struct {
-	packets *oggreader.OggReader
+	next    PacketSource
 	decoder opus.Decoder
 	// skip is what the encoder added before the recording.
 	skip    int
@@ -46,14 +46,28 @@ func openOpus(raw []byte) (Stream, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open ogg opus of %d bytes: %w", len(raw), err)
 	}
-	if header.Channels > maxOpusChannels {
-		return nil, fmt.Errorf("open ogg opus of %d channels, expected at most %d", header.Channels, maxOpusChannels)
+	next := func() ([]byte, error) {
+		packet, _, err := packets.ParseNextPacket()
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			// A recording cut short keeps what it has.
+			return nil, io.EOF
+		}
+		return packet, err
+	}
+	return newOpusStream(next, int(header.Channels), int(header.PreSkip))
+}
+
+// newOpusStream decodes packets, leaving out the first skip samples, counted
+// at opusClockHz.
+func newOpusStream(next PacketSource, channels, skip int) (Stream, error) {
+	if channels > maxOpusChannels {
+		return nil, fmt.Errorf("opus of %d channels, expected at most %d", channels, maxOpusChannels)
 	}
 	decoder, err := opus.NewDecoderWithOutput(llm.AudioSampleRate, 1)
 	if err != nil {
 		return nil, fmt.Errorf("create the opus decoder: %w", err)
 	}
-	return &opusStream{packets: packets, decoder: decoder, skip: int(header.PreSkip) * llm.AudioSampleRate / opusClockHz,
+	return &opusStream{next: next, decoder: decoder, skip: skip * llm.AudioSampleRate / opusClockHz,
 		decoded: make([]float32, maxOpusPacket)}, nil
 }
 
@@ -69,11 +83,7 @@ func (s *opusStream) Read(samples []float32) (int, error) {
 }
 
 func (s *opusStream) decodePacket() error {
-	packet, _, err := s.packets.ParseNextPacket()
-	if errors.Is(err, io.ErrUnexpectedEOF) {
-		// A recording cut short keeps what it has.
-		return io.EOF
-	}
+	packet, err := s.next()
 	if err != nil {
 		return err
 	}

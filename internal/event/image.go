@@ -1,9 +1,6 @@
 package event
 
-import (
-	"strconv"
-	"strings"
-)
+import "strconv"
 
 // CaptionStatus is where a file event's image stands in being described
 // (phase 19).
@@ -110,7 +107,7 @@ func (e Event) WithoutImageText() Event {
 		delete(metadata, key)
 	}
 	for key := range metadata {
-		if strings.HasPrefix(key, pdfPageTextKeyPrefix) {
+		if isListedImageText(key) {
 			delete(metadata, key)
 		}
 	}

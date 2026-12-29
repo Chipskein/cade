@@ -631,6 +631,30 @@ Measured with the GPU at its default 170 W, not the 120 W of the other sections.
 
 `CADE_FLEURS_DIR` holds `pt_br/` and `en_us/`, each with the `test.tsv` of the dataset and, in `clips/`, the files of its `test.tar.gz`. These numbers used the clips at the start of each archive (298 and 448), one recording per sentence.
 
+## Videos
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'ChooseFrames|DescribeVideo|TranscribeVideo' -benchtime 5x -benchmem ./internal/benchmarks` and the same without `,cuda` (2x), with `CADE_BENCH_VIDEO`, `CADE_TEST_GENERATION_MODEL`, `CADE_TEST_VISION_PROJECTOR`, `CADE_TEST_AUDIO_MODEL` and `CADE_TEST_AUDIO_PROJECTOR` (raw output and the recipe of the clip in `bench/video.txt`) · 2026-12-29 · `5842c8c`
+
+| Per minute of 1080p video at 30 fps | GPU | CPU |
+|---|---:|---:|
+| Choosing the pictures (H.264), no model | 0.5 s | 0.5 s |
+| Choosing and describing 2 pictures | 2.4 s | 34 s |
+| Transcribing the speech | 2.1 s | 29 s |
+| **All of it** | **4.6 s** | **63 s** |
+| Memory with the vision model, then with the speech model | 2.6, then 2.8 GB of VRAM | 2.9, then 2.9 GB of RAM |
+
+| Choosing the pictures, by codec | H.264 | H.265 | VP9 | AV1 |
+|---|---:|---:|---:|---:|
+| s per minute of video | 0.47 | 0.74 | 0.57 | 0.51 |
+
+- **An hour of video** takes about 3.6 min on the GPU and 46 min on the CPU, estimated from the table: at most 60 pictures, plus the speech. The two models never load together.
+- **The CPU numbers vary with the load of the machine.** They were taken with a browser open. The speech took 40 s per minute in one run and 29 s in the next, where an audio took 33 s; on a quieter machine an audio takes 25.6 s ([Audios](#audios)). The speech of a video costs what an audio costs.
+- **What makes it cheaper:** a screen that does not change is described once, and `ingest.video_frames_per_minute` lowers the ceiling. A video with few key frames (common in browser recordings) costs more to decode, which was not measured here.
+- **The decoders match ffmpeg:** 6,148 pictures of 23 clips in H.264, H.265, VP8, VP9 and AV1 came out identical, bit for bit.
+- **Retrieval:** the suite gains a video found by its screen, one by its speech, and one question nothing answers. On the test set, recall 1.00, MRR 0.86 (0.85 before) and rejection 1.00; every case that passed before still passes. Image description coverage stays at 1.00.
+- **Plan:** 145 of 169 questions fully right; the 165 of before stay at 142. The new miss is "em qual vídeo aparece o gráfico de vendas?", whose topic came back as "vídeo".
+- **Not measured:** real meetings and screen recordings. The clip shows still pictures over a lecture.
+
 ## Memory
 
 > `go test -tags sqlite_fts5,cuda -run '^$' -bench 'EmbedEvent|PlanQuestion|Answer' -benchtime 5x ./internal/benchmarks` and the same without `,cuda`, with `CADE_TEST_EMBEDDING_MODEL`, `CADE_TEST_GENERATION_MODEL` and `CADE_TEST_VISION_PROJECTOR` pointing at the models · 2026-09-30 · `f4e5379`

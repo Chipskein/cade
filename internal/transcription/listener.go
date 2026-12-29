@@ -29,8 +29,18 @@ type ClosableTranscriber interface {
 // it, so a run with nothing new never loads it.
 type Loader func() (ClosableTranscriber, error)
 
-// Listener turns the bytes of an audio file into its transcript: shared by
-// `ingest` and `reindex --transcripts`.
+// Recording is a sound to transcribe: an audio file, or the sound of a video.
+type Recording struct {
+	// Name only appears in the debug log.
+	Name   string
+	SHA256 string
+	// Open plays it from the start; it is called more than once.
+	Open        func() (audiofile.Stream, error)
+	MaxDuration time.Duration
+}
+
+// Listener turns a recording into its transcript: shared by `ingest` and
+// `reindex --transcripts`.
 type Listener struct {
 	reader      audiofile.Reader
 	load        Loader
@@ -70,40 +80,56 @@ func Hash(raw []byte) string {
 	return hex.EncodeToString(digest[:])
 }
 
-// Inspect plays raw to its end, without the model: the audio waits to be
-// transcribed, or is unreadable when it does not decode or is too long. name
-// only appears in the debug log. An error is a cancelled run.
+func (l *Listener) fileRecording(name string, raw []byte) Recording {
+	return Recording{Name: name, SHA256: Hash(raw), MaxDuration: l.maxDuration, Open: func() (audiofile.Stream, error) { return l.reader.Open(raw) }}
+}
+
+// Inspect is InspectRecording for the bytes of an audio file.
 func (l *Listener) Inspect(ctx context.Context, name string, raw []byte) (event.Audio, error) {
-	audio := event.Audio{SHA256: Hash(raw), Status: event.AudioPending}
-	length, err := l.lengthOf(ctx, raw)
+	return l.InspectRecording(ctx, l.fileRecording(name, raw))
+}
+
+// InspectRecording plays recording to its end, without the model: it waits to
+// be transcribed, or is unreadable when it does not decode or is too long. An
+// error is a cancelled run.
+func (l *Listener) InspectRecording(ctx context.Context, recording Recording) (event.Audio, error) {
+	audio := event.Audio{SHA256: recording.SHA256, Status: event.AudioPending}
+	length, err := lengthOfRecording(ctx, recording)
 	if ctx.Err() != nil {
 		return event.Audio{}, ctx.Err()
 	}
 	if err != nil {
-		return l.unreadable(name, audio.SHA256, err), nil
+		return l.unreadable(recording, err), nil
 	}
 	audio.Duration = length
 	return audio, nil
 }
 
-func (l *Listener) lengthOf(ctx context.Context, raw []byte) (time.Duration, error) {
-	stream, err := l.reader.Open(raw)
+func lengthOfRecording(ctx context.Context, recording Recording) (time.Duration, error) {
+	stream, err := recording.Open()
 	if err != nil {
 		return 0, err
 	}
 	defer stream.Close()
-	return Length(ctx, stream, l.maxDuration)
+	return Length(ctx, stream, recording.MaxDuration)
 }
 
-// Listen transcribes raw, which Inspect said is waiting. An error is a failure
-// of the model or a cancelled run.
+// Listen is ListenRecording for the bytes of an audio file.
 func (l *Listener) Listen(ctx context.Context, name string, raw []byte, audio event.Audio) (event.Audio, error) {
+	recording := l.fileRecording(name, raw)
+	recording.SHA256 = audio.SHA256
+	return l.ListenRecording(ctx, recording, audio)
+}
+
+// ListenRecording transcribes recording, which InspectRecording said is
+// waiting, as audio. An error is a failure of the model or a cancelled run.
+func (l *Listener) ListenRecording(ctx context.Context, recording Recording, audio event.Audio) (event.Audio, error) {
 	if err := l.ensureLoaded(); err != nil {
 		return event.Audio{}, err
 	}
-	stream, err := l.reader.Open(raw)
+	stream, err := recording.Open()
 	if err != nil {
-		return l.unreadable(name, audio.SHA256, err), nil
+		return l.unreadable(recording, err), nil
 	}
 	defer stream.Close()
 	parts, err := Transcribe(ctx, stream, l.loaded, func(done time.Duration) { l.onProgress(done, audio.Duration) })
@@ -112,7 +138,7 @@ func (l *Listener) Listen(ctx context.Context, name string, raw []byte, audio ev
 		return event.Audio{}, errors.Join(ctx.Err(), err)
 	}
 	if err != nil {
-		return l.unreadable(name, audio.SHA256, err), nil
+		return l.unreadable(recording, err), nil
 	}
 	return l.transcribed(audio, parts), nil
 }
@@ -128,9 +154,9 @@ func (l *Listener) transcribed(audio event.Audio, parts []Part) event.Audio {
 	return audio
 }
 
-func (l *Listener) unreadable(name, hash string, reason error) event.Audio {
-	l.logger.Debug("audio not read", "path", name, "reason", reason.Error())
-	return event.Audio{SHA256: hash, Status: event.AudioUnreadable}
+func (l *Listener) unreadable(recording Recording, reason error) event.Audio {
+	l.logger.Debug("audio not read", "path", recording.Name, "reason", reason.Error())
+	return event.Audio{SHA256: recording.SHA256, Status: event.AudioUnreadable}
 }
 
 func (l *Listener) ensureLoaded() error {

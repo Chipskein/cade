@@ -11,12 +11,18 @@
     "max_audio_bytes": 268435456,
     "max_audio_minutes": 180,
     "max_audios_per_run": 20,
+    "max_video_bytes": 8589934592,
+    "max_video_minutes": 180,
+    "video_frames_per_minute": 2,
+    "max_frames_per_video": 60,
+    "max_videos_per_run": 5,
     "background": {
       "threads": 2,
       "gpu_layers": -1,
       "busy_percent": 50,
       "max_images_per_run": 500,
-      "max_audios_per_run": 200
+      "max_audios_per_run": 200,
+      "max_videos_per_run": 50
     }
   },
   "embedding": {
@@ -91,7 +97,8 @@
     "max_file_bytes": 262144,
     "images": false,
     "pdfs": false,
-    "audio": false
+    "audio": false,
+    "video": false
   },
   "tasks": {
     "task_url_patterns": [

@@ -35,12 +35,24 @@ func openMP4(raw []byte) (Stream, error) {
 		if err != nil {
 			return nil, err
 		}
-		return openAAC(config, units)
+		return openAAC(config, listedPackets(units))
 	}
 	return nil, fmt.Errorf("open an MP4 of %d bytes: %w", len(raw), errNoAACTrack)
 }
 
-func openAAC(config []byte, units [][]byte) (Stream, error) {
+// listedPackets gives units one by one.
+func listedPackets(units [][]byte) PacketSource {
+	return func() ([]byte, error) {
+		if len(units) == 0 {
+			return nil, io.EOF
+		}
+		unit := units[0]
+		units = units[1:]
+		return unit, nil
+	}
+}
+
+func openAAC(config []byte, next PacketSource) (Stream, error) {
 	parsed, err := aac.ParseConfig(config)
 	if err != nil {
 		return nil, fmt.Errorf("read the AAC settings %x: %w", config, err)
@@ -49,7 +61,7 @@ func openAAC(config []byte, units [][]byte) (Stream, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create the AAC decoder: %w", err)
 	}
-	source := &aacSource{decoder: decoder, units: units}
+	source := &aacSource{decoder: decoder, next: next}
 	// Only the first unit tells a decoder of HE-AAC its real rate and channels.
 	if err := source.decodeUnit(); err != nil {
 		return nil, err
@@ -60,7 +72,7 @@ func openAAC(config []byte, units [][]byte) (Stream, error) {
 // aacSource decodes the access units of a track in order.
 type aacSource struct {
 	decoder *aac.Decoder
-	units   [][]byte
+	next    PacketSource
 	decoded []float32
 	pending []float32
 }
@@ -88,14 +100,15 @@ func (s *aacSource) Read(frames []float32) (int, error) {
 }
 
 func (s *aacSource) decodeUnit() error {
-	if len(s.units) == 0 {
-		return io.EOF
-	}
-	decoded, err := s.decoder.Decode(s.decoded[:0], s.units[0])
+	unit, err := s.next()
 	if err != nil {
-		return fmt.Errorf("decode an AAC unit of %d bytes: %w", len(s.units[0]), err)
+		return err
 	}
-	s.units, s.decoded, s.pending = s.units[1:], decoded, decoded
+	decoded, err := s.decoder.Decode(s.decoded[:0], unit)
+	if err != nil {
+		return fmt.Errorf("decode an AAC unit of %d bytes: %w", len(unit), err)
+	}
+	s.decoded, s.pending = decoded, decoded
 	return nil
 }
 
@@ -119,7 +132,11 @@ func aacConfigOf(descriptions []byte) ([]byte, bool) {
 	if len(entry) < aacSampleEntryBytes {
 		return nil, false
 	}
-	esds := childAt(entry[aacSampleEntryBytes:], "esds")
+	return aacConfigIn(childAt(entry[aacSampleEntryBytes:], "esds"))
+}
+
+// aacConfigIn reads the AudioSpecificConfig from the content of an esds box.
+func aacConfigIn(esds []byte) ([]byte, bool) {
 	if len(esds) < versionBytes {
 		return nil, false
 	}

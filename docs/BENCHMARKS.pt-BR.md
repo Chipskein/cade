@@ -631,6 +631,30 @@ Medido com a GPU nos 170 W padrão, não nos 120 W das outras seções.
 
 O `CADE_FLEURS_DIR` tem `pt_br/` e `en_us/`, cada um com o `test.tsv` do conjunto e, em `clips/`, os arquivos do `test.tar.gz`. Estes números usaram os clipes do começo de cada arquivo (298 e 448), uma gravação por frase.
 
+## Vídeos
+
+> `go test -tags sqlite_fts5,cuda -run '^$' -bench 'ChooseFrames|DescribeVideo|TranscribeVideo' -benchtime 5x -benchmem ./internal/benchmarks` e o mesmo sem `,cuda` (2x), com `CADE_BENCH_VIDEO`, `CADE_TEST_GENERATION_MODEL`, `CADE_TEST_VISION_PROJECTOR`, `CADE_TEST_AUDIO_MODEL` e `CADE_TEST_AUDIO_PROJECTOR` (saída bruta e a receita do clipe em `bench/video.txt`) · 2026-12-29 · `5842c8c`
+
+| Por minuto de vídeo em 1080p a 30 fps | GPU | CPU |
+|---|---:|---:|
+| Escolher os quadros (H.264), sem modelo | 0,5 s | 0,5 s |
+| Escolher e descrever 2 quadros | 2,4 s | 34 s |
+| Transcrever a fala | 2,1 s | 29 s |
+| **Tudo** | **4,6 s** | **63 s** |
+| Memória com o modelo de visão, depois com o de fala | 2,6, depois 2,8 GB de VRAM | 2,9, depois 2,9 GB de RAM |
+
+| Escolher os quadros, por codec | H.264 | H.265 | VP9 | AV1 |
+|---|---:|---:|---:|---:|
+| s por minuto de vídeo | 0,47 | 0,74 | 0,57 | 0,51 |
+
+- **Uma hora de vídeo** leva cerca de 3,6 min na GPU e 46 min na CPU, estimados pela tabela: no máximo 60 quadros, mais a fala. Os dois modelos nunca ficam carregados juntos.
+- **Os números de CPU variam com a carga da máquina.** Foram tirados com um navegador aberto. A fala levou 40 s por minuto numa execução e 29 s na seguinte, em que um áudio levou 33 s; com a máquina mais livre, um áudio leva 25,6 s ([Áudios](#áudios)). A fala de um vídeo custa o mesmo que um áudio.
+- **O que barateia:** uma tela que não muda é descrita uma vez, e o `ingest.video_frames_per_minute` baixa o teto. Um vídeo com poucos quadros-chave (comum em gravação de navegador) custa mais para decodificar, o que não foi medido aqui.
+- **Os decodificadores batem com o ffmpeg:** 6.148 quadros de 23 clipes em H.264, H.265, VP8, VP9 e AV1 saíram idênticos, bit a bit.
+- **Busca:** a suíte ganha um vídeo achado pela tela, um pela fala e uma pergunta sem resposta. No conjunto de teste, recall 1,00, MRR 0,86 (0,85 antes) e rejeição 1,00; todo caso que passava continua passando. A cobertura das descrições de imagem segue em 1,00.
+- **Plano:** 145 de 169 perguntas totalmente certas; as 165 de antes seguem em 142. O erro novo é "em qual vídeo aparece o gráfico de vendas?", cujo assunto voltou como "vídeo".
+- **Não medido:** reuniões e gravações de tela de verdade. O clipe mostra imagens paradas sobre uma palestra.
+
 ## Memória
 
 > `go test -tags sqlite_fts5,cuda -run '^$' -bench 'EmbedEvent|PlanQuestion|Answer' -benchtime 5x ./internal/benchmarks` e o mesmo sem `,cuda`, com `CADE_TEST_EMBEDDING_MODEL`, `CADE_TEST_GENERATION_MODEL` e `CADE_TEST_VISION_PROJECTOR` apontando para os modelos · 2026-09-30 · `f4e5379`
