@@ -50,6 +50,11 @@ What changed in each version, the schema migrations, and what each migration rew
 
 - **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
 
+### Answers that depended on the machine (#127)
+
+- **Fixed:** `ask` could miss the right event by a hair, and find it or not depending on whether the models ran on a GPU or a CPU. The same Teams message sent twice now takes one place among the sources; keywords also find the words they begin ("erro" finds "error" and "erros"); and a question naming a person, a folder or "print" also ranks by the words of its topic. On the test set, recall is 1.00 on both ([BENCHMARKS](docs/BENCHMARKS.md#on-another-machine-127)).
+- No database migration and no `reindex`.
+
 ### Videos (#60)
 
 - **`sources.video`** (off by default; `cade init` asks) reads the mp4, m4v, mov, mkv and webm files of `sources.directories`, so `ask` finds one by what was on the screen or by a sentence said in it, and cites the instant: "meeting.mp4, 3:15". The pictures also need `sources.images`, and the speech `sources.audio`; turning the other on later completes the stored videos.

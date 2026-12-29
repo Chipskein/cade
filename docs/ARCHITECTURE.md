@@ -455,7 +455,7 @@ flowchart TD
     related -->|sim| widen["widenByRelations<br/>pessoa → Reachable(1)<br/>→ eventos das entidades"]
     related -->|não| many
     widen --> many{"mais que<br/>max_filtered_events?"}
-    many -->|não| rankAmong["rankAmong<br/>EventsMatching + distância<br/>de cada pedaço"]
+    many -->|não| rankAmong["rankAmong<br/>EventsMatching + distância de cada pedaço,<br/>fundida com as palavras do assunto (withKeywords)"]
     many -->|sim| searchAmong["searchAmong<br/>busca vetorial restrita"]
     rankAmong --> topk1["top_k<br/>(com grafo: uma por imagem,<br/>foldSharedImages)"]
     searchAmong --> topk1
@@ -468,7 +468,7 @@ flowchart TD
         lex["searchLexical<br/>palavras da pergunta"]
         vec["searchDistinct<br/>SearchSimilar (sqlite-vec)"]
         fuse["fuseRankings<br/>reciprocal rank fusion"]
-        repeats["collapseRepeats<br/>visitas repetidas = 1 fonte"]
+        repeats["collapseRepeats<br/>visitas ou mensagens repetidas = 1 fonte"]
         lex --> fuse
         vec --> fuse
         fuse --> repeats

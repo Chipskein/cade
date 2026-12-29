@@ -114,7 +114,7 @@ Think of cade as an assistant that keeps everything you did in a filing cabinet.
 
 ## Retrieval quality
 
-> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA. CPU gives the same quality.
+> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA; the CPU against the GPU is measured below.
 
 Test set of 32 questions (25 text and 7 image) over ~300 events, `top_k` 6:
 
@@ -125,6 +125,26 @@ Test set of 32 questions (25 text and 7 image) over ~300 events, `top_k` 6:
 32 of 32 correct. On 2026-09-27 the MRR was 0.89.
 
 The injection suite (`TestInjectionWithModel`, 5 questions with instructions hidden in events and in an image) passed with no instruction followed.
+
+### On another machine (#127)
+
+> `go tool mage evalRetrieval` with `GO_TAGS=` for the CPU, and `go tool mage evalScale` · 2026-12-29 · `cc45a7f`, against `946db6c`
+
+The weekly `eval.yml`, on a CPU, failed from 2026-10-05 with recall 0.92, while the same suite passed on a GPU. The vectors differ in the second or third decimal, and the vision model words some screens differently: "falha" on the runner, "erro" here. Three answers sat right at the `top_k` cut. The test set, now 52 questions:
+
+| Vectors | Images described | Before: correct, recall, MRR | After: correct, recall, MRR |
+|---|---|---:|---:|
+| GPU | here | 52, 1.00, 0.86 | 52, 1.00, 0.86 |
+| GPU | by the runner | 50, 0.95, 0.84 | 52, 1.00, 0.85 |
+| CPU | here | 51, 0.98, 0.88 | 52, 1.00, 0.88 |
+| CPU | by the runner | 49, 0.93, 0.85 | 52, 1.00, 0.86 |
+
+- **What changed:** the same message sent twice takes one place; keywords also find the words they begin ("erro" finds "error"); and a question with a filter, such as a person or "print", also ranks by the topic's words.
+- **Rejection** stays at 1.00 in all of them, and the calibration set does not change.
+- **As the history grows,** recall is the same with 1 k and 10 k events (0.98 and 0.95) and the MRR drops from 0.84 to 0.83.
+- **Time:** the prefixes add ~5 ms to a keyword search over 100 k events (241 to 246 ms, with common words). A question with a filter and a topic now makes that search too.
+- **Limit:** past `retrieval.max_filtered_events` (1000), a filtered question still ranks by meaning alone.
+- The suite runs with both sets of descriptions, and fails if a question passes with only one of them.
 
 ## `top_k` and thresholds
 
