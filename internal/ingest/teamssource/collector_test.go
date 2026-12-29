@@ -57,7 +57,7 @@ func replyChain(messages ...*v8value.Value) indexeddb.Record {
 	for _, m := range messages {
 		messageMap.Properties = append(messageMap.Properties, v8value.Property{Key: m.Get("id").String(), Value: m})
 	}
-	return indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStore, Value: obj("messageMap", messageMap)}
+	return indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStores[0], Value: obj("messageMap", messageMap)}
 }
 
 func conversationRecord() indexeddb.Record {
@@ -112,7 +112,7 @@ func TestCollectSkipsDeletedAndEmptyMessages(t *testing.T) {
 func TestCollectIgnoresOtherStores(t *testing.T) {
 	pinned := replyChain(message("1", "Text", "oi"))
 	pinned.Container = "pinned-messages-store"
-	failed := indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStore, DecodeErr: errors.New("bad")}
+	failed := indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStores[0], DecodeErr: errors.New("bad")}
 	valid := replyChain(message("2", "Text", "tchau"))
 	events, err := collectTeams(t, FakeIndexedDBReader{Records: []indexeddb.Record{pinned, failed, valid}})
 	if err != nil || len(events) != 1 || !strings.Contains(events[0].Content, "tchau") {
@@ -124,9 +124,9 @@ func TestCollectIgnoresOtherStores(t *testing.T) {
 // ingestion report "0 novos" silently.
 func TestCollectFailsWhenMessageStoreIsMissing(t *testing.T) {
 	renamed := replyChain(message("1", "Text", "oi"))
-	renamed.Container = "replychains-v2"
+	renamed.Container = "replychains-3"
 	_, err := collectTeams(t, FakeIndexedDBReader{Records: []indexeddb.Record{conversationRecord(), renamed}})
-	if err == nil || !strings.Contains(err.Error(), `none in store "replychains"`) || !strings.Contains(err.Error(), "cade teams-schema") {
+	if err == nil || !strings.Contains(err.Error(), `none in the stores ["replychains" "replychains-2"]`) || !strings.Contains(err.Error(), "cade teams-schema") {
 		t.Fatalf("expected an unrecognized-format error pointing to teams-schema, got %v", err)
 	}
 }
@@ -234,9 +234,30 @@ func TestCollectCarriesVersionAsRevision(t *testing.T) {
 // Regression: a reply chain without messageMap panicked with a nil pointer
 // (found by the format sample test).
 func TestReplyChainWithoutMessageMapIsSkipped(t *testing.T) {
-	bare := indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStore, Value: obj("id", str("19:big@thread.v2"))}
+	bare := indexeddb.Record{Namespace: testReplyChainDB, Container: replyChainStores[0], Value: obj("id", str("19:big@thread.v2"))}
 	events, err := collectTeams(t, FakeIndexedDBReader{Records: []indexeddb.Record{bare, replyChain(message("1", "Text", "oi"))}})
 	if err != nil || len(events) != 1 {
 		t.Fatalf("expected the other chain's message and no error, got %d events, %v", len(events), err)
+	}
+}
+
+// Regression guard: by December 2026 the client kept its messages in
+// "replychains-2", and only the few chains left in "replychains" were read.
+func TestCollectReadsTheRenamedMessageStore(t *testing.T) {
+	moved := replyChain(message("2", "Text", "na loja nova"))
+	moved.Container = "replychains-2"
+	events, err := collectTeams(t, FakeIndexedDBReader{Records: []indexeddb.Record{conversationRecord(), moved}})
+	if err != nil || len(events) != 1 || !strings.Contains(events[0].Content, "na loja nova") {
+		t.Fatalf("expected the message of replychains-2, got %d (err %v)", len(events), err)
+	}
+}
+
+func TestCollectEmitsAMessageInBothStoresOnce(t *testing.T) {
+	old := replyChain(message("3", "Text", "nas duas"))
+	moved := replyChain(message("3", "Text", "nas duas"))
+	moved.Container = "replychains-2"
+	events, err := collectTeams(t, FakeIndexedDBReader{Records: []indexeddb.Record{conversationRecord(), old, moved}})
+	if err != nil || len(events) != 1 {
+		t.Fatalf("expected one event for one message, got %d (err %v)", len(events), err)
 	}
 }

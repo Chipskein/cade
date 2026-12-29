@@ -59,6 +59,7 @@ func (c *Collector) CollectEvents(ctx context.Context, emit ingest.EmitFunc) err
 		senders:       profileNames(records),
 		origin:        indexeddb.OriginName(c.dir),
 		captions:      c.captions,
+		emitted:       map[string]bool{},
 	}
 	tally := formatTally{records: len(records)}
 	for _, record := range records {
@@ -75,7 +76,7 @@ func (c *Collector) CollectEvents(ctx context.Context, emit ingest.EmitFunc) err
 // emitReplyChain emits the messages of one reply chain (a thread root and
 // its replies, keyed by message id in messageMap).
 func emitReplyChain(record indexeddb.Record, messages messageContext, emit ingest.EmitFunc, tally *formatTally) error {
-	if !isStore(record, replyChainDatabasePrefix, replyChainStore) {
+	if !isReplyChain(record) {
 		return nil
 	}
 	tally.replyChains++
@@ -92,6 +93,10 @@ func emitReplyChain(record indexeddb.Record, messages messageContext, emit inges
 			continue
 		}
 		ev := message.toEvent(conversationFor(messages, message.conversationID), messages.origin)
+		if messages.emitted[ev.UID] {
+			continue
+		}
+		messages.emitted[ev.UID] = true
 		if err := emit(withPlannedImages(ev, messages.captions)); err != nil {
 			return err
 		}

@@ -25,6 +25,9 @@ type messageContext struct {
 	senders       map[string]string
 	origin        string
 	captions      ingest.ImageCaptions
+	// emitted keeps a message cached in both reply-chain stores from being
+	// emitted twice.
+	emitted map[string]bool
 }
 
 // teamsMessage holds the fields read from one messageMap entry.
