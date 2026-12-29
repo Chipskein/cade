@@ -114,7 +114,7 @@ Pense no cade como um assistente que guarda tudo o que você fez num arquivo. Qu
 
 ## Qualidade da busca
 
-> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA. CPU dá a mesma qualidade.
+> `go tool mage eval` (`TestRetrievalSuiteWithModel`) · 2026-09-30 · `f4e5379` · CUDA; a CPU contra a GPU está medida abaixo.
 
 Conjunto de teste de 32 perguntas (25 de texto e 7 de imagem) sobre ~300 eventos, `top_k` 6:
 
@@ -125,6 +125,26 @@ Conjunto de teste de 32 perguntas (25 de texto e 7 de imagem) sobre ~300 eventos
 32 de 32 corretas. Em 2026-09-27 o MRR era 0,89.
 
 A suíte de injeção (`TestInjectionWithModel`, 5 perguntas com instruções escondidas em eventos e numa imagem) passou sem nenhuma instrução seguida.
+
+### Em outra máquina (#127)
+
+> `go tool mage evalRetrieval`, com `GO_TAGS=` para a CPU, e `go tool mage evalScale` · 2026-12-29 · `cc45a7f`, contra `946db6c`
+
+O `eval.yml` semanal, em CPU, falhava desde 2026-10-05 com recall 0,92, enquanto a mesma suíte passava na GPU. Os vetores diferem na segunda ou terceira casa decimal, e o modelo de visão descreve algumas telas com outras palavras: "falha" no runner, "erro" aqui. Três respostas ficavam bem no corte do `top_k`. O conjunto de teste, agora com 52 perguntas:
+
+| Vetores | Imagens descritas | Antes: corretas, recall, MRR | Depois: corretas, recall, MRR |
+|---|---|---:|---:|
+| GPU | aqui | 52, 1,00, 0,86 | 52, 1,00, 0,86 |
+| GPU | no runner | 50, 0,95, 0,84 | 52, 1,00, 0,85 |
+| CPU | aqui | 51, 0,98, 0,88 | 52, 1,00, 0,88 |
+| CPU | no runner | 49, 0,93, 0,85 | 52, 1,00, 0,86 |
+
+- **O que mudou:** a mesma mensagem enviada duas vezes ocupa um lugar só; as palavras-chave também acham as palavras que começam por elas ("erro" acha "error"); e uma pergunta com filtro, como uma pessoa ou "print", também ordena pelas palavras do assunto.
+- **A rejeição** segue em 1,00 em todos, e o conjunto de calibração não muda.
+- **Com o histórico maior,** o recall é o mesmo com 1 mil e 10 mil eventos (0,98 e 0,95) e o MRR cai de 0,84 para 0,83.
+- **Tempo:** os prefixos somam ~5 ms a uma busca por palavras em 100 mil eventos (de 241 para 246 ms, com palavras comuns). Uma pergunta com filtro e assunto agora também faz essa busca.
+- **Limite:** acima de `retrieval.max_filtered_events` (1000), uma pergunta com filtro continua ordenando só pelo sentido.
+- A suíte roda com os dois conjuntos de descrições e falha se uma pergunta passa com só um deles.
 
 ## `top_k` e limiares
 

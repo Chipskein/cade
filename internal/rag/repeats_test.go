@@ -40,6 +40,32 @@ func TestCollapseRepeatsSeparatesSources(t *testing.T) {
 	}
 }
 
+func messageHit(uid, content, images string) storage.ScoredEvent {
+	return storage.ScoredEvent{Event: event.Event{UID: uid, Source: event.SourceTeams, Timestamp: fixedNow, Content: content,
+		Metadata: event.Metadata{"message_id": uid, event.ImageURLsKey: images}}}
+}
+
+// Regression (#127): the same short message sent twice took two top_k
+// slots.
+func TestCollapseRepeatsFoldsOnlyTheSameMessage(t *testing.T) {
+	const said = "Marcos Lima: já te retorno\nConversa: chat Marcos Lima, Eu"
+	cases := map[string]struct {
+		other storage.ScoredEvent
+		kept  int
+	}{
+		"same text":            {messageHit("b", said, ""), 1},
+		"another sender":       {messageHit("b", "Ana Prado: já te retorno\nConversa: chat Marcos Lima, Eu", ""), 2},
+		"another conversation": {messageHit("b", "Marcos Lima: já te retorno\nConversa: canal Geral", ""), 2},
+		"another picture":      {messageHit("b", said, "https://teams/b.png"), 2},
+	}
+	for name, c := range cases {
+		hits := collapseRepeats([]storage.ScoredEvent{messageHit("a", said, ""), c.other})
+		if len(hits) != c.kept || hits[0].Repeats != 2-c.kept {
+			t.Errorf("%s: expected %d kept, got %+v", name, c.kept, hits)
+		}
+	}
+}
+
 // Regression: 15 visits to one page took every top_k slot.
 func TestRetrieveWidensSearchPastRepeats(t *testing.T) {
 	var results []storage.ScoredEvent

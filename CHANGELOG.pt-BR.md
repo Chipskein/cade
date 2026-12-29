@@ -50,6 +50,11 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 - **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.
 
+### Respostas que dependiam da máquina (#127)
+
+- **Corrigido:** o `ask` podia perder o evento certo por muito pouco, e achá-lo ou não conforme os modelos rodassem na GPU ou na CPU. Agora a mesma mensagem do Teams enviada duas vezes ocupa um lugar só entre as fontes; as palavras-chave também acham as palavras que começam por elas ("erro" acha "error" e "erros"); e uma pergunta que cita uma pessoa, uma pasta ou "print" também ordena pelas palavras do assunto. No conjunto de teste, o recall é 1,00 nas duas ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#em-outra-máquina-127)).
+- Sem migração do banco e sem `reindex`.
+
 ### Vídeos (#60)
 
 - **`sources.video`** (desligado por padrão; o `cade init` pergunta) lê os arquivos mp4, m4v, mov, mkv e webm de `sources.directories`, então o `ask` acha um deles pelo que estava na tela ou por uma frase dita, e cita o instante: "reuniao.mp4, 3:15". Os quadros também dependem de `sources.images`, e a fala de `sources.audio`; ligar o outro depois completa os vídeos já guardados.

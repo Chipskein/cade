@@ -279,9 +279,11 @@ func BenchmarkDatabaseSize(b *testing.B) {
 }
 
 // BenchmarkSearchLexical is the keyword half of hybrid retrieval: a word
-// query and an identifier (hash prefix) query.
+// query, the same as the prefixes retrieval sends (#127), and an
+// identifier (hash prefix) query.
 func BenchmarkSearchLexical(b *testing.B) {
-	queries := map[string]string{"words": `"deploy" OR "cache" OR "login"`, "hash-prefix": `e5f6a7b*`}
+	queries := map[string]string{"words": `"deploy" OR "cache" OR "login"`, "word-prefixes": `"deploy"* OR "cache"* OR "login"*`,
+		"hash-prefix": `e5f6a7b*`}
 	forEachSize(b, func(b *testing.B, bench benchStore) {
 		for name, match := range queries {
 			b.Run(name, func(b *testing.B) {

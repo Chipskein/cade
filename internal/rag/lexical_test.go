@@ -28,8 +28,16 @@ func TestIdentifierMatch(t *testing.T) {
 }
 
 func TestWordsMatchDropsQuestionWords(t *testing.T) {
-	if got := wordsMatch("o que eu fiz sobre a migração do banco ontem?"); got != `"migracao" OR "banco"` {
+	if got := wordsMatch("o que eu fiz sobre a migração do banco ontem?"); got != `"migracao"* OR "banco"*` {
 		t.Fatalf("unexpected keyword query %q", got)
+	}
+}
+
+func TestKeywordTermSearchesLongerWordsAsPrefixes(t *testing.T) {
+	for word, expected := range map[string]string{"erp": `"erp"`, "erro": `"erro"*`} {
+		if got := keywordTerm(word); got != expected {
+			t.Errorf("keywordTerm(%q) = %s, expected %s", word, got, expected)
+		}
 	}
 }
 

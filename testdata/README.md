@@ -12,6 +12,7 @@
 | `queries/retrieval/corpus.json` | Synthetic history searched by the retrieval suite. |
 | `queries/retrieval/calibration.json` | Retrieval questions used to tune thresholds. Report only, no floors. |
 | `queries/retrieval/test.json` | Retrieval questions never used for tuning, with floors (`go tool mage evalRetrieval`). |
+| `queries/retrieval/captions-runner.json` | What the vision model wrote about each image fixture on the CI runner (`eval.yml` of 2026-12-28), secrets masked. The test set also runs with it, because the same model words a screen differently on another machine (#127). |
 | `chrome-indexeddb.leveldb`, `chrome-indexeddb-pages/` | Synthetic Chrome IndexedDB for the IndexedDB and LevelDB readers, written by a real Chrome from the pages. |
 | `firefox-indexeddb/`, `firefox-indexeddb-pages/` | Synthetic Firefox IndexedDB (SQLite with structured clones) for the Firefox reader and the SpiderMonkey decoder, written by a real Floorp from the page with `generate.sh`. Only the `.sqlite` is kept: the Blob and the external clone stay in the `.files` directory the reader never opens. |
 | `teams-formats/` | One Teams cache per format seen, synthetic, written the same way; the Teams reader must keep recognizing each. |

@@ -418,7 +418,7 @@ O processo da v0.1.0 continua:
 - **Aceite:** as medições do CI em EN e PT. Os critérios das duas plataformas verificados, ou a pendência registrada aqui com o motivo.
 - **Resultado:** a issue fechou em 2026-11-14 sem nenhuma entrega. Os três registros do CI foram tirados depois das execuções que já existiam ([DEVELOPMENT](DEVELOPMENT.pt-BR.md#ci)).
 - **Pendente, por falta de máquina:** os critérios de uso real da #53 e da #54 e o Metal num Mac de verdade. Os arquivos dos dois sistemas continuam experimentais.
-- **Pendente no `eval.yml`:** a execução semanal falha desde 2026-10-05. Na de 2026-12-28, em CPU, o recall no teste foi 0,92 contra o piso de 0,93, porque faltou a imagem `img-deploy`; na GPU, a suíte passa.
+- **`eval.yml`:** a execução semanal falhava desde 2026-10-05, com recall 0,92 em CPU contra o piso de 0,93. A causa era a busca, que dependia da máquina em três perguntas, e foi corrigida na [#127](https://github.com/Chipskein/cade/issues/127) ([BENCHMARKS](BENCHMARKS.pt-BR.md#em-outra-máquina-127)).
 
 ## Fase 35 — Busca em PDFs
 
