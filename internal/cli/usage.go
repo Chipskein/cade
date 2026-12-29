@@ -40,10 +40,12 @@ Comandos:
                                         significa visita à criação, sem saber aprovação/merge
   reindex                               recalcula os vetores com o modelo de embedding
                                         configurado (após trocar de modelo); retomável
-  reindex --captions                    descreve de novo as imagens cuja descrição veio
-                                        de outro modelo ou prompt; retomável
-  reindex --transcripts                 transcreve de novo os áudios cuja transcrição
-                                        veio de outro modelo ou versão; retomável
+  reindex --captions                    descreve de novo as imagens e os vídeos cuja
+                                        descrição veio de outro modelo ou prompt;
+                                        retomável
+  reindex --transcripts                 transcreve de novo os áudios e os vídeos cuja
+                                        transcrição veio de outro modelo ou versão;
+                                        retomável
   compact                               devolve ao disco o espaço dos vetores apagados
                                         (sem recalcular embeddings); precisa de espaço
                                         livre para uma cópia dos vetores
@@ -127,10 +129,12 @@ Commands:
                                         visit to its creation page; approval/merge unknown
   reindex                               recomputes vectors with the configured
                                         embedding model (after changing it); resumable
-  reindex --captions                    describes again the images whose description
-                                        another model or prompt wrote; resumable
-  reindex --transcripts                 transcribes again the audios whose transcript
-                                        another model or version wrote; resumable
+  reindex --captions                    describes again the images and videos whose
+                                        description another model or prompt wrote;
+                                        resumable
+  reindex --transcripts                 transcribes again the audios and videos whose
+                                        transcript another model or version wrote;
+                                        resumable
   compact                               returns the space of deleted vectors to the
                                         disk (no embedding recomputed); needs free
                                         space for a copy of the vectors

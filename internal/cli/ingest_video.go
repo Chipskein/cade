@@ -37,11 +37,11 @@ func (env commandEnv) newVideoStage(cfg config.Config, store storage.EventStore,
 	if !cfg.Sources.Video || len(roots) == 0 {
 		return stage, nil
 	}
-	index, supported := store.(videoplan.Store)
-	if !supported {
-		return nil, errors.New(env.language.pick("este banco não guarda o que foi lido de vídeos", "this database does not keep what was read from videos"))
+	planner, err := env.videoPlanner(cfg, store)
+	if err != nil {
+		return nil, err
 	}
-	stage.planner = videoplan.NewPlanner(index, env.toolkit.VideoReader, videoSettings(cfg), env.logger)
+	stage.planner = planner
 	for _, root := range roots {
 		files, err := fs.Sub(env.toolkit.RootFS, rootfs.Name(root))
 		if err != nil {
@@ -50,6 +50,14 @@ func (env commandEnv) newVideoStage(cfg config.Config, store storage.EventStore,
 		stage.directories = append(stage.directories, videoplan.Directory{Files: files, Root: root, Options: filesource.OptionsFor(cfg.Sources, nil)})
 	}
 	return stage, nil
+}
+
+func (env commandEnv) videoPlanner(cfg config.Config, store storage.EventStore) (*videoplan.Planner, error) {
+	index, supported := store.(videoplan.Store)
+	if !supported {
+		return nil, errors.New(env.language.pick("este banco não guarda o que foi lido de vídeos", "this database does not keep what was read from videos"))
+	}
+	return videoplan.NewPlanner(index, env.toolkit.VideoReader, videoSettings(cfg), env.logger), nil
 }
 
 func videoSettings(cfg config.Config) videoplan.Settings {
