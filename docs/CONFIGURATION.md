@@ -16,10 +16,14 @@
 | `ingest.max_images_per_run` | New images described per `ingest` (default 50, ~20 min on a 6-core CPU); the rest wait for the next runs. |
 | `ingest.max_pdf_bytes` | PDFs larger than this are not read (default 64 MiB); they keep their name only and are marked unreadable. |
 | `ingest.max_pdf_pages` | PDFs with more pages than this are not read (default 500), like the ones above. |
-| `ingest.background.threads` | CPU threads for both models in `ingest start` and `ingest --gentle` runs (default `2`; `0` = physical cores). |
-| `ingest.background.gpu_layers` | GPU layers for both models in those runs (default `-1` = all); `0` keeps the GPU free. |
+| `ingest.max_audio_bytes` | Audios larger than this are not transcribed (default 256 MiB); they keep their name only and are marked unreadable. |
+| `ingest.max_audio_minutes` | Audios longer than this are not transcribed (default 180), like the ones above. The length is what decodes, not what the file declares. |
+| `ingest.max_audios_per_run` | New audios transcribed per `ingest` (default 20); the rest wait for the next runs. |
+| `ingest.background.threads` | CPU threads for every model in `ingest start` and `ingest --gentle` runs (default `2`; `0` = physical cores). |
+| `ingest.background.gpu_layers` | GPU layers for every model in those runs (default `-1` = all); `0` keeps the GPU free. |
 | `ingest.background.busy_percent` | Share of the time the models may work in those runs (default `50`, from `1` to `100`); they rest after each call, which is what limits the GPU. |
 | `ingest.background.max_images_per_run` | Replaces `ingest.max_images_per_run` in those runs (default `500`). |
+| `ingest.background.max_audios_per_run` | Replaces `ingest.max_audios_per_run` in those runs (default `200`). |
 | `ingest.retention.max_age_days` | Optional per-source age limit in days; empty by default. Example: `{ "teams": 365 }`. Applied after each source ingestion. |
 | `ingest.retention.max_age_days.git` | Set a positive age in days for git; `0` disables retention. |
 | `ingest.retention.max_age_days.browser` | Set a positive age in days for browser; `0` disables retention. |
@@ -37,6 +41,11 @@
 | `generation.gpu_layers` | GPU layers for generation (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
 | `vision.projector_path` | Vision projector (mmproj GGUF) of the generation model; loaded only by `ingest` to describe images. |
 | `vision.context_tokens` | Generation context while describing an image (default 2048: a 1024 px image, the prompt and the description). |
+| `audio.model_path` | GGUF path of the speech model; loaded only by `ingest` and `reindex --transcripts`. |
+| `audio.projector_path` | Audio projector (mmproj GGUF) released with the speech model. |
+| `audio.context_tokens` | Context of the speech model (default 1024: up to 30 s of audio and what was said). |
+| `audio.threads` | CPU threads for the speech model (`0` = physical cores). |
+| `audio.gpu_layers` | GPU layers for the speech model (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
 | `daemon.idle_minutes` | Minutes without an `ask` after which `cade daemon` ends and frees its memory (default `10`; `0` = only on `cade daemon stop`). |
 | `retrieval.top_k` | Number of events considered as evidence. |
 | `retrieval.max_distance` | Relevance cutoff for unfiltered questions. |
@@ -60,6 +69,7 @@
 | `sources.max_file_bytes` | Max file size to ingest text from. |
 | `sources.images` | Describe png, jpeg and webp files of `sources.directories` with the local vision model (default `false`; `cade init` asks). |
 | `sources.pdfs` | Read the text of PDF files of `sources.directories` (default `false`; `cade init` asks). Scanned pages are described only with `sources.images` also on, and wait until then. |
+| `sources.audio` | Transcribe the audio files (wav, mp3, flac, ogg, opus, m4a) of `sources.directories` with the local speech model (default `false`; `cade init` asks). |
 | `ui.language` | Interface language (`auto`, `pt`, `en`). |
 | `ui.date_order` | Date parsing order for numeric dates. |
 | `tasks.task_url_patterns` | Regexes used to detect task links. |
@@ -77,6 +87,8 @@
 **What is read:** valid UTF-8 text (no NUL bytes) up to `sources.max_file_bytes` (default 256 KiB). Larger files are still recorded without content. Images (png, jpeg, webp) with `sources.images` on get a description from the local vision model in place of raw text.
 
 **PDFs:** with `sources.pdfs` on, the text of each page of a PDF, whatever its size up to `ingest.max_pdf_bytes` and `ingest.max_pdf_pages`. A page with almost no text and one image covering most of it counts as scanned: with `sources.images` also on, that image goes to the vision model, under the same `ingest.max_images_per_run`; with it off, the page waits, and is described once images are turned on. Encrypted or corrupt PDFs, those above the limits and scans in JBIG2 or JPEG 2000 keep what could be read, and never stop an `ingest`. A PDF stored by its name before PDFs were on is read on the next run. Turning PDFs off keeps what was read; `cade forget` removes it.
+
+**Audios:** with `sources.audio` on, what is said in each wav, mp3, flac, ogg, opus or m4a file, transcribed by the speech model that `go tool mage speechModels` downloads (in Portuguese, English and other languages, recognized by themselves). `ask` cites the file and the instant ("meeting.m4a, 12:40"), which is where the part of up to 30 s with the answer starts. The file is decoded whole before the model loads: one that is corrupt, or above `ingest.max_audio_bytes` or `ingest.max_audio_minutes`, keeps its name only and never stops an `ingest`. Each audio is transcribed once, and a moved or copied one reuses the transcript; past `ingest.max_audios_per_run`, the others wait for the next runs. An audio stored by its name before audio was on is transcribed on the next run. After changing the model, `cade reindex --transcripts` transcribes the stored ones again. Turning audio off keeps what was transcribed; `cade forget` removes it. See [PRIVACY](../PRIVACY.md#audios) before turning it on for recordings with other people.
 
 **What is ignored:**
 - Non-UTF-8 files and files containing NUL bytes (binaries).

@@ -64,6 +64,9 @@ type evidenceReport struct {
 	ExcerptEnd   int `json:"excerpt_end"`
 	// Page of a PDF the excerpt is on, from 1; absent for anything else.
 	Page int `json:"page,omitempty"`
+	// InstantSeconds is when the excerpt starts in an audio; absent for
+	// anything else, since 0 is the start of one.
+	InstantSeconds *int `json:"instant_seconds,omitempty"`
 	// Untrusted marks text that gives the assistant orders (a prompt
 	// injection); the model was told not to follow it.
 	Untrusted bool `json:"untrusted"`
@@ -117,9 +120,18 @@ func answerReportOf(answer rag.Answer) *answerReport {
 		page, _ := rag.CitedPage(hit)
 		report.Evidence = append(report.Evidence, evidenceReport{Number: i + 1, Cited: cited[i+1], Distance: hit.Distance,
 			Occurrences: hit.Repeats + 1, LatestAt: latestOccurrence(hit), Chunk: hit.Chunk.Ordinal + 1, Chunks: max(hit.ChunkCount, 1),
-			ExcerptStart: hit.Chunk.Start, ExcerptEnd: excerptEnd(hit), Page: page, Untrusted: rag.AddressesAssistant(hit.Event), Reference: provenance.Of(hit.Event)})
+			ExcerptStart: hit.Chunk.Start, ExcerptEnd: excerptEnd(hit), Page: page, InstantSeconds: instantSeconds(hit), Untrusted: rag.AddressesAssistant(hit.Event), Reference: provenance.Of(hit.Event)})
 	}
 	return report
+}
+
+func instantSeconds(hit storage.ScoredEvent) *int {
+	instant, known := rag.CitedInstant(hit)
+	if !known {
+		return nil
+	}
+	seconds := int(instant.Seconds())
+	return &seconds
 }
 
 func eventReferences(events []event.Event) []provenance.Reference {

@@ -187,6 +187,8 @@ func subjectLabel(finding doctor.Finding, language Language) string {
 		doctor.SubjectEmbeddingModel:  language.pick("modelo de embedding", "embedding model"),
 		doctor.SubjectGenerationModel: language.pick("modelo de geração", "generation model"),
 		doctor.SubjectVisionProjector: language.pick("projetor de visão", "vision projector"),
+		doctor.SubjectSpeechModel:     language.pick("modelo de fala", "speech model"),
+		doctor.SubjectSpeechProjector: language.pick("projetor de áudio", "audio projector"),
 		doctor.SubjectKeywordSearch:   language.pick("busca por palavras", "keyword search"),
 		doctor.SubjectDatabase:        language.pick("banco", "database"),
 		doctor.SubjectEncryption:      language.pick("criptografia", "encryption"),

@@ -19,7 +19,7 @@ var personRoles = map[listing.Role]Role{
 
 // RefsOf lists the entities ev refers to, once per role: the people the
 // people index keeps (same names, same keys; the first spelling wins), for
-// a file event its file and the image it holds, and for a commit the files
+// a file event its file and the image or audio it holds, and for a commit the files
 // it changed.
 //
 //	refs := entity.RefsOf(ev) // [{person "ana prado" "ana prado" sender}]
@@ -31,7 +31,19 @@ func RefsOf(ev event.Event) []Ref {
 	if image, found := imageRef(ev); found {
 		refs = append(refs, image)
 	}
+	if audio, found := audioRef(ev); found {
+		refs = append(refs, audio)
+	}
 	return append(refs, pageImageRefs(ev)...)
+}
+
+// audioRef is the audio a file holds, keyed by its SHA-256 like an image.
+func audioRef(ev event.Event) (Ref, bool) {
+	hash := ev.Audio().SHA256
+	if hash == "" {
+		return Ref{}, false
+	}
+	return Ref{Type: TypeAudio, Key: hash, Name: pathpkg.Base(ev.File().Path), Role: RolePlays}, true
 }
 
 // pageImageRefs are a PDF's scanned pages, keyed by hash like any image, so a

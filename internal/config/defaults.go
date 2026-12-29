@@ -48,6 +48,8 @@ var (
 	defaultDataDir             = homepath.DataDirFor(runtime.GOOS)
 	defaultGenerationModelPath = defaultDataDir + "/models/Qwen3.5-2B-Q4_K_M.gguf"
 	defaultVisionProjectorPath = defaultDataDir + "/models/mmproj-Qwen3.5-2B-F16.gguf"
+	defaultAudioModelPath      = defaultDataDir + "/models/Qwen3-ASR-1.7B-Q8_0.gguf"
+	defaultAudioProjectorPath  = defaultDataDir + "/models/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf"
 	defaultIndexedDBSchemaDir  = bySystem(configDirsBySystem, xdgConfigDir, runtime.GOOS) + "/idb-schemas"
 )
 
@@ -91,6 +93,7 @@ func Defaults() Config {
 		UI:      UIConfig{Language: "auto", DateOrder: "auto"},
 		Ingest:  defaultIngest(),
 		Vision:  VisionConfig{ProjectorPath: defaultVisionProjectorPath, ContextTokens: visionContextTokens},
+		Audio:   defaultAudio(),
 		Daemon:  DaemonConfig{IdleMinutes: defaultDaemonIdleMinutes},
 	}
 }
@@ -120,6 +123,9 @@ func defaultIngest() IngestConfig {
 		MaxImagesPerRun: defaultMaxImagesPerRun,
 		MaxPDFBytes:     defaultMaxPDFBytes,
 		MaxPDFPages:     defaultMaxPDFPages,
+		MaxAudioBytes:   defaultMaxAudioBytes,
+		MaxAudioMinutes: defaultMaxAudioMinutes,
+		MaxAudiosPerRun: defaultMaxAudiosPerRun,
 		Background:      defaultBackground(),
 	}
 }

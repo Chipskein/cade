@@ -35,6 +35,10 @@ Levantado com `go version -m bin/cade`, pelo `go.mod` e pelos `LDFLAGS` do cgo e
 | klauspost/compress v1.20.2 (`snappy`, `s2`, `gzip`, `flate`, `zstd`) | BSD-3-Clause | sim | sim |
 | andybalholm/brotli v1.2.6 | MIT | sim | sim |
 | chipskein/spfdtextextractor v0.1.0, o leitor de PDF (#108) | GPL-3.0-or-later | não | sim |
+| pion/opus v0.2.0, o decodificador de Opus (#59) | MIT, partes BSD-2-Clause e BSD-3-Clause | sim | sim |
+| jfreymuth/oggvorbis v1.0.6 e jfreymuth/vorbis (#59) | MIT | sim | sim |
+| gen2brain/aac v0.2.1, o decodificador de AAC do m4a (#59) | MIT | sim | sim |
+| miniaudio, copiado no llama.cpp, para wav, mp3 e flac (#59) | domínio público ou MIT-0 | sim | sim |
 | golang.org/x/image v0.46.0 (`webp`, `draw`, `ccitt`) | BSD-3-Clause | sim | sim |
 | golang.org/x/term v0.46.0 | BSD-3-Clause | sim | sim |
 
@@ -48,6 +52,8 @@ O SQLite3 Multiple Ciphers entrou em 2026-10-13 para o banco cifrado (#111), dep
 |---|---|---|
 | Mage v1.17.2 | Apache-2.0 | dependência `tool`: compila o cade e nunca é ligado a ele (`internal/buildinfo` já o ignora) |
 | Modelos (nomic-embed-text-v2-moe, Qwen3.5-2B e seu `mmproj`) | Apache-2.0 | dados baixados à parte por `go tool mage models`, nunca distribuídos com o cade |
+| Modelo de fala (Qwen3-ASR-1.7B e seu `mmproj`, #59) | Apache-2.0 | dados baixados à parte por `go tool mage speechModels`, nunca distribuídos com o cade |
+| Clipes do FLEURS em `testdata/audio` (#59) | CC BY 4.0 | dados de teste, com atribuição em `testdata/README.md`; fora do binário |
 | Qwen2.5-3B-Instruct (padrão antigo) | Qwen Research License, não comercial | não é mais baixado; uma configuração que aponte para ele roda sob essa licença |
 | Runtime CUDA e cuBLAS da NVIDIA | proprietária | só o build CUDA local os liga; veja as exceções |
 

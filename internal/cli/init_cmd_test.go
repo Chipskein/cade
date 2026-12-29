@@ -147,3 +147,14 @@ func TestInitLeavesPDFsOffByDefault(t *testing.T) {
 		t.Fatalf("expected PDFs off when the question is not answered, got on (%q)", stderr)
 	}
 }
+
+func TestInitAsksAboutAudiosOnlyWithFolders(t *testing.T) {
+	world := initWorld("n\n\n\n~/notas\n\nn\nn\ns\n")
+	if _, stdout, _ := world.run("init"); !world.writtenCfg.Sources.Audio || world.writtenCfg.Sources.PDFs || !strings.Contains(stdout, "A fala de outras pessoas") {
+		t.Fatalf("expected only audios on, and whose speech is kept, got %+v %q", world.writtenCfg.Sources, stdout)
+	}
+	world = initWorld("n\n\n\n\n")
+	if _, stdout, _ := world.run("init"); world.writtenCfg.Sources.Audio || strings.Contains(stdout, "Transcrever os áudios") {
+		t.Fatalf("expected no audio question without folders, got %q", stdout)
+	}
+}

@@ -30,6 +30,9 @@ type Options struct {
 	// PDFs holds the PDFs read before this collector runs; a PDF in it gets
 	// its pages as text instead of just its name.
 	PDFs ingest.PDFReadings
+	// Audios holds the audios transcribed before this collector runs; an
+	// audio in it gets what was said as text.
+	Audios ingest.AudioReadings
 }
 
 // OptionsFor reads the file source settings; captions may be nil.
@@ -127,6 +130,9 @@ func (c *Collector) emitFile(path string, entry fs.DirEntry, emit ingest.EmitFun
 	if reading, read := c.opts.PDFs[absolutePath]; read {
 		return emit(pdfEvent(fileEvent(absolutePath, info, reading.Text), reading))
 	}
+	if audio, heard := c.opts.Audios[absolutePath]; heard {
+		return emit(audioEvent(fileEvent(absolutePath, info, audio.SearchableText()), audio))
+	}
 	text, err := c.readText(path, info.Size())
 	if err != nil {
 		return err
@@ -148,6 +154,12 @@ func pdfEvent(file event.Event, reading ingest.PDFReading) event.Event {
 	if len(reading.PageImages) > 0 {
 		maps.Copy(file.Metadata, event.PDFPageImagesMetadata(reading.PageImages))
 	}
+	return file
+}
+
+// audioEvent adds the audio's metadata to its file event.
+func audioEvent(file event.Event, audio event.Audio) event.Event {
+	maps.Copy(file.Metadata, audio.Metadata())
 	return file
 }
 

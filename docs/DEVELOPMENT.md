@@ -17,7 +17,7 @@ go tool mage models     # downloads the models to ~/.local/share/cade/models
 go tool mage install    # installs bin/cade (building the default one if missing) to ~/.local/bin (override with PREFIX=...)
 ```
 
-`models` downloads the embedding model, the generation model and its vision projector (`mmproj`), which describes images when `sources.images` is on.
+`models` downloads the embedding model, the generation model and its vision projector (`mmproj`), which describes images when `sources.images` is on. The speech model, for `sources.audio`, comes apart with `go tool mage speechModels` (2.5 GB).
 
 Optional at runtime: [`chafa`](https://github.com/hpjansson/chafa) (e.g. `pacman -S chafa`, `apt install chafa`, `brew install chafa`). `cade ask` looks it up on `PATH` and draws each cited png, jpeg or webp under its citation, only when stdout is a terminal. Without it, or when it fails, the citation is printed as before. It is not linked into the binary: building it needs meson and glib, a heavier toolchain than llama.cpp's for a cosmetic feature.
 
@@ -112,6 +112,7 @@ go tool mage check  # what CI runs: fmtCheck, vet, lint and test
 | `dist` | release archive and SHA-256 in `dist/` |
 | `llama` / `llamaCuda` / `llamaVulkan` | clones the pinned llama.cpp and builds its libraries (the other targets do it when needed) |
 | `models` | downloads the models to `$MODELS_DIR` (default `~/.local/share/cade/models`) |
+| `speechModels` | downloads the speech model and its projector (2.5 GB), which transcribe audios when `sources.audio` is on |
 | `test` / `cover` | unit tests / with the per-function coverage table |
 | `fuzz` | the parser fuzz targets, `$FUZZTIME` each (default `30s`) |
 | `testModels` | every test, including the llama.cpp binding against the real models |
@@ -125,6 +126,6 @@ go tool mage check  # what CI runs: fmtCheck, vet, lint and test
 
 ## Environment variables
 
-`PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `LLAMA_NATIVE` (`OFF` for a portable build), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (default `1h`), `MODE`, `VERSION`.
+`PREFIX`, `DESTDIR`, `MODELS_DIR`, `EMBEDDING_MODEL`, `GENERATION_MODEL`, `SPEECH_MODEL`, `SPEECH_PROJECTOR`, `LLAMA_NATIVE` (`OFF` for a portable build), `CUDA_HOME`, `CUDA_ARCH`, `NVCC_CCBIN`, `EVAL_TIMEOUT` (default `1h`), `MODE`, `VERSION`.
 
 The evaluations and `bench` use the GPU when the CUDA Toolkit is installed; an empty `GO_TAGS` forces the CPU, e.g. `GO_TAGS= go tool mage bench`.

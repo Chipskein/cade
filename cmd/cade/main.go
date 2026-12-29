@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/chipskein/cade/internal/audiofile"
 	"github.com/chipskein/cade/internal/buildinfo"
 	"github.com/chipskein/cade/internal/cli"
 	"github.com/chipskein/cade/internal/config"
@@ -36,6 +37,7 @@ import (
 	"github.com/chipskein/cade/internal/rootfs"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/storage/sqlitestore"
+	"github.com/chipskein/cade/internal/transcription"
 )
 
 func main() {
@@ -70,6 +72,8 @@ func productionToolkit() cli.Toolkit {
 		LoadImageDescriber: loadImageDescriber,
 		Sources:            sourceSpecs,
 		PDFReader:          pdffile.ExtractorReader{},
+		AudioReader:        audiofile.DecoderReader{},
+		LoadTranscriber:    loadTranscriber,
 		TeamsPictures:      teamsPictures,
 		RemoveFile:         os.Remove,
 		OS:                 runtime.GOOS,
@@ -187,6 +191,12 @@ func loadImageDescriber(generation config.ModelConfig, vision config.VisionConfi
 	opts := modelOptions(generation)
 	opts.ContextTokens, opts.Logger = vision.ContextTokens, logger
 	return llamacpp.LoadImageDescriber(opts, vision.ProjectorPath)
+}
+
+func loadTranscriber(settings config.AudioConfig, logger *slog.Logger) (transcription.ClosableTranscriber, error) {
+	opts := modelOptions(settings.ModelConfig)
+	opts.Logger = logger
+	return llamacpp.LoadAudioTranscriber(opts, settings.ProjectorPath)
 }
 
 // promptStateDir holds the question planner's saved prompt state (~70 MB,

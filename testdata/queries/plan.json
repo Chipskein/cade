@@ -1326,6 +1326,18 @@
         ],
         "related": true
       }
+    },
+    {
+      "question": "which recording talks about the invoice deadline?",
+      "expect": {
+        "topic": "invoice deadline"
+      }
+    },
+    {
+      "question": "em qual áudio falamos do deploy de sexta?",
+      "expect": {
+        "topic": "deploy"
+      }
     }
   ]
 }

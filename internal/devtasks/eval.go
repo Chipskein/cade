@@ -14,11 +14,14 @@ const (
 	testGenerationModel testModelVar = "CADE_TEST_GENERATION_MODEL"
 	testVisionProjector testModelVar = "CADE_TEST_VISION_PROJECTOR"
 	testRerankerModel   testModelVar = "CADE_TEST_RERANKER_MODEL"
+	testSpeechModel     testModelVar = "CADE_TEST_AUDIO_MODEL"
+	testSpeechProjector testModelVar = "CADE_TEST_AUDIO_PROJECTOR"
 )
 
 var testModelVars = map[Model]testModelVar{
 	EmbeddingModel: testEmbeddingModel, GenerationModel: testGenerationModel,
 	VisionProjector: testVisionProjector, RerankerModel: testRerankerModel,
+	SpeechModel: testSpeechModel, SpeechProjector: testSpeechProjector,
 }
 
 // Variables the retrieval suite reads (internal/retrievalsuite).

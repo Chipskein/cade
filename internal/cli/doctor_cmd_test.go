@@ -83,6 +83,15 @@ func TestDoctorFailsOnMissingProjectorWithImagesOn(t *testing.T) {
 	}
 }
 
+func TestDoctorFailsOnMissingSpeechModelWithAudioOn(t *testing.T) {
+	world := doctorWorld()
+	world.cfg.Sources.Audio, world.cfg.Audio.ModelPath = true, "/home/ana/models/asr.gguf"
+	code, stdout, _ := world.run("doctor")
+	if code != 1 || !strings.Contains(stdout, "modelo de fala") || !strings.Contains(stdout, "rode `go tool mage speechModels` ou ajuste `audio.model_path`") {
+		t.Fatalf("expected the missing speech model and how to get it, got %d %q", code, stdout)
+	}
+}
+
 func TestDoctorWarnsOnVisionPairingMismatch(t *testing.T) {
 	world := doctorWorld()
 	world.cfg.Sources.Images = true

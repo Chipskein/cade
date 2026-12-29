@@ -18,6 +18,8 @@ const (
 	embeddingModelEnv  = "CADE_TEST_EMBEDDING_MODEL"
 	generationModelEnv = "CADE_TEST_GENERATION_MODEL"
 	visionProjectorEnv = "CADE_TEST_VISION_PROJECTOR"
+	audioModelEnv      = "CADE_TEST_AUDIO_MODEL"
+	audioProjectorEnv  = "CADE_TEST_AUDIO_PROJECTOR"
 )
 
 func modelPathOrSkip(t *testing.T, variable string) string {

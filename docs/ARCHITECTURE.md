@@ -91,14 +91,17 @@ flowchart TD
         imagefile["imagefile<br/>png, jpeg, webp → RGB"]
         pdfplan["ingest/pdfplan<br/>lê os PDFs antes do coletor (#108)"]
         pdffile["pdffile<br/>páginas e escaneados, sobre<br/>spfdtextextractor (#108)"]
+        audioplan["ingest/audioplan<br/>transcreve antes do coletor (#59)"]
+        transcription["transcription<br/>trechos, silêncio e fala (#59)"]
+        audiofile["audiofile<br/>wav, mp3, flac, ogg, m4a → PCM (#59)"]
         ingestrun["ingestrun<br/>estado e trava do ingest (#41)"]
         pacing["pacing<br/>descanso dos modelos (#41)"]
         modeldaemon["modeldaemon<br/>modelos carregados entre<br/>perguntas (#109)"]
     end
 
     subgraph portas["Interfaces do núcleo"]
-        llm["llm<br/>Embedder, Generator,<br/>StructuredGenerator, ImageDescriber"]
-        storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex"]
+        llm["llm<br/>Embedder, Generator,<br/>StructuredGenerator, ImageDescriber,<br/>Transcriber"]
+        storage["storage<br/>EventStore, EmbeddingIndex,<br/>ImageCaptionIndex, AudioTranscriptIndex"]
         event["event<br/>Event"]
     end
 
@@ -163,6 +166,11 @@ flowchart TD
     imagecaption --> imagefile
     pdfplan --> pdffile
     pdfplan --> sources
+    cli --> audioplan
+    audioplan --> sources
+    audioplan --> transcription
+    transcription --> audiofile
+    transcription --> llm
     imagecaption --> llm
     imagecaption --> storage
     pacing --> llm
@@ -214,6 +222,14 @@ Um `ingest` abre o banco, carrega só o modelo de embedding e passa cada coletor
 Com `sources.images` ligado e alvos da fonte `file`, uma primeira etapa (fase 19) descreve as imagens antes de o embedder carregar. O `imagecaption.Planner` percorre as pastas com o mesmo `filesource.Walk` do coletor, e o resultado (`ingest.ImageCaptions`, caminho → `event.Image`) vai para o coletor de arquivos, que usa a descrição como texto do evento. Daí em diante é o pipeline de sempre: máscara de segredos, pedaços, vetores, `chunks_fts`.
 
 Com `sources.pdfs` ligado, o `pdfplan.Planner` faz o mesmo com os PDFs (#108): pula os já lidos nessa versão e entrega ao coletor o texto de cada um, com as páginas separadas por `chunking.PageSeparator`. O `chunking.Split` não deixa um pedaço atravessar páginas, e a página da citação sai da contagem dos separadores antes do pedaço, então sobrevive ao `reindex` e dispensa migração. Com `sources.images` também ligado, a imagem de cada página escaneada passa pelo `imagecaption.Planner` da mesma etapa, com o mesmo modelo e o mesmo limite por execução; ela vira uma entidade `Image` com o papel `page-image`, não `shows`, para uma pergunta sobre imagens não devolver um contrato.
+
+Com `sources.audio` ligado, a etapa seguinte é a dos áudios (#59), depois de o modelo de visão ser liberado e antes de o embedder carregar. O `audioplan.Planner` pula o que já está transcrito nessa versão e reaproveita pelo SHA-256; o resto passa pelo `transcription.Listener`:
+
+- **Primeiro a duração.** O arquivo inteiro é decodificado sem o modelo: o que não decodifica ou passa do limite fica `unreadable`, sem confiar no que o cabeçalho diz. Só depois o modelo carrega, uma vez por execução.
+- **Trechos de até 30 s,** o que o codificador de áudio lê de uma vez, cortados no ponto mais silencioso dos últimos 10 s. O modelo não devolve instantes, então o instante citado é o começo do trecho, até 30 s antes da frase.
+- **Silêncio e ruído não chegam ao modelo,** que inventa frases para eles. O que separa os dois é a variação do volume, não o volume: há voz gravada abaixo de −80 dBFS.
+- **Os trechos usam o separador das páginas de um PDF** (`chunking.PageSeparator`), então `chunking.Split`, a citação e o `reindex` funcionam sem migração; o metadado `audio_part_starts_ms` guarda o começo de cada um.
+- **Decodificadores:** wav, mp3 e flac pelo miniaudio que o llama.cpp já traz (`audiofile/miniaudio`, cgo), ogg por `pion/opus` e `jfreymuth/oggvorbis`, m4a por um leitor próprio de MP4 e `gen2brain/aac`. Um pânico deles num arquivo malformado vira erro daquele arquivo.
 
 ```mermaid
 sequenceDiagram
@@ -345,7 +361,7 @@ sequenceDiagram
     F->>ST: finished · interrupted (SIGTERM, SIGHUP, Ctrl-C) · failed
 ```
 
-O processo filho é um `cade ingest` comum com `config.WithBackgroundLimits()` (threads, `gpu_layers`, imagens por execução de `ingest.background`) e com o embedder e o descritor de imagens embrulhados em `pacing.PacedEmbedder` e `pacing.PacedDescriber`. `--gentle` faz o mesmo no próprio terminal. `status` lê o estado e confere se o pid ainda existe (o `doctor` mostra a mesma data); `pause` manda SIGSTOP e grava `paused`, já que o processo congelado não grava nada; `stop` manda SIGTERM e SIGCONT, que cancelam o contexto como o Ctrl-C mesmo numa execução pausada; `resume` manda SIGCONT a uma pausada ou roda de novo os argumentos gravados, no mesmo modo, e a deduplicação (RF1.5) pula o que já foi gravado.
+O processo filho é um `cade ingest` comum com `config.WithBackgroundLimits()` (threads, `gpu_layers`, imagens por execução de `ingest.background`) e com o embedder e o descritor de imagens embrulhados em `pacing.PacedEmbedder` e `pacing.PacedDescriber` (e o modelo de fala em `pacing.PacedTranscriber`). `--gentle` faz o mesmo no próprio terminal. `status` lê o estado e confere se o pid ainda existe (o `doctor` mostra a mesma data); `pause` manda SIGSTOP e grava `paused`, já que o processo congelado não grava nada; `stop` manda SIGTERM e SIGCONT, que cancelam o contexto como o Ctrl-C mesmo numa execução pausada; `resume` manda SIGCONT a uma pausada ou roda de novo os argumentos gravados, no mesmo modo, e a deduplicação (RF1.5) pula o que já foi gravado.
 
 ---
 
@@ -498,7 +514,7 @@ flowchart LR
 
 ## `cade reindex`
 
-Reaproveita o `ingest.Pipeline` sem coletor: só refaz os vetores. Com `--captions`, descreve de novo as imagens cuja descrição veio de outro modelo ou versão do prompt, em lotes de `ingest.max_images_per_run`: em cada lote, o `imagecaption.Recaptioner` descreve com o modelo de visão, que é liberado antes de o embedder carregar para `Pipeline.ReplaceStored` gravar o texto novo (com a máscara).
+Reaproveita o `ingest.Pipeline` sem coletor: só refaz os vetores. Com `--captions`, descreve de novo as imagens cuja descrição veio de outro modelo ou versão do prompt, em lotes de `ingest.max_images_per_run`: em cada lote, o `imagecaption.Recaptioner` descreve com o modelo de visão, que é liberado antes de o embedder carregar para `Pipeline.ReplaceStored` gravar o texto novo (com a máscara). `--transcripts` faz o mesmo com os áudios (`audioplan.TranscribeAgain`), em lotes de `ingest.max_audios_per_run`; os dois dividem o laço de lotes (`reindex_batches.go`).
 
 ```mermaid
 sequenceDiagram
@@ -559,7 +575,7 @@ flowchart LR
 - **Identificadores por evento:** o hash de um commit e o caminho de um arquivo ficam no `event_identifiers_fts`, por evento; a busca por palavras junta os dois índices pelo BM25.
 - **Entidades (#20):** o que vários eventos citam, uma linha por tipo e chave: uma pessoa pela `listing.NameKey` (as mesmas entradas do `event_people`, sem o título da conversa), um arquivo pelo caminho. `entity.RefsOf(ev)` deriva as entidades do evento; o `SaveEvent`, o `UpdateEvent` e a migração 15 usam a mesma função, então um banco migrado fica igual a um novo, e os coletores não sabem das entidades. O `forget` e uma edição apagam a entidade que fica sem evento (`entities.go`); `storage.EntityIndex` lê os dois sentidos. Uma entidade não tem datas: elas vêm dos eventos.
 - **Relações (#21):** `entity.RelationsOf(ev)` deriva as relações que o evento afirma entre as entidades dele; hoje, o autor de um commit `changed` cada arquivo do commit (o caminho do arquivo é o do repositório mais o do commit, o mesmo `File` da fonte de arquivos). Uma relação é única por origem, relação, destino e evento; a `confidence` fica NULL quando a fonte a afirma. Apagar o evento ou uma das entidades apaga a relação (`ON DELETE CASCADE`). `storage.RelationIndex` lista as relações de saída e de entrada e percorre vários saltos nos dois sentidos com uma CTE recursiva, até `MaxRelationHops` (3).
-- **Representações (#22):** o que um modelo derivou de uma entidade, uma por modalidade e tipo (`internal/representation`), com o modelo e a revisão que a escreveram. Hoje a descrição e o texto visível de uma imagem são representações da entidade `Image` (chave = SHA-256): o store as grava a partir de `event.Image()` ao gravar e editar o evento e guarda o evento sem elas (`event.WithoutImageText`); o texto do evento continua com a descrição, então a busca não muda. `DescribedImage` (reuso pelo hash) e `OutdatedImages` (`reindex --captions`) leem as representações, então o `imagecaption` não sabe da tabela. O vetor de uma representação fica em `representation_vectors` (vec0, criada pelo primeiro vetor, com a dimensão dele); triggers o apagam junto com a representação ou quando o conteúdo muda, porque o vec0 não tem chave estrangeira. `storage.RepresentationIndex` grava, lista e busca por vetor.
+- **Representações (#22):** o que um modelo derivou de uma entidade, uma por modalidade e tipo (`internal/representation`), com o modelo e a revisão que a escreveram. Hoje a descrição e o texto visível de uma imagem são representações da entidade `Image` (chave = SHA-256): o store as grava a partir de `event.Image()` ao gravar e editar o evento e guarda o evento sem elas (`event.WithoutImageText`); o texto do evento continua com a descrição, então a busca não muda. `DescribedImage` (reuso pelo hash) e `OutdatedImages` (`reindex --captions`) leem as representações, então o `imagecaption` não sabe da tabela. A transcrição de um áudio segue o mesmo caminho (#59): entidade `Audio` pelo SHA-256, papel `plays`, `event.WithoutTranscript`, `TranscribedAudio` e `OutdatedAudios`. O vetor de uma representação fica em `representation_vectors` (vec0, criada pelo primeiro vetor, com a dimensão dele); triggers o apagam junto com a representação ou quando o conteúdo muda, porque o vec0 não tem chave estrangeira. `storage.RepresentationIndex` grava, lista e busca por vetor.
 - **Imagens fora de arquivos (#24):** uma mensagem do Teams guarda os endereços das imagens (`image_urls`); com imagens ligadas, o `ingest teams` lê os bytes do cache HTTP do perfil (`chromiumcache.ResponseBodies`), o `imagecaption.Planner.PlanImageBytes` os descreve pelo endereço, e a primeira imagem vira a `event.Image` da mensagem, que mostra a `Image` como um arquivo. Uma foto do WhatsApp só tem o nome do anexo: o store a liga (`shows`) à `Image` do arquivo de imagem guardado cujo caminho termina nesse nome, seja qual for gravado primeiro (`attachment_links.go`, migração 19).
 - **Nome lido do e-mail (#24):** com `ingest.names_from_email`, o pipeline grava em cada commit o `author_alias` (`listing.NameFromEmail`); o índice de pessoas e as entidades o tratam como autor, e o `ingest git` acerta os commits guardados quando a opção muda.
 - **Vizinhos no tempo (#21):** sem tabela. `timeline --around` e o `ask` leem os eventos da janela com `EventsBetween` (`timeline/around.go`, `rag/neighbors.go`).

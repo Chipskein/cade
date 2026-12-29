@@ -26,6 +26,8 @@ const (
 	StageStarting           Stage = "starting"
 	StageLoadingVisionModel Stage = "loading_vision_model"
 	StageDescribingImages   Stage = "describing_images"
+	StageLoadingSpeechModel Stage = "loading_speech_model"
+	StageTranscribingAudios Stage = "transcribing_audios"
 	StageLoadingEmbedder    Stage = "loading_embedding_model"
 	StageIngesting          Stage = "ingesting"
 )

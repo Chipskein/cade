@@ -43,6 +43,18 @@ What changed in each version, the schema migrations, and what each migration rew
 
 - **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
 
+### Audios (#59)
+
+- **`sources.audio`** (off by default; `cade init` asks) transcribes the wav, mp3, flac, ogg, opus and m4a files of `sources.directories` with a local model, so `ask` finds one by a sentence said in it and cites it: "meeting.m4a, 12:40". `ask --json` gains `instant_seconds`. The instant is the start of a part of up to 30 s.
+- **New model, downloaded apart:** `go tool mage speechModels` fetches Qwen3-ASR 1.7B (Apache-2.0, 2.5 GB), which runs on the llama.cpp cade already links. `cade doctor` checks it with audio on.
+- **No ffmpeg:** the decoders are in the binary.
+- **Quality and cost:** 4.9% of the words wrong in Portuguese and 3.7% in English on clean read speech; expect more in noisy meetings. A minute of audio takes 2.0 s on a GPU and 25.6 s on a CPU ([BENCHMARKS](docs/BENCHMARKS.md#audios)).
+- **A bad file never stops an `ingest`:** a corrupt audio, or one above `ingest.max_audio_bytes` (256 MiB) or `ingest.max_audio_minutes` (180), keeps its name only. `ingest.max_audios_per_run` (20) leaves the others for the next runs.
+- **`cade reindex --transcripts`** transcribes again what another model wrote; **`cade forget`** removes the transcripts. [PRIVACY](PRIVACY.md#audios) says what is transcribed and where it stays: a recording holds what other people said.
+- **Fixed:** a question about a recording ("which recording talks about…") could be read as a search of the browser history or of Teams only.
+- `go tool mage eval` is no worse: recall 1.00, MRR 0.85, rejection 1.00 on the test set.
+- No database migration. An audio stored by its name is transcribed on the next `ingest` with `sources.audio` on.
+
 ### PDFs (#108)
 
 - **`sources.pdfs`** (off by default; `cade init` asks) reads the text of each page of the PDFs in `sources.directories`, so `ask` finds one by a sentence and cites it: "relatorio.pdf, p. 12". `ask --json` gains `page`.

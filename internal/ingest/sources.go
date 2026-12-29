@@ -52,3 +52,23 @@ type PDFReading struct {
 // before the embedder loads (#108); a file absent from it is ingested as
 // before, by its name.
 type PDFReadings map[string]PDFReading
+
+// AudioReadings maps a file's absolute path to its audio metadata and
+// transcript (#59); a file absent from it is ingested by its name.
+type AudioReadings map[string]event.Audio
+
+// FileReadings is what the first stages of `ingest` learned from the files the
+// models read, for the collectors, which have neither the models nor the
+// store. Its maps are filled after the collectors' specs are made.
+type FileReadings struct {
+	Captions ImageCaptions
+	PDFs     PDFReadings
+	Audios   AudioReadings
+}
+
+// NewFileReadings has every map ready to be filled.
+//
+//	readings := ingest.NewFileReadings()
+func NewFileReadings() FileReadings {
+	return FileReadings{Captions: ImageCaptions{}, PDFs: PDFReadings{}, Audios: AudioReadings{}}
+}

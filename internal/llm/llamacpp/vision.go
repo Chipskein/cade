@@ -31,9 +31,9 @@ import (
 	"unsafe"
 )
 
-// VisionProjector is the image encoder (the GGUF "mmproj" file) paired with
-// a generator's model, through llama.cpp's mtmd library. Only describing
-// images loads it; `ask` never does, so its ~0.7 GB stays out of the
+// VisionProjector is the image or audio encoder (the GGUF "mmproj" file)
+// paired with a generator's model, through llama.cpp's mtmd library. Only
+// describing images and transcribing audio load it; `ask` never does, so its ~0.7 GB stays out of the
 // answer's memory budget.
 type VisionProjector struct {
 	ctx *C.struct_mtmd_context
@@ -67,6 +67,16 @@ func LoadVisionProjector(generator *Generator, path string, useGPU bool) (*Visio
 // may carry only audio).
 func (p *VisionProjector) SupportsImages() bool {
 	return bool(C.mtmd_support_vision(p.ctx))
+}
+
+// SupportsAudio reports whether the projector encodes audio.
+func (p *VisionProjector) SupportsAudio() bool {
+	return bool(C.mtmd_support_audio(p.ctx))
+}
+
+// AudioSampleRate is the rate in Hz the projector expects of its samples.
+func (p *VisionProjector) AudioSampleRate() int {
+	return int(C.mtmd_get_audio_sample_rate(p.ctx))
 }
 
 // Close frees the projector.

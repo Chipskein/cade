@@ -58,3 +58,11 @@ func TestTextKeepsThePageNumbersAfterASecretAcrossPages(t *testing.T) {
 		t.Errorf("page of the last word moved: %q", got)
 	}
 }
+
+func TestEventMasksATranscriptWithoutEscapingIt(t *testing.T) {
+	transcript := "Bom dia? A chave é ghp_abcdefghijklmnopqrstuvwxyz123456"
+	masked := Event(event.Event{Source: event.SourceFile, Metadata: event.Audio{Transcript: transcript}.Metadata()}, true).Audio().Transcript
+	if masked != "Bom dia? A chave é [redacted:github-token]" {
+		t.Fatalf("transcript = %q", masked)
+	}
+}

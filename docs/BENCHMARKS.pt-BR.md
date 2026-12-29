@@ -605,6 +605,32 @@ Medido com a GPU nos 170 W padrão, não nos 120 W das outras seções.
 - **Qualidade do leitor:** comparado ao `pdftotext` em 389 PDFs reais, 340 dos 343 com texto recuperaram pelo menos 95% das palavras, e as 97 páginas escaneadas decodificaram (`spfdtextextractor` v0.1.0, antes do lançamento; os PDFs são privados, então só este número não tem comando ao lado). A amostra não tinha CCITT, JBIG2 nem arquivo cifrado; esses só têm testes sintéticos.
 - **Recuperação:** a suíte ganha 2 casos de PDF e 1 de injeção; no conjunto de teste, recall 1,00, MRR 0,84, rejeição 1,00, com o plano totalmente certo em 142 de 165 perguntas, como antes.
 
+## Áudios
+
+> Custo: `go test -tags sqlite_fts5,cuda -run '^$' -bench Audio -benchtime 5x -benchmem ./internal/benchmarks` e o mesmo sem `,cuda` (3x), com `CADE_TEST_AUDIO_MODEL` e `CADE_TEST_AUDIO_PROJECTOR` · taxa de erro por palavra: `go test -tags sqlite_fts5,cuda -run ErrorRateOnFLEURS -v ./internal/transcription`, também com `CADE_FLEURS_DIR` (saída bruta em `bench/audio.txt`) · 2026-12-29 · `54638ff`
+
+| Por minuto de áudio, Qwen3-ASR 1.7B | GPU | CPU |
+|---|---:|---:|
+| Decodificar, para saber a duração | 0,01 s | 0,01 s |
+| **Transcrever** | **2,0 s** | **25,6 s** |
+| Memória com o modelo carregado | 2,9 GB de VRAM | 2,9 GB de RAM |
+
+| Taxa de erro por palavra, 100 clipes por língua | Português | Inglês | s por minuto, GPU |
+|---|---:|---:|---:|
+| **Qwen3-ASR 1.7B Q8_0** (padrão, 2,5 GB) | **4,9%** | **3,7%** | 2,1 |
+| Qwen3-ASR 0.6B Q8_0 (1,0 GB) | 7,3% | 5,1% | 1,1 |
+| Whisper large-v3-turbo q5_0, no whisper.cpp (0,6 GB) | 5,0% | 4,8% | não medido |
+
+- **Espere mais erros nas suas gravações.** Os clipes são do [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0): uma pessoa lendo uma frase, com pouco ruído. Uma reunião com várias vozes, eco e gente falando ao mesmo tempo não foi medida.
+- **Por que o 1.7B:** a regra definida antes de medir era ficar com o 0.6B, a menos que o 1.7B baixasse o erro em 2 pontos numa das línguas. Ele baixa 2,4 em português, e a diferença se manteve nas 214 frases em português baixadas (5,1% contra 7,5%). O 0.6B é mais de duas vezes mais rápido em CPU (~12 s por minuto): aponte `audio.model_path` e `audio.projector_path` para ele se isso pesar mais.
+- **Por que não o Whisper:** não é melhor, e traria um segundo runtime ao lado do llama.cpp, que já roda o Qwen3-ASR.
+- **A taxa de erro é um pouco pessimista:** só maiúsculas e pontuação são ignoradas, então "100%" no lugar de "one-hundred percent" conta como erro.
+- **Uma hora de reunião** leva ~2 min na GPU e ~26 min na CPU. O padrão de 20 áudios por `ingest` limita a quantidade, não os minutos: com gravações longas em CPU, baixe o `ingest.max_audios_per_run`.
+- **Silêncio e ruído:** com um ruído baixo e constante, o 0.6B inventou frases inteiras, então um trecho cujo volume varia menos de 4 dB nunca chega ao modelo. Todo clipe testado do FLEURS varia 13 dB ou mais, e 4,6 dB mesmo com um ruído somado tão alto quanto a voz; o ruído sozinho, até 3,2 dB.
+- **Busca:** a suíte ganha 4 casos de áudio, um deles sem resposta, e 2 casos de plano. No conjunto de teste, recall 1,00, MRR 0,85 (0,84 antes) e rejeição 1,00; todo caso que passava continua passando.
+
+O `CADE_FLEURS_DIR` tem `pt_br/` e `en_us/`, cada um com o `test.tsv` do conjunto e, em `clips/`, os arquivos do `test.tar.gz`. Estes números usaram os clipes do começo de cada arquivo (298 e 448), uma gravação por frase.
+
 ## Memória
 
 > `go test -tags sqlite_fts5,cuda -run '^$' -bench 'EmbedEvent|PlanQuestion|Answer' -benchtime 5x ./internal/benchmarks` e o mesmo sem `,cuda`, com `CADE_TEST_EMBEDDING_MODEL`, `CADE_TEST_GENERATION_MODEL` e `CADE_TEST_VISION_PROJECTOR` apontando para os modelos · 2026-09-30 · `f4e5379`

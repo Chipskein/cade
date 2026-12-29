@@ -1,0 +1,34 @@
+# cade audios (#59) — 2026-12-29, commit 54638ff, RTX 3060 at 120.00W, Ryzen 5 5500
+# FLEURS test set (google/fleurs, CC-BY-4.0): the first recording of each sentence among the clips at the start of each test.tar.gz (298 in pt_br, 448 in en_us), Q8_0 GGUFs of ggml-org
+## CUDA: CADE_FLEURS_DIR=… CADE_TEST_AUDIO_MODEL=… CADE_TEST_AUDIO_PROJECTOR=… go test -tags sqlite_fts5,cuda -run ErrorRateOnFLEURS -v ./internal/transcription (WER measured before the change of default, same code)
+### Qwen3-ASR-1.7B: pt_br, then en_us
+WER 4.9% (115 of 2336 words), 100 clips, 20.9 min of audio, 2.12 s per minute of audio
+WER 3.7% (81 of 2180 words), 100 clips, 16.2 min of audio, 2.00 s per minute of audio
+### Qwen3-ASR-0.6B: pt_br, then en_us
+WER 7.3% (170 of 2336 words), 100 clips, 20.9 min of audio, 1.14 s per minute of audio
+WER 5.1% (112 of 2180 words), 100 clips, 16.2 min of audio, 1.09 s per minute of audio
+### CADE_FLEURS_CLIPS=400, pt_br: 1.7B, then 0.6B
+WER 5.1% (259 of 5081 words), 214 clips, 45.4 min of audio, 2.16 s per minute of audio
+WER 7.5% (379 of 5081 words), 214 clips, 45.4 min of audio, 1.25 s per minute of audio
+### whisper.cpp c331e9c, ggml-large-v3-turbo-q5_0, -l auto, the same 100 + 100 clips
+WER 5.0% (117 of 2336 words), 100 clips
+WER 4.8% (105 of 2180 words), 100 clips
+## CPU, Qwen3-ASR-0.6B, CADE_FLEURS_CLIPS=10: pt_br, then en_us
+WER 7.7% (24 of 312 words), 10 clips, 2.7 min of audio, 12.40 s per minute of audio
+WER 4.7% (10 of 214 words), 10 clips, 1.8 min of audio, 10.77 s per minute of audio
+## CUDA: go test -tags sqlite_fts5,cuda -run '^$' -bench Audio -benchtime 5x -benchmem ./internal/benchmarks
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/benchmarks
+cpu: AMD Ryzen 5 5500
+BenchmarkInspectAudio-12       	       5	   8364429 ns/op	         0.01108 s/audio-min	   32912 B/op	       4 allocs/op
+BenchmarkTranscribeAudio-12    	       5	1481316934 ns/op	         1.962 s/audio-min	15291609 B/op	     617 allocs/op
+PASS
+## CPU: the same without ,cuda, -benchtime 3x
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/benchmarks
+cpu: AMD Ryzen 5 5500
+BenchmarkInspectAudio-12       	       3	   8591117 ns/op	         0.01138 s/audio-min	   32912 B/op	       4 allocs/op
+BenchmarkTranscribeAudio-12    	       3	19351707893 ns/op	        25.64 s/audio-min	15290482 B/op	     616 allocs/op
+PASS

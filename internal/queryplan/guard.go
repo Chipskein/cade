@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/listing"
 	"github.com/chipskein/cade/internal/textnorm"
 )
@@ -41,6 +42,7 @@ var (
 // question is searched.
 var (
 	modalityCues = regexp.MustCompile(`\b(imagem|imagens|fotos?|prints?|capturas?|screenshots?|images?|photos?|pictures?)\b`)
+	audioCues    = regexp.MustCompile(`\b(audios?|gravac(ao|oes)|gravad[ao]s?|recordings?|recorded|podcasts?)\b`)
 	relatedCues  = regexp.MustCompile(`\b(quem mais|o que mais|outr[ao]s|who else|what else|others?)\b`)
 )
 
@@ -50,6 +52,7 @@ func guardPlan(plan Plan, question string) Plan {
 	text := textnorm.Fold(question)
 	plan = guardTaskReport(plan, text)
 	plan = guardGraph(plan, text)
+	plan = guardAudio(plan, text)
 	if !directionSupported(plan.Criteria, text) {
 		plan.Criteria.Direction = listing.AnyDirection
 	}
@@ -68,6 +71,16 @@ func guardGraph(plan Plan, text string) Plan {
 	plan.Entities = entitiesNamedIn(plan, text)
 	if !relatedCues.MatchString(text) || len(plan.Criteria.People)+len(plan.Entities) == 0 {
 		plan.Related = false
+	}
+	return plan
+}
+
+// guardAudio drops the source from a question about an audio unless it is the
+// files, the only ones transcribed: the model took "which recording talks
+// about…" for the browser history, and "em qual áudio falamos" for Teams (#59).
+func guardAudio(plan Plan, text string) Plan {
+	if plan.Source != event.SourceFile && audioCues.MatchString(text) {
+		plan.Source = ""
 	}
 	return plan
 }

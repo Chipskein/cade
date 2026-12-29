@@ -227,7 +227,7 @@ func replaces(incoming, stored event.Event) bool {
 	incomingRevision, hasIncoming := incoming.Revision()
 	storedRevision, hasStored := stored.Revision()
 	if hasIncoming && hasStored {
-		return incomingRevision > storedRevision || (incomingRevision == storedRevision && (captionAdvances(incoming, stored) || pdfAdvances(incoming, stored) || schemaAdvances(incoming, stored)))
+		return incomingRevision > storedRevision || (incomingRevision == storedRevision && (captionAdvances(incoming, stored) || pdfAdvances(incoming, stored) || audioAdvances(incoming, stored) || schemaAdvances(incoming, stored)))
 	}
 	return incoming.Content != stored.Content
 }
@@ -263,6 +263,19 @@ func pdfAdvances(incoming, stored event.Event) bool {
 		return now.Status != event.PDFNone
 	case event.PDFPending:
 		return now.Status != event.PDFNone && (now.Status != event.PDFPending || now.PendingPages < was.PendingPages)
+	}
+	return false
+}
+
+// audioAdvances reports an unchanged audio that has just been dealt with, or
+// that now waits, after being stored by its name only (#59).
+func audioAdvances(incoming, stored event.Event) bool {
+	was, now := stored.Audio().Status, incoming.Audio().Status
+	switch was {
+	case event.AudioNone:
+		return now != event.AudioNone
+	case event.AudioPending:
+		return now == event.AudioTranscribed || now == event.AudioUnreadable
 	}
 	return false
 }

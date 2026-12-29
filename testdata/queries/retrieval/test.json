@@ -344,7 +344,11 @@
    ]
   },
     {"question": "quanto tempo durou a janela de manutenção da migração do banco de pedidos?", "relevant": ["pdf-migracao"], "source": "file", "topic": "migração do banco de pedidos"},
-    {"question": "qual é a vigência do contrato da Transportes Aurora?", "relevant": ["pdf-contrato"], "source": "file", "topic": "contrato da Transportes Aurora"}
+    {"question": "qual é a vigência do contrato da Transportes Aurora?", "relevant": ["pdf-contrato"], "source": "file", "topic": "contrato da Transportes Aurora"},
+    {"question": "em qual áudio falam de dinossauros que têm penas?", "relevant": ["audio-aves"], "topic": "dinossauros que têm penas"},
+    {"question": "em que gravação comparam a rota de esqui com uma caminhada?", "relevant": ["audio-esqui"], "source": "file", "topic": "rota de esqui e caminhada"},
+    {"question": "where were goats first domesticated?", "relevant": ["audio-lecture"], "topic": "goats first domesticated"},
+    {"question": "em qual áudio combinamos o horário do dentista?", "relevant": [], "topic": "horário do dentista"}
   ],
  "maximum_redundancy": 0.0
 }

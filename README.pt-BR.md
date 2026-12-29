@@ -9,7 +9,7 @@
 
 [English](README.md) · **Português**
 
-`cade` é uma CLI local-first para o seu histórico pessoal de atividades: commits git, histórico do navegador, arquivos, PDFs, imagens e mensagens do Microsoft Teams, consultados por período ou em linguagem natural. Tudo roda na sua máquina (SQLite + sqlite-vec + llama.cpp) — veja [PRIVACY.pt-BR.md](PRIVACY.pt-BR.md).
+`cade` é uma CLI local-first para o seu histórico pessoal de atividades: commits git, histórico do navegador, arquivos, PDFs, imagens, gravações de áudio e mensagens do Microsoft Teams, consultados por período ou em linguagem natural. Tudo roda na sua máquina (SQLite + sqlite-vec + llama.cpp) — veja [PRIVACY.pt-BR.md](PRIVACY.pt-BR.md).
 
 ## Instalação
 
@@ -18,6 +18,7 @@ A partir do código-fonte (Linux ou FreeBSD; Go 1.27+, um compilador C/C++, `cma
 ```sh
 go tool mage build     # NVIDIA (CUDA Toolkit); `go tool mage cpu` sem GPU
 go tool mage models    # baixa os modelos em ~/.local/share/cade/models
+go tool mage speechModels   # opcional, 2,5 GB: para transcrever áudios (sources.audio)
 go tool mage install   # instala em ~/.local/bin
 ```
 
@@ -35,6 +36,7 @@ Opcional: instale o [`chafa`](https://github.com/hpjansson/chafa) para ver uma p
 | teams | ✓ testado | ✓ testado (do código-fonte) | experimental (só CI) | experimental (só CI) |
 | imagens | ✓ testado | ✓ testado (do código-fonte) | experimental (só CI) | experimental (só CI) |
 | PDFs | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
+| áudios | ✓ testado | deve funcionar, sem teste | experimental (só CI) | experimental (só CI) |
 | prévia de imagens (`chafa`) | ✓ testado | deve funcionar (`pkg install chafa`) | deve funcionar (Homebrew) | deve funcionar (scoop) |
 | banco cifrado (`cade encrypt`) | ✓ testado (`systemd-creds`, systemd 256+; senão, frase-senha) | frase-senha, não testado | Keychain, não testado | DPAPI, testado no wine |
 
@@ -53,6 +55,7 @@ cade tasks hoje
 cade ask "o que eu fiz ontem?"
 cade daemon start       # opcional: deixa os modelos carregados, e o ask responde mais rápido na GPU
 cade ask "o relatório que fala da migração do banco"   # com sources.pdfs: cita o arquivo e a página
+cade ask "em qual gravação falamos do deploy de sexta?"   # com sources.audio: cita o arquivo e o instante
 cade compact            # depois de um forget grande: devolve o espaço dos vetores apagados
 cade encrypt            # opt-in: cifra o banco e mostra a chave de recuperação
 cade export > cade.jsonl     # tudo o que o cade guarda, um evento por linha
@@ -107,7 +110,7 @@ Cited sources:
 | [Configuração](docs/CONFIGURATION.pt-BR.md) | Todos os campos de config, comportamento da ingestão de arquivos, como a busca funciona, configuração do Teams, outros aplicativos por schemas de IndexedDB, criptografia do banco, ingestão em segundo plano e agendada. |
 | [Casos de uso](docs/USECASES.md) | Padrões de consulta e fluxos de trabalho práticos. |
 | [Arquitetura](docs/ARCHITECTURE.md) | Como o código está organizado e como os componentes interagem. |
-| [Benchmarks](docs/BENCHMARKS.pt-BR.md) | Latência de busca, qualidade da recuperação e custo da descrição de imagens. |
+| [Benchmarks](docs/BENCHMARKS.pt-BR.md) | Latência de busca, qualidade da recuperação e custo de descrever imagens e transcrever áudios. |
 | [Desenvolvimento](docs/DEVELOPMENT.pt-BR.md) | Alvos de build, variáveis de ambiente, CI. |
 | [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.pt-BR.md) | O que está planejado e o que mudou. |
 
