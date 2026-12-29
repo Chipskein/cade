@@ -9,6 +9,7 @@ require (
 	github.com/gen2brain/aac v0.2.1
 	github.com/gen2brain/demux v0.1.2
 	github.com/gen2brain/h264 v0.1.3
+	github.com/gen2brain/vpx v0.4.1
 	github.com/jfreymuth/oggvorbis v1.0.6
 	github.com/klauspost/compress v1.20.2
 	github.com/magefile/mage v1.17.2

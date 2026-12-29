@@ -44,6 +44,8 @@ type codec struct {
 
 var codecs = []codec{
 	{names: []string{"avc1", "avc3", "V_MPEG4/ISO/AVC"}, open: openH264},
+	{names: []string{"vp08", "V_VP8"}, open: openVP8},
+	{names: []string{"vp09", "V_VP9"}, open: openVP9},
 }
 
 func codecNamed(name string) (codec, error) {
@@ -74,3 +76,26 @@ func (r run) SampleData(i int, buffer []byte) (content, config []byte, err error
 	}
 	return r.samples.SampleData(r.first+i, buffer)
 }
+
+// chromaLayout names how much smaller the chroma planes are than the luma, as
+// the bitstreams of H.265 number it.
+type chromaLayout int
+
+const (
+	chromaNone chromaLayout = iota
+	chroma420
+	chroma422
+	chroma444
+)
+
+func (l chromaLayout) halves() (halfX, halfY bool) {
+	return l == chroma420 || l == chroma422, l == chroma420
+}
+
+// planesPicture is a picture with its planes; giveBack returns its memory.
+type planesPicture struct {
+	planes
+	giveBack func()
+}
+
+func (p planesPicture) release() { p.giveBack() }

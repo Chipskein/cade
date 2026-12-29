@@ -21,3 +21,5 @@ clip() {
 }
 
 clip h264.mp4 4 5 -c:v libx264 -x264-params keyint=10:scenecut=0 -c:a aac -b:a 32k
+clip vp8.webm 4 5 -c:v libvpx -g 10 -b:v 100k -c:a libvorbis -b:a 48k
+clip vp9.webm 4 5 -c:v libvpx-vp9 -g 10 -b:v 60k -c:a libopus -b:a 24k
