@@ -91,3 +91,13 @@ func (env commandEnv) noteOnlyHere(ctx context.Context, store storage.EventStore
 	}
 	return err
 }
+
+// noteFacesOnlyHere tells that, unlike a person's face, the whole of them is
+// deleted on this computer only.
+func (env commandEnv) noteFacesOnlyHere(ctx context.Context, store storage.EventStore) error {
+	synced, err := hasSynced(ctx, store)
+	if err == nil && synced {
+		fmt.Fprintln(env.stderr, env.language.pick("Apagados só neste computador; rode `cade faces forget` nos outros também.", "Deleted on this computer only; run `cade faces forget` on the others too."))
+	}
+	return err
+}

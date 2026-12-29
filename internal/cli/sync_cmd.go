@@ -103,7 +103,15 @@ func (env commandEnv) syncSide(ctx context.Context, cfg config.Config, store sto
 		return syncsession.Side{}, err
 	}
 	return syncsession.Side{Store: synced, Self: event.Computer{ID: id, Name: env.computerName(cfg)}, Sources: cfg.Sync.EventSources(),
-		EmbeddingModel: model, Redact: cfg.Ingest.Redact, Now: env.toolkit.Now}, nil
+		EmbeddingModel: model, FaceModel: syncedFaceModel(cfg), Redact: cfg.Ingest.Redact, Now: env.toolkit.Now}, nil
+}
+
+// syncedFaceModel is the one whose faces cross; none do without sync.faces.
+func syncedFaceModel(cfg config.Config) string {
+	if !cfg.Sync.Faces {
+		return ""
+	}
+	return cfg.Faces.ModelName()
 }
 
 // computerName falls back to no name, shown as the installation id: a sync

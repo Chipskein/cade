@@ -12,6 +12,9 @@ type SyncConfig struct {
 	// Sources are the ones whose events leave this computer. Empty, the
 	// default, sends none: what leaves is for the user to choose.
 	Sources []string `json:"sources"`
+	// Faces sends and keeps the faces found in photos and who they are (#23),
+	// which are biometric data of other people; both computers must have it on.
+	Faces bool `json:"faces"`
 	// ComputerName is how the other computers show this one; empty uses the
 	// system's host name.
 	ComputerName string `json:"computer_name"`

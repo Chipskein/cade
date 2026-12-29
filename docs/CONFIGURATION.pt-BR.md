@@ -58,6 +58,7 @@
 | `faces.recognizer_path` | Arquivo ONNX do SFace, que transforma cada rosto nos números que são comparados; idem. |
 | `daemon.idle_minutes` | Minutos sem um `ask` até o `cade daemon` encerrar e liberar a memória (padrão `10`; `0` = só com `cade daemon stop`). |
 | `sync.sources` | Fontes cujos eventos o `cade sync` manda para seus outros computadores, como `["git", "file"]` (padrão nenhuma: nada é enviado até você escolher). |
+| `sync.faces` | Sincroniza também os rostos achados nas suas fotos e os nomes que você deu a eles (padrão `false`). Precisa estar ligado nos dois computadores, com `"file"` em `sync.sources`. |
 | `sync.computer_name` | Como seus outros computadores mostram este (padrão: o nome do sistema). |
 | `retrieval.top_k` | Quantidade de eventos considerados como evidência. |
 | `retrieval.max_distance` | Corte de relevância para perguntas sem filtros. |

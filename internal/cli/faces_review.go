@@ -177,7 +177,7 @@ func runFacesForget(ctx context.Context, env commandEnv, args []string) error {
 	if _, err := parseCommandFlags(flags, args); err != nil {
 		return err
 	}
-	return env.withFaces(ctx, func(cfg config.Config, index storage.FaceIndex, _ storage.EventStore) error {
+	return env.withFaces(ctx, func(cfg config.Config, index storage.FaceIndex, store storage.EventStore) error {
 		confirmed, err := env.confirm(*yes, env.language.pick("Apagar todos os rostos e os nomes dados a eles? As fotos ficam. [s/N] ",
 			"Delete every face and the names given to them? The photos stay. [y/N] "))
 		if err != nil || !confirmed {
@@ -190,6 +190,9 @@ func runFacesForget(ctx context.Context, env commandEnv, args []string) error {
 		fmt.Fprintln(env.stdout, env.language.count(removed, removedFaceNoun)+".")
 		if cfg.Sources.Faces {
 			fmt.Fprintln(env.stdout, env.language.pick("`sources.faces` continua ligado: o próximo `cade ingest file` procura de novo.", "`sources.faces` is still on: the next `cade ingest file` searches again."))
+		}
+		if err := env.noteFacesOnlyHere(ctx, store); err != nil {
+			return err
 		}
 		return env.warnAboutCopies()
 	})

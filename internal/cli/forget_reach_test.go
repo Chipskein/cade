@@ -62,3 +62,22 @@ func TestDoctorShowsTheLastSyncs(t *testing.T) {
 		t.Fatalf("expected the notebook's last sync, got %q", stdout)
 	}
 }
+
+func TestForgettingEveryFaceSaysItIsOnlyHere(t *testing.T) {
+	desktop, _ := syncedPair(t)
+	if code, _, stderr := desktop.run("faces", "forget", "--yes"); code != 0 || !strings.Contains(stderr, "nos outros também") {
+		t.Fatalf("expected the reach told, got %d %q", code, stderr)
+	}
+}
+
+func TestFacesCrossOnlyWithTheirOwnSetting(t *testing.T) {
+	cfg := newFakeWorld().cfg
+	cfg.Sources.Faces = true
+	if model := syncedFaceModel(cfg); model != "" {
+		t.Fatalf("expected sources.faces alone to keep them here, got %q", model)
+	}
+	cfg.Sync.Faces = true
+	if model := syncedFaceModel(cfg); model != cfg.Faces.ModelName() {
+		t.Fatalf("expected the model of the faces here, got %q", model)
+	}
+}
