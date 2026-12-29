@@ -70,6 +70,16 @@ type ImageDescriber interface {
 	DescribeImage(ctx context.Context, image RGBImage, instructions string, maxTokens int) (string, error)
 }
 
+// AudioSampleRate is the rate, in Hz, of the samples a Transcriber takes.
+const AudioSampleRate = 16000
+
+// Transcriber writes down what is said in mono samples at AudioSampleRate,
+// each from -1 to 1 (#59). Sampling is greedy, so the same audio always yields
+// the same text. The reply is the model's own, with whatever marks it adds.
+type Transcriber interface {
+	TranscribeAudio(ctx context.Context, samples []float32, maxTokens int) (string, error)
+}
+
 // StructuredGenerator produces output constrained by a GBNF grammar, so a
 // small model can be trusted to emit parseable JSON. Sampling is greedy:
 // the same question always yields the same structure.
