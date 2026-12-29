@@ -48,8 +48,8 @@ func isRecognized(value *v8value.Value) bool {
 // one of the two Teams origins can legitimately hold nothing.
 func (t formatTally) check(dir string) error {
 	if t.records > 0 && t.replyChains == 0 {
-		return fmt.Errorf("unrecognized Teams format in %q: %d records and none in store %q (databases %q…); the client may have changed — run `cade teams-schema %s` and compare",
-			dir, t.records, replyChainStore, replyChainDatabasePrefix, dir)
+		return fmt.Errorf("unrecognized Teams format in %q: %d records and none in the stores %q (databases %q…); the client may have changed — run `cade teams-schema %s` and compare",
+			dir, t.records, replyChainStores, replyChainDatabasePrefix, dir)
 	}
 	if t.messages > 0 && t.recognized == 0 {
 		return fmt.Errorf("unrecognized Teams format in %q: %d cached messages and none with the fields %s and %s; the client may have changed — run `cade teams-schema %s` and compare",

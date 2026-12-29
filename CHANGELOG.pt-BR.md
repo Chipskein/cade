@@ -10,6 +10,10 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 ## Em desenvolvimento (v0.3.0)
 
+### Teams: mensagens no store renomeado
+
+- **Corrigido:** em dezembro de 2026 o Teams web passou a guardar as mensagens num store chamado `replychains-2`, e só as poucas que ficaram em `replychains` eram lidas, então o `cade ingest teams` não achava quase nada novo. Agora os dois stores são lidos, e uma mensagem nos dois conta uma vez. As que ficaram de fora entram no próximo `ingest`, até onde o navegador ainda as guarda.
+
 ### Banco cifrado (#111)
 
 - **`cade encrypt`** cifra o banco com o SQLite3 Multiple Ciphers (chacha20), opt-in. A chave é aleatória e fica no cofre do sistema (`systemd-creds --user` no Linux com systemd 256+, o Keychain no macOS, a DPAPI no Windows), ou é uma frase-senha onde não há cofre (FreeBSD, Linux mais antigo). Ele mostra uma chave de recuperação para guardar fora da máquina; o `CADE_DB_RECOVERY_KEY` abre o banco onde o cofre não tem a chave. Antes da primeira ingestão, cria o banco já cifrado.
