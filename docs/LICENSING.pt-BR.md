@@ -71,6 +71,8 @@ Três caminhos foram comparados antes de escrever código. Todos são compatíve
 | Mage v1.17.2 | Apache-2.0 | dependência `tool`: compila o cade e nunca é ligado a ele (`internal/buildinfo` já o ignora) |
 | Modelos (nomic-embed-text-v2-moe, Qwen3.5-2B e seu `mmproj`) | Apache-2.0 | dados baixados à parte por `go tool mage models`, nunca distribuídos com o cade |
 | Modelo de fala (Qwen3-ASR-1.7B e seu `mmproj`, #59) | Apache-2.0 | dados baixados à parte por `go tool mage speechModels`, nunca distribuídos com o cade |
+| Modelos de rostos (YuNet, MIT; SFace, Apache-2.0; os dois do OpenCV Zoo, #23) | MIT, Apache-2.0 | dados baixados à parte por `go tool mage faceModels`, nunca distribuídos com o cade |
+| Fotos da NASA em `testdata/faces` (#23) | domínio público | dados de teste, com a origem de cada uma em `testdata/faces/cases.json`; fora do binário; a NASA não endossa o cade |
 | Clipes do FLEURS em `testdata/audio` (#59) | CC BY 4.0 | dados de teste, com atribuição em `testdata/README.md`; fora do binário |
 | Qwen2.5-3B-Instruct (padrão antigo) | Qwen Research License, não comercial | não é mais baixado; uma configuração que aponte para ele roda sob essa licença |
 | Runtime CUDA e cuBLAS da NVIDIA | proprietária | só o build CUDA local os liga; veja as exceções |
@@ -81,6 +83,7 @@ Três caminhos foram comparados antes de escrever código. Todos são compatíve
 - **Código GPL-2.0-only não pode mais entrar.** Ele não pode ser combinado com a GPLv3. Código "GPL-2.0-or-later" continua podendo.
 - **sqlite-vec** continua sob MIT; a opção Apache-2.0 agora também serviria, mas não muda nada.
 - **Os modelos são obras separadas** e mantêm suas licenças; um novo modelo padrão precisa ser conferido no card e no `general.license` do GGUF, como na fase 18.
+- **A página do SFace não diz com quais fotos ele foi treinado.** O artigo cita CASIA-WebFace, VGGFace2 e MS-Celeb-1M, conjuntos de fotos de pessoas públicas coletadas da web, alguns retirados depois pelos próprios autores. A licença Apache-2.0 do arquivo não fala deles. O cade não distribui nem o arquivo nem as fotos; quem o baixa deve saber disso.
 
 ## Conferindo uma dependência nova
 
