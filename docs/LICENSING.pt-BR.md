@@ -38,6 +38,10 @@ Levantado com `go version -m bin/cade`, pelo `go.mod` e pelos `LDFLAGS` do cgo e
 | pion/opus v0.2.0, o decodificador de Opus (#59) | MIT, partes BSD-2-Clause e BSD-3-Clause | sim | sim |
 | jfreymuth/oggvorbis v1.0.6 e jfreymuth/vorbis (#59) | MIT | sim | sim |
 | gen2brain/aac v0.2.1, o decodificador de AAC do m4a (#59) | MIT | sim | sim |
+| gen2brain/demux v0.1.2, o leitor de MP4 e Matroska dos vídeos (#60) | MIT | sim | sim |
+| gen2brain/h264 v0.1.3 e gen2brain/h265 v0.3.4, decodificadores de vídeo (#60) | MIT | sim | sim |
+| gen2brain/vpx v0.4.1, o decodificador de VP8 e VP9 (#60) | BSD-3-Clause | sim | sim |
+| gen2brain/gav1d v0.4.1, o decodificador de AV1 (#60) | BSD-2-Clause | sim | sim |
 | miniaudio, copiado no llama.cpp, para wav, mp3 e flac (#59) | domínio público ou MIT-0 | sim | sim |
 | golang.org/x/image v0.46.0 (`webp`, `draw`, `ccitt`) | BSD-3-Clause | sim | sim |
 | golang.org/x/term v0.46.0 | BSD-3-Clause | sim | sim |
@@ -45,6 +49,20 @@ Levantado com `go version -m bin/cade`, pelo `go.mod` e pelos `LDFLAGS` do cgo e
 As bibliotecas embutidas no llama.cpp não estavam no `THIRD_PARTY_NOTICES.md` antes desta revisão; agora estão, com os textos que exigem aviso.
 
 O SQLite3 Multiple Ciphers entrou em 2026-10-13 para o banco cifrado (#111), depois que a #57 o comparou com o SQLCipher. Os dois são compatíveis; o sqlite3mc foi escolhido em parte porque o SQLCipher precisa do OpenSSL (Apache-2.0) no Linux e no Windows, que um binário GPLv2 não poderia linkar e que acrescenta mais uma biblioteca a cada build. O `go tool mage` o monta a partir do amalgamation da release, conferido pelo SHA-256 (`internal/devtasks/sqlite3mc.go`).
+
+### Decodificar vídeos (#60)
+
+Três caminhos foram comparados antes de escrever código. Todos são compatíveis com a GPLv3, então a licença não decidiu:
+
+| | Go puro (escolhido) | O ffmpeg do sistema | libav* por cgo |
+|---|---|---|---|
+| Licença | MIT e BSD, ligadas | nenhuma sobre o cade: outro processo | LGPL-2.1 ou posterior, ou GPL, conforme a compilação, ligada |
+| Formatos | mp4, mov, mkv, webm; H.264, H.265, VP8, VP9, AV1 | quase todos | os compilados |
+| Linux, macOS, Windows | igual, sem instalar nada | o usuário instala; as versões variam | um build do FFmpeg por sistema |
+| Código de rede | nenhum | tem, e precisa ficar desligado | dá para deixar de fora |
+
+- **A conferência que decidiu:** cerca de 6.100 quadros de 23 vídeos nos cinco codecs, oito deles amostras públicas, saíram iguais byte a byte aos do ffmpeg; cerca de 2.400 arquivos danificados não causaram panic nem travamento.
+- **Patentes:** H.264 e H.265 têm patentes em alguns países, e uma licença de direito autoral não as concede; os autores dos decodificadores avisam. O mesmo vale para o FFmpeg. VP8, VP9 e AV1 vêm com uma concessão de patentes dos seus autores.
 
 ## Fora do binário
 
