@@ -78,6 +78,7 @@ func (v *openVideo) Frames(ctx context.Context, every time.Duration, visit func(
 		if !found {
 			continue
 		}
+		frame.Image = turned(frame.Image, v.container.turns)
 		if err := visit(frame); err != nil {
 			return err
 		}

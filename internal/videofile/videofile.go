@@ -59,6 +59,8 @@ type track struct {
 type container struct {
 	pictures *track
 	sound    *track
+	// turns shows the pictures upright.
+	turns quarterTurns
 }
 
 type mp4Samples struct{ *mp4.Track }
@@ -105,6 +107,7 @@ func openMP4(file io.ReaderAt, size int64) (container, error) {
 	var found container
 	if pictures := opened.Video(); pictures != nil {
 		found.pictures = &track{samples: mp4Samples{pictures}, codec: pictures.Codec}
+		found.turns = mp4Turns(file, size, pictures.ID)
 	}
 	if sound := opened.Audio(); sound != nil {
 		found.sound = &track{samples: mp4Samples{sound}, codec: sound.Codec}

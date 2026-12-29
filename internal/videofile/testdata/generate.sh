@@ -27,3 +27,6 @@ clip h265-10bit.mp4 4 5 -c:v libx265 -pix_fmt yuv420p10le -x265-params log-level
 clip av1.webm 4 5 -c:v libsvtav1 -preset 12 -g 10 -c:a libopus -b:a 24k 2>/dev/null
 # One key picture in 42 s, as in what browsers record.
 clip sparse.mp4 14 2 -c:v libx264 -x264-params keyint=9999:scenecut=0 -c:a aac -b:a 16k
+
+# As a phone held upright records: turned only by its container.
+ffmpeg -v error -y -display_rotation:v:0 270 -i h264.mp4 -c copy -map_metadata -1 -fflags +bitexact rotated.mp4
