@@ -367,6 +367,9 @@ func captionCorpus(t *testing.T, corpus *Corpus) {
 	if err := corpus.ReadPDFs(context.Background(), pdfFixtures, captions); err != nil {
 		t.Fatal(err)
 	}
+	if err := corpus.FillAudios(loadShippedTranscripts(t)); err != nil {
+		t.Fatal(err)
+	}
 	if err := captions.Save(); err != nil {
 		t.Fatal(err)
 	}
