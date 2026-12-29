@@ -17,7 +17,7 @@ go tool mage models     # baixa os modelos em ~/.local/share/cade/models
 go tool mage install    # instala o bin/cade (compilando o padrão se faltar) em ~/.local/bin (altere com PREFIX=...)
 ```
 
-O `models` baixa o modelo de embedding, o de geração e o projetor de visão dele (`mmproj`), que descreve as imagens quando `sources.images` está ligado. O modelo de fala, para `sources.audio`, vem à parte com `go tool mage speechModels` (1 GB).
+O `models` baixa o modelo de embedding, o de geração e o projetor de visão dele (`mmproj`), que descreve as imagens quando `sources.images` está ligado. O modelo de fala, para `sources.audio`, vem à parte com `go tool mage speechModels` (2,5 GB).
 
 Opcional em tempo de execução: [`chafa`](https://github.com/hpjansson/chafa) (ex.: `pacman -S chafa`, `apt install chafa`, `brew install chafa`). O `cade ask` o procura no `PATH` e desenha cada png, jpeg ou webp citado logo abaixo da citação, só quando a saída padrão é um terminal. Sem ele, ou se ele falhar, a citação sai como antes. Ele não é ligado ao binário: compilá-lo exige meson e glib, um conjunto de ferramentas mais pesado que o do llama.cpp para um recurso só visual.
 
@@ -112,7 +112,7 @@ go tool mage check  # o que a CI roda: fmtCheck, vet, lint e test
 | `dist` | arquivo de release e SHA-256 em `dist/` |
 | `llama` / `llamaCuda` / `llamaVulkan` | clona o llama.cpp fixado e compila as bibliotecas (os outros alvos fazem isso quando preciso) |
 | `models` | baixa os modelos em `$MODELS_DIR` (padrão `~/.local/share/cade/models`) |
-| `speechModels` | baixa o modelo de fala e o projetor dele (1 GB), que transcrevem áudios com `sources.audio` ligado |
+| `speechModels` | baixa o modelo de fala e o projetor dele (2,5 GB), que transcrevem áudios com `sources.audio` ligado |
 | `test` / `cover` | testes unitários / com a tabela de cobertura por função |
 | `fuzz` | os alvos de fuzz dos leitores, `$FUZZTIME` cada (padrão `30s`) |
 | `testModels` | todos os testes, inclusive o binding do llama.cpp com os modelos reais |

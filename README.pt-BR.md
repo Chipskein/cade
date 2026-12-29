@@ -18,7 +18,7 @@ A partir do código-fonte (Linux ou FreeBSD; Go 1.27+, um compilador C/C++, `cma
 ```sh
 go tool mage build     # NVIDIA (CUDA Toolkit); `go tool mage cpu` sem GPU
 go tool mage models    # baixa os modelos em ~/.local/share/cade/models
-go tool mage speechModels   # opcional, 1 GB: para transcrever áudios (sources.audio)
+go tool mage speechModels   # opcional, 2,5 GB: para transcrever áudios (sources.audio)
 go tool mage install   # instala em ~/.local/bin
 ```
 

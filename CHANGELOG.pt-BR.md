@@ -38,6 +38,18 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 - **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.
 
+### Áudios (#59)
+
+- **`sources.audio`** (desligado por padrão; o `cade init` pergunta) transcreve os arquivos wav, mp3, flac, ogg, opus e m4a de `sources.directories` com um modelo local, então o `ask` acha um deles por uma frase dita e o cita: "reuniao.m4a, 12:40". O `ask --json` ganha `instant_seconds`. O instante é o começo de um trecho de até 30 s.
+- **Modelo novo, baixado à parte:** `go tool mage speechModels` baixa o Qwen3-ASR 1.7B (Apache-2.0, 2,5 GB), que roda no llama.cpp que o cade já tem. O `cade doctor` o confere com áudio ligado.
+- **Sem ffmpeg:** os decodificadores vão no binário.
+- **Qualidade e custo:** 4,9% das palavras erradas em português e 3,7% em inglês em fala lida e limpa; espere mais em reuniões com ruído. Um minuto de áudio leva 2,0 s na GPU e 25,6 s na CPU ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#áudios)).
+- **Um arquivo ruim nunca para um `ingest`:** um áudio corrompido, ou acima de `ingest.max_audio_bytes` (256 MiB) ou `ingest.max_audio_minutes` (180), fica só com o nome. O `ingest.max_audios_per_run` (20) deixa os outros para as próximas execuções.
+- **`cade reindex --transcripts`** transcreve de novo o que outro modelo escreveu; o **`cade forget`** remove as transcrições. A [PRIVACY](PRIVACY.pt-BR.md#áudios) diz o que é transcrito e onde fica: uma gravação guarda o que outras pessoas disseram.
+- **Corrigido:** uma pergunta sobre uma gravação ("which recording talks about…") podia ser lida como busca só no histórico do navegador ou no Teams.
+- O `go tool mage eval` não piorou: recall 1,00, MRR 0,85, rejeição 1,00 no conjunto de teste.
+- Sem migração do banco. Um áudio guardado pelo nome é transcrito no próximo `ingest` com `sources.audio` ligado.
+
 ### PDFs (#108)
 
 - **`sources.pdfs`** (desligado por padrão; o `cade init` pergunta) lê o texto de cada página dos PDFs de `sources.directories`, e o `ask` acha um deles por uma frase e o cita: "relatorio.pdf, p. 12". O `ask --json` ganha `page`.

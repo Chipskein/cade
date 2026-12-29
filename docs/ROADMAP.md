@@ -61,7 +61,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 33a | [Banco cifrado (opt-in)](#fase-33a--banco-cifrado-opt-in) | [#111](https://github.com/Chipskein/cade/issues/111) | a fazer | alto | alto |
 | 34 | [Pendências da v0.2.1 e do CI](#fase-34--pendências-da-v021-e-do-ci) | [#110](https://github.com/Chipskein/cade/issues/110) | a fazer | médio | baixo |
 | 35 | [Busca em PDFs](#fase-35--busca-em-pdfs) | [#108](https://github.com/Chipskein/cade/issues/108) | feito | alto | médio |
-| 36 | [Busca em áudios pela transcrição](#fase-36--busca-em-áudios-pela-transcrição) | [#59](https://github.com/Chipskein/cade/issues/59) | a fazer | alto | alto |
+| 36 | [Busca em áudios pela transcrição](#fase-36--busca-em-áudios-pela-transcrição) | [#59](https://github.com/Chipskein/cade/issues/59) | feito | alto | alto |
 | 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | a fazer | médio | alto |
 | 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | a fazer | médio | alto |
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
@@ -431,6 +431,7 @@ O processo da v0.1.0 continua:
 - **Problema:** gravações de reunião, notas de voz e podcasts baixados não têm texto a buscar.
 - **Mudança:** transcrever os áudios da fonte de arquivos no `ingest` e guardar a transcrição como representação (fase 28), com o instante de cada trecho para citar ("reuniao.m4a, 12:40"). Antes, escolher o runtime (`mtmd` do llama.cpp ou whisper.cpp) e o modelo, com a licença compatível com a GPLv3, e a decodificação sem ffmpeg. Vem desligada por padrão (`sources.audio`).
 - **Aceite:** um áudio é encontrado por uma frase dita nele; o custo por minuto em CPU e GPU e a taxa de erro (PT e EN) no BENCHMARKS; `forget` cobrindo as transcrições; `go tool mage eval` sem piorar.
+- **Resultado** ([BENCHMARKS](BENCHMARKS.pt-BR.md#áudios)): Qwen3-ASR 1.7B (Apache-2.0) no `mtmd` que o cade já tinha, sem whisper.cpp; 4,9% de erro por palavra em português e 3,7% em inglês no FLEURS, que é fala lida e limpa; 2,0 s por minuto de áudio na GPU e 25,6 s na CPU. wav, mp3, flac, ogg e m4a sem ffmpeg. O instante citado é o começo de um trecho de até 30 s, porque o modelo não devolve instantes. Ficaram de fora quem fala, mensagens de voz e um filtro "só áudios" na pergunta.
 
 ## Fase 37 — Busca em vídeos pelos quadros e pela fala
 

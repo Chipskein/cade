@@ -205,7 +205,7 @@ Notas:
 | Geração | Qwen3.5-2B Q4_K_M (Apache-2.0), com o projetor de visão (`mmproj`) ao lado |
 | Teams | leitor próprio de LevelDB, IndexedDB do Chromium e serialização V8 |
 | PDFs | leitor próprio em Go puro, [spfdtextextractor](https://github.com/chipskein/spfdtextextractor) (GPL-3.0-or-later): texto e imagens embutidas, sem renderizar |
-| Áudios | Qwen3-ASR-0.6B Q8_0 (Apache-2.0) pelo mesmo `mtmd` do llama.cpp; decodificação com miniaudio, `pion/opus`, `jfreymuth/oggvorbis` e `gen2brain/aac` |
+| Áudios | Qwen3-ASR-1.7B Q8_0 (Apache-2.0) pelo mesmo `mtmd` do llama.cpp; decodificação com miniaudio, `pion/opus`, `jfreymuth/oggvorbis` e `gen2brain/aac` |
 
 **Decisões de design:**
 - llama.cpp embutido em vez de Ollama ou `llama-server`, para não depender de um processo servidor.
