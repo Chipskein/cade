@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/chipskein/cade/internal/audiofile"
 )
 
 // Reader opens a video file.
@@ -22,6 +24,8 @@ type Video interface {
 	// damaged picture is skipped; an error is a video of which none could be
 	// read, a cancelled ctx, or what visit returned.
 	Frames(ctx context.Context, every time.Duration, visit func(Frame) error) error
+	// Soundtrack opens the sound from the start, or ErrNoSound.
+	Soundtrack() (audiofile.Stream, error)
 }
 
 // DecoderReader is the Reader of the program.
