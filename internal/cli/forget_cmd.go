@@ -135,28 +135,35 @@ func (env commandEnv) confirm(yes bool, question string) (bool, error) {
 	return strings.EqualFold(strings.TrimSpace(answer), env.language.pick("s", "y")), nil
 }
 
-// deleteMatches removes the matched events, one store call each — the part
-// of `forget --match` that can take a while on a large match set — showing
-// a throttled "done/total (%) · ETA" line while it runs.
+// deleteMatches removes the matched events — the part of `forget --match`
+// that can take a while on a large match set — showing a throttled
+// "done/total (%) · ETA" line while it runs.
 func (env commandEnv) deleteMatches(ctx context.Context, store storage.EventStore, matches []event.Event) error {
+	uids := make([]string, len(matches))
+	for i, ev := range matches {
+		uids[i] = ev.UID
+	}
 	status := statusLine{out: env.stderr, interactive: env.toolkit.StderrIsTerminal}
 	defer status.clear()
-	tracker := newETATracker(env.toolkit.Now, etaWindow)
-	lastShown := env.toolkit.Now()
-	for i, ev := range matches {
-		if _, err := store.DeleteEvent(ctx, ev.UID); err != nil {
-			return err
-		}
-		tracker.advance()
-		done := i + 1
-		if now := env.toolkit.Now(); done == len(matches) || now.Sub(lastShown) >= progressInterval(status.interactive) {
-			lastShown = now
-			status.show(deleteMatchesLine(done, len(matches), tracker, env.language))
-		}
+	removed, err := store.ForgetEvents(ctx, uids, env.deletionProgress(status, len(matches)))
+	if err != nil {
+		return err
 	}
 	status.clear()
-	fmt.Fprintln(env.stdout, env.language.count(len(matches), removedEventNoun)+".")
+	fmt.Fprintln(env.stdout, env.language.count(removed, removedEventNoun)+".")
 	return nil
+}
+
+func (env commandEnv) deletionProgress(status statusLine, total int) storage.ForgetProgress {
+	tracker := newETATracker(env.toolkit.Now, etaWindow)
+	lastShown := env.toolkit.Now()
+	return func(done int) {
+		tracker.advance()
+		if now := env.toolkit.Now(); done == total || now.Sub(lastShown) >= progressInterval(status.interactive) {
+			lastShown = now
+			status.show(deleteMatchesLine(done, total, tracker, env.language))
+		}
+	}
 }
 
 // deleteMatchesLine is "Apagando eventos: 12/50 (24%) · ETA ~5s".

@@ -95,7 +95,9 @@ type EventStore interface {
 	// DeleteSource removes every event (and embedding) of source, returning
 	// how many were removed; used to re-ingest after a collector changes.
 	DeleteSource(ctx context.Context, source event.Source) (int, error)
+	// DeleteEvent is ForgetEvents of one event; false when it is not stored.
 	DeleteEvent(ctx context.Context, uid string) (bool, error)
+	EventForgetter
 	// RekeyEvents gives stored events new UIDs (old to new), keeping their
 	// content, vectors and forgotten marks; an event whose new UID is
 	// already stored is left as is and counted as a conflict. The
