@@ -73,7 +73,7 @@ What each layer protects against:
 |---|---|---|
 | **git** | commit message, names of changed files, repository path, hash, author name and e-mail, time; with `ingest.names_from_email` on, the name the author's e-mail spells | diffs, file contents |
 | **browser** | every visit: URL with credential parameters removed, page title, time | page contents, cookies, passwords, form data; private windows are not in the history |
-| **files** | path, size, modification time and (for UTF-8 text up to `max_file_bytes`) text, except default ignored credential file names; with `sources.images` on, a description of each png, jpeg and webp image written by the local model (what it shows and the text visible in it), with the image's SHA-256, its size in pixels, and the model and prompt version; with `sources.pdfs` on, the text of each page of a PDF, and with `sources.images` too, the description of its scanned pages; with `sources.audio` on, what is said in each audio, written by the local speech model, with the audio's SHA-256, its length, when each part starts, and the model that wrote it | binary contents, image pixels, sound; configured ignored directories and credential file globs |
+| **files** | path, size, modification time and (for UTF-8 text up to `max_file_bytes`) text, except default ignored credential file names; with `sources.images` on, a description of each png, jpeg and webp image written by the local model (what it shows and the text visible in it), with the image's SHA-256, its size in pixels, and the model and prompt version; with `sources.pdfs` on, the text of each page of a PDF, and with `sources.images` too, the description of its scanned pages; with `sources.audio` on, what is said in each audio, written by the local speech model, with the audio's SHA-256, its length, when each part starts, and the model that wrote it; with `sources.video` on, the description of some pictures of each video (with images on) and what is said in it (with audio on), with the video's SHA-256, its length and the instant of each | binary contents, image and video pixels, sound; configured ignored directories and credential file globs |
 | **teams** | chat, channel and meeting-chat messages: text (also kept alone, to rebuild the stored content), sender name and id, conversation id and title, whether you sent it, edit version, the address of each picture shown; with `sources.images` on, a description of each picture the browser still has cached, as for images | calendar, call history, notifications, files, the pictures themselves; messages deleted before ingestion |
 | **apps through a schema** (e.g. `whatsapp`) | what the schema maps: message and conversation ids, conversation name, sender id and name, time, whether you sent it, the text when the app keeps it readable, the schema name and revision | anything else in the app's IndexedDB; for WhatsApp Web, the text (encrypted by the app, never decrypted) and media |
 | **whatsapp-backup** | every message of the Android `msgstore.db` you decrypted: text or caption, attachment file name, message and conversation ids, group name, sender id (and name, when WhatsApp Web already had it), time, whether you sent it | media files, contacts (`wa.db`), system notices, calls, deleted messages, reactions; the decryption key |
@@ -104,13 +104,23 @@ Off by default; `cade init` asks, and `sources.pdfs` turns it on.
 
 Off by default; `cade init` asks, and `sources.audio` turns it on.
 
-- **What is transcribed:** the speech in the wav, mp3, flac, ogg, opus and m4a files of `sources.directories`, and nothing else: no voice message of Teams or WhatsApp, no sound of a video, no microphone. It all runs in the `cade` process.
+- **What is transcribed:** the speech in the wav, mp3, flac, ogg, opus and m4a files of `sources.directories`, and nothing else: no voice message of Teams or WhatsApp, no microphone. The sound of a video needs `sources.video` too ([Videos](#videos)). It all runs in the `cade` process.
 - **Where it stays:** the words go into the database, in the text of the file's event and as a representation of the audio. The sound is read, decoded in memory and dropped; no copy or temporary file is written.
 - **A recording holds what other people said,** who may not know it was transcribed. Before turning this on for meetings, check your organization's rules, as for [Teams](#teams).
 - **cade does not say who spoke.** It keeps no voice print and does not tell voices apart; a name is there only if someone says it.
 - **The transcript can be wrong.** The model mishears names above all. Listen at the cited instant before relying on a quote.
 - **The same filters and masks apply:** ignored folders and file globs, and secret masking over the transcript. A password said aloud is not in a format the masks recognize, and is kept.
 - **Deleting:** `cade forget` removes the transcript and its vectors, unless a copy of the same audio is still stored. Turning `sources.audio` off stops new transcripts and deletes nothing.
+
+## Videos
+
+Off by default; `cade init` asks, and `sources.video` turns it on. It opens the mp4, m4v, mov, mkv and webm files of `sources.directories`; the pictures also need `sources.images`, and the sound `sources.audio`.
+
+- **What is kept:** a description, with the visible text, of up to 60 pictures per video by default, the words said in it, and the instant of each. The pictures and the sound are decoded in memory and dropped; no copy, thumbnail or temporary file is written.
+- **A screen recording shows what was open,** such as a chat, an e-mail or a password manager. The text on the screen goes into the database, with the same secret masking as any text; a password in no known format is kept.
+- **A recorded meeting shows and quotes other people,** who may not know it is being described and transcribed. Check your organization's rules first, as for [Teams](#teams). cade does not recognize faces or voices; a name is there only if it is on the screen or someone says it.
+- **It all runs in the `cade` process,** in Go, with no other program such as ffmpeg.
+- **Deleting:** `cade forget` removes the descriptions, the transcript and their vectors, unless a copy of the same video is still stored. Turning `sources.video` off stops new reading and deletes nothing.
 
 ## Teams
 
@@ -142,8 +152,8 @@ Off by default; `cade init` asks, and `sources.audio` turns it on.
 
 The models run in-process through llama.cpp.
 
-- **Vision model** (only with `sources.images` on, during `ingest` and `reindex --captions`): each new image of the configured folders and, with `sources.pdfs` on, each new scanned page of a PDF, scaled so its longer side is at most 1,024 px, with fixed instructions to describe it and copy its visible text. It sees nothing else, and it is freed before the embedding model loads.
-- **Speech model** (only with `sources.audio` on, during `ingest` and `reindex --transcripts`): the sound of each new audio of the configured folders, in parts of up to 30 seconds. It sees nothing else, and it is freed before the embedding model loads.
+- **Vision model** (only with `sources.images` on, during `ingest` and `reindex --captions`): each new image of the configured folders and, with `sources.pdfs` on, each new scanned page of a PDF and, with `sources.video` on, the chosen pictures of each new video, scaled so its longer side is at most 1,024 px, with fixed instructions to describe it and copy its visible text. It sees nothing else, and it is freed before the embedding model loads.
+- **Speech model** (only with `sources.audio` on, during `ingest` and `reindex --transcripts`): the sound of each new audio of the configured folders and, with `sources.video` on, of each new video, in parts of up to 30 seconds. It sees nothing else, and it is freed before the embedding model loads.
 - **Embedding model:** the whole text of each event, in chunks of up to 1,200 characters, when it is ingested (identical text is embedded once), and the search text of each question.
 - **Question interpretation:** only your question, with fixed instructions and examples. Questions the rules read (a period, a source and generic words) never reach the model.
 - **Saved prompt state:** `~/.cache/cade/prompt-state/` holds one file (~55 MB, owner-only) with the model's state after its fixed instructions and examples. It contains no question and nothing from the database.
@@ -175,7 +185,7 @@ The models run in-process through llama.cpp.
 - Relations (`relationships`) say that a commit's author changed each of its files: two entities and the event that states it, nothing else. `forget` of the event, or of either entity, deletes the relation.
 - Replaced text, such as an edited message or an older version of a file, is zeroed as well (SQLite `secure_delete`). Only the current version of a file is kept; `file_modifications` keeps the date and size of each earlier version, not its text, and `forget file` deletes it.
 - A file deleted from its folder leaves answers but stays in the database (and the timeline) until `cade forget file`. For an image, that includes its description, which a copy of the same image found later reuses.
-- An image's description and visible text are kept once per image (by its SHA-256), as representations of the image (`representations`), and in the text of each event that holds it, for the search: an image file, a Teams message with the picture, or a WhatsApp photo linked to the file of the same name. `forget` of the image's last copy deletes them; while another copy, or a message showing the picture, is stored, it keeps them. `cade reindex --captions` replaces descriptions in place, zeroing the old text. A representation's vector (`representation_vectors`) goes with it; nothing writes one yet. An audio's transcript is kept and deleted the same way, and `cade reindex --transcripts` replaces it.
+- An image's description and visible text are kept once per image (by its SHA-256), as representations of the image (`representations`), and in the text of each event that holds it, for the search: an image file, a Teams message with the picture, or a WhatsApp photo linked to the file of the same name. `forget` of the image's last copy deletes them; while another copy, or a message showing the picture, is stored, it keeps them. `cade reindex --captions` replaces descriptions in place, zeroing the old text. A representation's vector (`representation_vectors`) goes with it; nothing writes one yet. An audio's transcript is kept and deleted the same way, and `cade reindex --transcripts` replaces it. The pictures and the speech of a video are kept as images and as an audio, so the same holds for them.
 - `forget` does not delete the migration and rekey copies (`cade.db.before-v*`, `cade.db.before-rekey-*`), which still hold what it deleted: it ends listing them, with date and size, and `cade forget --backups` deletes them after asking (or with `--yes`), never the database. `cade doctor` shows them too.
 - Copies made outside cade are not affected: backups, snapshots, or `cade ask --json` output you saved.
 - `forget --uid` and confirmed `forget --match` remove the event, chunks, embeddings, keyword and people indexes, and file history; only its UID and deletion date remain to prevent re-ingestion. `forget <source>` clears that forgotten-UID list. Retention is off by default; set `ingest.retention.max_age_days` per source to opt in.
@@ -193,7 +203,7 @@ cade does not pick a law for you. This section compares what it does with the ri
 |---|---|---|---|
 | **git** | name, e-mail, commit messages | other authors' names, e-mails and messages (`timeline` shows them only with `--all-authors`) | rarely |
 | **browser** | every page visited, its title and time | names in page titles (profiles, chats) | yes: health, religion or politics can be inferred from the sites visited |
-| **files** | the text of your files and PDFs, the description of your images and what you say in your audios | whatever the files, PDFs, images and audios hold: names, documents, photos of people, what they said | yes |
+| **files** | the text of your files and PDFs, the description of your images and videos and what you say in your audios and videos | whatever the files, PDFs, images, audios and videos hold: names, documents, photos of people, what they said | yes |
 | **teams**, **apps through a schema** and **whatsapp-backup** | your messages | other people's messages, names and ids | yes, whatever people write |
 | **people index** (`event_people`) | your name | names of senders, authors and people mentioned after "@" | no |
 | **entities** (`entities`) | your name, your files' paths | the same names as the people index, without conversation titles; with `ingest.names_from_email` on, the names commit authors' e-mails spell | no |
@@ -203,7 +213,7 @@ cade does not pick a law for you. This section compares what it does with the ri
 | Requirement | How cade meets it today | Gap |
 |---|---|---|
 | Transparency | this page; `cade init` asks before each source | — |
-| Minimization | Teams, images, PDFs, audios, `sources.storage_origins` and `sources.request_cache_urls` are off or empty by default; secret masking; URL credential parameters dropped; ignored file globs; cookies and sessionStorage are never read ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
+| Minimization | Teams, images, PDFs, audios, videos, `sources.storage_origins` and `sources.request_cache_urls` are off or empty by default; secret masking; URL credential parameters dropped; ignored file globs; cookies and sessionStorage are never read ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
 | Purpose limitation | local search only: no network at run time, no telemetry, and the model has no tools | — |
 | Storage limitation | `ingest.retention.max_age_days` per source | off by default, by choice: the history is the point |
 | Access and portability | `ask`, `timeline`, `tasks` and listings show the data; `cade export` writes everything as JSON Lines, one event per line with what was derived from it (people, entities, relations, descriptions, transcripts), without vectors | — |
