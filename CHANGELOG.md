@@ -43,6 +43,17 @@ What changed in each version, the schema migrations, and what each migration rew
 
 - **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
 
+### Videos (#60)
+
+- **`sources.video`** (off by default; `cade init` asks) reads the mp4, m4v, mov, mkv and webm files of `sources.directories`, so `ask` finds one by what was on the screen or by a sentence said in it, and cites the instant: "meeting.mp4, 3:15". The pictures also need `sources.images`, and the speech `sources.audio`; turning the other on later completes the stored videos.
+- **No ffmpeg:** H.264, H.265, VP8, VP9 and AV1 are decoded in the binary, in pure Go. On 6,148 pictures of 23 clips, the result is identical to ffmpeg's.
+- **Which pictures:** one is looked at every 10 s, one that repeats the last is dropped, and the ones that change the most are described, up to `ingest.video_frames_per_minute` (2) and `ingest.max_frames_per_video` (60). Something on the screen for only a few seconds can be missed.
+- **Cost:** an hour of 1080p video takes about 3.6 min on an RTX 3060 at 120 W and 46 min on a CPU ([BENCHMARKS](docs/BENCHMARKS.md#videos)).
+- **A bad file never stops an `ingest`:** a corrupt video, or one above `ingest.max_video_bytes` (8 GiB) or `ingest.max_video_minutes` (180), keeps its name only. `ingest.max_videos_per_run` (5) leaves the others for the next runs. A moved or copied video reuses what was read.
+- **`cade reindex --captions` and `--transcripts`** redo the videos after a change of model; **`cade forget`** removes the descriptions and the transcript. [PRIVACY](PRIVACY.md#videos) says what is kept: a screen recording shows whatever was open.
+- `go tool mage eval` is no worse: recall 1.00, MRR 0.86, rejection 1.00 on the test set.
+- No new model and no database migration. A video stored by its name is read on the next `ingest` with `sources.video` on.
+
 ### Audios (#59)
 
 - **`sources.audio`** (off by default; `cade init` asks) transcribes the wav, mp3, flac, ogg, opus and m4a files of `sources.directories` with a local model, so `ask` finds one by a sentence said in it and cites it: "meeting.m4a, 12:40". `ask --json` gains `instant_seconds`. The instant is the start of a part of up to 30 s.

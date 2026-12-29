@@ -62,7 +62,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 34 | [Pendências da v0.2.1 e do CI](#fase-34--pendências-da-v021-e-do-ci) | [#110](https://github.com/Chipskein/cade/issues/110) | parcial | médio | baixo |
 | 35 | [Busca em PDFs](#fase-35--busca-em-pdfs) | [#108](https://github.com/Chipskein/cade/issues/108) | feito | alto | médio |
 | 36 | [Busca em áudios pela transcrição](#fase-36--busca-em-áudios-pela-transcrição) | [#59](https://github.com/Chipskein/cade/issues/59) | feito | alto | alto |
-| 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | a fazer | médio | alto |
+| 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | feito | médio | alto |
 | 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | a fazer | médio | alto |
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | a fazer | pré-requisito do lançamento | baixo |
@@ -445,6 +445,7 @@ O processo da v0.1.0 continua:
 - **Problema:** gravações de tela e reuniões gravadas não têm texto a buscar.
 - **Mudança:** tratar o vídeo como quadros amostrados (descritos como na fase 19) mais uma trilha de áudio (transcrita como na fase 36). Os dois viram representações com o instante. A decodificação (FFmpeg por cgo, o binário do sistema ou Go puro para alguns formatos) é a decisão de licença mais difícil da versão. Vem desligada por padrão (`sources.video`).
 - **Aceite:** um vídeo é encontrado pelo que aparece e pelo que é dito, com o instante na citação; o custo por minuto no BENCHMARKS; `forget` cobrindo quadros e transcrições; `go tool mage eval` e `evalCaptions` sem piorar.
+- **Resultado** ([BENCHMARKS](BENCHMARKS.pt-BR.md#vídeos)): H.264, H.265, VP8, VP9 e AV1 decodificados em Go puro, sem ffmpeg nem cgo, com quadros idênticos aos do ffmpeg. Um minuto de vídeo em 1080p custa 4,6 s na GPU e 63 s na CPU, e o `go tool mage eval` não piorou. Cada quadro é uma entidade `Image` e a fala uma `Audio`, em vez de uma modalidade `video`, porque uma entidade guarda uma representação de cada tipo. Ficaram de fora quem fala e os vídeos do WhatsApp e do Teams, e pode escapar o que fica menos de 10 s na tela.
 
 ## Fase 38 — Rostos
 

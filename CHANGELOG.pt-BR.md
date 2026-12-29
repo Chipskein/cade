@@ -43,6 +43,17 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 - **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.
 
+### Vídeos (#60)
+
+- **`sources.video`** (desligado por padrão; o `cade init` pergunta) lê os arquivos mp4, m4v, mov, mkv e webm de `sources.directories`, então o `ask` acha um deles pelo que estava na tela ou por uma frase dita, e cita o instante: "reuniao.mp4, 3:15". Os quadros também dependem de `sources.images`, e a fala de `sources.audio`; ligar o outro depois completa os vídeos já guardados.
+- **Sem ffmpeg:** H.264, H.265, VP8, VP9 e AV1 são decodificados no binário, em Go puro. Em 6.148 quadros de 23 clipes, o resultado é idêntico ao do ffmpeg.
+- **Quais quadros:** um é olhado a cada 10 s, o que repete o anterior é descartado, e os que mais mudam são descritos, até `ingest.video_frames_per_minute` (2) e `ingest.max_frames_per_video` (60). Algo que fica na tela só por alguns segundos pode escapar.
+- **Custo:** uma hora de vídeo em 1080p leva cerca de 3,6 min numa RTX 3060 a 120 W e 46 min na CPU ([BENCHMARKS](docs/BENCHMARKS.pt-BR.md#vídeos)).
+- **Um arquivo ruim nunca para um `ingest`:** um vídeo corrompido, ou acima de `ingest.max_video_bytes` (8 GiB) ou `ingest.max_video_minutes` (180), fica só com o nome. O `ingest.max_videos_per_run` (5) deixa os outros para as próximas execuções. Um vídeo movido ou copiado reaproveita o que foi lido.
+- **`cade reindex --captions` e `--transcripts`** refazem os vídeos depois de uma troca de modelo; o **`cade forget`** remove as descrições e a transcrição. A [PRIVACY](PRIVACY.pt-BR.md#vídeos) diz o que é guardado: uma gravação de tela mostra tudo o que estava aberto.
+- O `go tool mage eval` não piorou: recall 1,00, MRR 0,86, rejeição 1,00 no conjunto de teste.
+- Sem modelo novo e sem migração do banco. Um vídeo guardado pelo nome é lido no próximo `ingest` com `sources.video` ligado.
+
 ### Áudios (#59)
 
 - **`sources.audio`** (desligado por padrão; o `cade init` pergunta) transcreve os arquivos wav, mp3, flac, ogg, opus e m4a de `sources.directories` com um modelo local, então o `ask` acha um deles por uma frase dita e o cita: "reuniao.m4a, 12:40". O `ask --json` ganha `instant_seconds`. O instante é o começo de um trecho de até 30 s.
