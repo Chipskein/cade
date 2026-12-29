@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/event"
@@ -22,9 +21,7 @@ func (env commandEnv) personNamed(ctx context.Context, store storage.EventStore,
 	case len(keys) == 0:
 		return "", errors.New(env.language.pick(fmt.Sprintf("ninguém chamado %q", name), fmt.Sprintf("no one named %q", name)))
 	case len(keys) > 1:
-		return "", errors.New(env.language.pick(
-			fmt.Sprintf("%q pode ser %s; use o nome completo", name, strings.Join(keys, ", ")),
-			fmt.Sprintf("%q may be %s; use the full name", name, strings.Join(keys, ", "))))
+		return "", env.severalPeople(name, keys)
 	}
 	return keys[0], nil
 }

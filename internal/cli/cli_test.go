@@ -74,10 +74,12 @@ type fakeWorld struct {
 	language           Language
 	dateOrder          timeline.DateOrder
 	// files, stdin and database back init and doctor.
-	files    testfakes.FakeFileSystem
-	stdin    string
-	database storage.DatabaseState
-	build    buildinfo.Info
+	files testfakes.FakeFileSystem
+	stdin string
+	// interactive makes stderr a terminal, so questions are asked.
+	interactive bool
+	database    storage.DatabaseState
+	build       buildinfo.Info
 	// realFiles makes the file source walk files with the real collector;
 	// describer backs the vision model, and describerOpenAtEmbedderLoad
 	// records whether it was still loaded when the embedder loaded.
@@ -179,6 +181,7 @@ func (w *fakeWorld) toolkit() Toolkit {
 		RootFS:             w.files,
 		HomeDir:            func() (string, error) { return "/home/ana", nil },
 		Stdin:              strings.NewReader(w.stdin),
+		StderrIsTerminal:   w.interactive,
 		Build:              w.build,
 		LoadEmbedder: func(settings config.EmbeddingConfig, _ *slog.Logger) (ClosableEmbedder, error) {
 			w.embedderLoads++

@@ -262,6 +262,7 @@ func subcommands() map[string]subcommand {
 		"encrypt":      runEncrypt,
 		"decrypt":      runDecrypt,
 		daemonCommand:  runDaemon,
+		facesCommand:   runFaces,
 		"version":      runVersion,
 	}
 }
