@@ -108,7 +108,7 @@ func (c *conversation) hearWant() error {
 }
 
 func (c *conversation) receive() error {
-	importer := syncdata.Importer{Store: c.Store, Self: c.Self.ID, From: c.result.With.ID, Redact: c.Redact, KeepVectors: !c.result.OtherModel,
+	importer := syncdata.Importer{Store: c.Store, Self: c.Self.ID, From: c.result.With.ID, Redact: c.Redact, FaceModel: c.FaceModel, KeepVectors: !c.result.OtherModel,
 		Progress: func(report syncdata.Report) { c.result.Received = report; c.watch() }}
 	report, err := importer.Import(c.ctx, c.reader.Read)
 	c.result.Received = report
@@ -116,7 +116,7 @@ func (c *conversation) receive() error {
 }
 
 func (c *conversation) send() error {
-	sender := syncdata.Sender{Store: c.Store, Self: c.Self, To: c.result.With.ID, Sources: c.Sources,
+	sender := syncdata.Sender{Store: c.Store, Self: c.Self, To: c.result.With.ID, Sources: c.Sources, Faces: c.FaceModel != "",
 		Progress: func(sent int) { c.result.Sent = sent; c.watch() }}
 	if _, err := sender.Send(c.ctx, c.wanted, c.writer.Write); err != nil {
 		// The other side is reading, so it can hear why.

@@ -51,6 +51,8 @@ type Side struct {
 	Sources []event.Source
 	// EmbeddingModel made the vectors stored here.
 	EmbeddingModel string
+	// FaceModel, if set, sends and keeps the faces it found in photos.
+	FaceModel string
 	// Redact masks what arrives, as ingestion does here.
 	Redact bool
 	// Full asks for everything again.

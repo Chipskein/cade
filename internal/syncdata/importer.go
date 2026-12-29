@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/chipskein/cade/internal/face"
 	"github.com/chipskein/cade/internal/privacy"
 	"github.com/chipskein/cade/internal/storage"
 )
@@ -19,6 +20,9 @@ type Importer struct {
 	Redact bool
 	// KeepVectors is false when the sender's are of another embedding model.
 	KeepVectors bool
+	// FaceModel keeps the faces that arrive if this model found them: another
+	// one's cannot be compared with them. Empty keeps none.
+	FaceModel string
 	// Progress, if set, hears the running totals.
 	Progress func(Report)
 
@@ -90,6 +94,10 @@ func (i *Importer) importBatch(ctx context.Context, batch storage.SyncBatch, nex
 			err = i.storeEvent(ctx, batch, *message.Event)
 		case KindForgotten:
 			err = i.forget(ctx, batch, *message.Forgotten)
+		case KindFaces:
+			err = i.mergeFaces(ctx, batch, *message.Faces)
+		case KindForgottenFace:
+			_, err = batch.ForgetFace(ctx, storage.ForgottenFace{ImageSHA256: message.Gone.Image, Box: face.Box(message.Gone.Box)}, i.From)
 		case KindPosition:
 			return false, i.reach(ctx, batch, *message.Position)
 		case KindDone:
@@ -110,6 +118,10 @@ func (i *Importer) importBatch(ctx context.Context, batch storage.SyncBatch, nex
 func (i *Importer) reach(ctx context.Context, batch storage.SyncBatch, position Position) error {
 	current := storage.PositionIn(i.positions, position.Stream)
 	if position.From > current || position.Change <= current {
+		return nil
+	}
+	if position.Stream == storage.FacesStream && i.FaceModel == "" {
+		// Not kept, so not received: turning sync.faces on brings them.
 		return nil
 	}
 	i.positions[position.Stream] = position.Change
@@ -154,6 +166,14 @@ func (i *Importer) prepared(record Record) storage.SyncedEvent {
 		incoming.Chunks = nil
 	}
 	return incoming
+}
+
+func (i *Importer) mergeFaces(ctx context.Context, batch storage.SyncBatch, photo Photo) error {
+	if photo.Model != i.FaceModel {
+		return nil
+	}
+	_, err := batch.MergeFaces(ctx, photo.synced(), i.From)
+	return err
 }
 
 func (i *Importer) forget(ctx context.Context, batch storage.SyncBatch, gone Forgotten) error {

@@ -131,6 +131,10 @@ func (m Message) check() error {
 		complete = m.Event != nil && m.Event.isWhole()
 	case KindForgotten:
 		complete = m.Forgotten != nil && m.Forgotten.UID != ""
+	case KindFaces:
+		complete = m.Faces != nil && m.Faces.isWhole()
+	case KindForgottenFace:
+		complete = m.Gone != nil && m.Gone.Image != ""
 	case KindPosition:
 		complete = m.Position != nil && m.Position.Stream != ""
 	}

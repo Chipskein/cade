@@ -27,6 +27,10 @@ const (
 	// KindEvent and KindForgotten carry one change.
 	KindEvent     Kind = "event"
 	KindForgotten Kind = "forgotten"
+	// KindFaces is a photo and the faces in it, and KindForgottenFace one to
+	// erase.
+	KindFaces         Kind = "faces"
+	KindForgottenFace Kind = "forgotten_face"
 	// KindPosition follows the changes that lead to it: once they are stored,
 	// the receiver has everything up to there.
 	KindPosition Kind = "position"
@@ -43,6 +47,8 @@ type Message struct {
 	Want      []Position `json:"want,omitempty"`
 	Event     *Record    `json:"event,omitempty"`
 	Forgotten *Forgotten `json:"forgotten,omitempty"`
+	Faces     *Photo     `json:"faces,omitempty"`
+	Gone      *GoneFace  `json:"forgotten_face,omitempty"`
 	Position  *Position  `json:"position,omitempty"`
 	Failure   string     `json:"failure,omitempty"`
 }

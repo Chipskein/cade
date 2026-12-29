@@ -3,6 +3,7 @@ package syncdata
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/storage"
@@ -21,6 +22,8 @@ type Sender struct {
 	To string
 	// Sources are the ones the user chose to share.
 	Sources []event.Source
+	// Faces sends the faces in the photos too, and who they are.
+	Faces bool
 	// Progress, if set, hears how many events were sent so far.
 	Progress func(sent int)
 }
@@ -32,17 +35,26 @@ type Sender struct {
 //
 //	sent, err := sender.Send(ctx, wanted, writer.Write)
 func (s Sender) Send(ctx context.Context, wanted map[storage.ChangeStream]int64, write func(Message) error) (int, error) {
-	streams := []storage.ChangeStream{storage.ForgottenStream}
-	for _, source := range s.Sources {
-		streams = append(streams, storage.StreamOf(source))
-	}
 	sent := 0
-	for _, stream := range streams {
+	for _, stream := range s.streams() {
 		if err := s.sendStream(ctx, stream, storage.PositionIn(wanted, stream), write, &sent); err != nil {
 			return sent, err
 		}
 	}
 	return sent, write(Message{Kind: KindDone})
+}
+
+// streams puts the faces after the photos they are in, without which they
+// would not be kept.
+func (s Sender) streams() []storage.ChangeStream {
+	streams := []storage.ChangeStream{storage.ForgottenStream, storage.ForgottenFacesStream}
+	for _, source := range s.Sources {
+		streams = append(streams, storage.StreamOf(source))
+	}
+	if s.Faces && slices.Contains(s.Sources, event.SourceFile) {
+		streams = append(streams, storage.FacesStream)
+	}
+	return streams
 }
 
 func (s Sender) sendStream(ctx context.Context, stream storage.ChangeStream, from int64, write func(Message) error, sent *int) error {
@@ -80,6 +92,21 @@ func (s Sender) sendPage(page storage.ChangePage, write func(Message) error) err
 	for _, synced := range page.Events {
 		record := RecordOf(synced, s.Self)
 		if err := write(Message{Kind: KindEvent, Event: &record}); err != nil {
+			return err
+		}
+	}
+	return s.sendFaces(page, write)
+}
+
+func (s Sender) sendFaces(page storage.ChangePage, write func(Message) error) error {
+	for _, gone := range page.ForgottenFaces {
+		if err := write(Message{Kind: KindForgottenFace, Gone: &GoneFace{Image: gone.ImageSHA256, Box: Box(gone.Box)}}); err != nil {
+			return err
+		}
+	}
+	for _, photo := range page.Faces {
+		crossing := photoOf(photo)
+		if err := write(Message{Kind: KindFaces, Faces: &crossing}); err != nil {
 			return err
 		}
 	}
