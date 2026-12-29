@@ -50,6 +50,8 @@ var (
 	defaultVisionProjectorPath = defaultDataDir + "/models/mmproj-Qwen3.5-2B-F16.gguf"
 	defaultAudioModelPath      = defaultDataDir + "/models/Qwen3-ASR-1.7B-Q8_0.gguf"
 	defaultAudioProjectorPath  = defaultDataDir + "/models/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf"
+	defaultFaceDetectorPath    = defaultDataDir + "/models/face_detection_yunet_2023mar.onnx"
+	defaultFaceRecognizerPath  = defaultDataDir + "/models/face_recognition_sface_2021dec.onnx"
 	defaultIndexedDBSchemaDir  = bySystem(configDirsBySystem, xdgConfigDir, runtime.GOOS) + "/idb-schemas"
 )
 
@@ -94,6 +96,7 @@ func Defaults() Config {
 		Ingest:  defaultIngest(),
 		Vision:  VisionConfig{ProjectorPath: defaultVisionProjectorPath, ContextTokens: visionContextTokens},
 		Audio:   defaultAudio(),
+		Faces:   defaultFaces(),
 		Daemon:  DaemonConfig{IdleMinutes: defaultDaemonIdleMinutes},
 	}
 }
@@ -117,17 +120,18 @@ const (
 
 func defaultIngest() IngestConfig {
 	return IngestConfig{
-		Redact:          true,
-		Retention:       RetentionConfig{MaxAgeDays: map[string]int{"git": 0, "browser": 0, "file": 0, "teams": 0}},
-		MaxImageBytes:   defaultMaxImageBytes,
-		MaxImagesPerRun: defaultMaxImagesPerRun,
-		MaxPDFBytes:     defaultMaxPDFBytes,
-		MaxPDFPages:     defaultMaxPDFPages,
-		MaxAudioBytes:   defaultMaxAudioBytes,
-		MaxAudioMinutes: defaultMaxAudioMinutes,
-		MaxAudiosPerRun: defaultMaxAudiosPerRun,
-		VideoLimits:     defaultVideoLimits(),
-		Background:      defaultBackground(),
+		Redact:              true,
+		Retention:           RetentionConfig{MaxAgeDays: map[string]int{"git": 0, "browser": 0, "file": 0, "teams": 0}},
+		MaxImageBytes:       defaultMaxImageBytes,
+		MaxImagesPerRun:     defaultMaxImagesPerRun,
+		MaxPDFBytes:         defaultMaxPDFBytes,
+		MaxPDFPages:         defaultMaxPDFPages,
+		MaxAudioBytes:       defaultMaxAudioBytes,
+		MaxAudioMinutes:     defaultMaxAudioMinutes,
+		MaxAudiosPerRun:     defaultMaxAudiosPerRun,
+		VideoLimits:         defaultVideoLimits(),
+		MaxFaceImagesPerRun: defaultMaxFaceImagesPerRun,
+		Background:          defaultBackground(),
 	}
 }
 

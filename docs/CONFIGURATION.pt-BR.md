@@ -24,12 +24,14 @@
 | `ingest.video_frames_per_minute` | No máximo tantos quadros descritos por minuto de vídeo (padrão 2). Uma tela que não muda rende menos. |
 | `ingest.max_frames_per_video` | No máximo tantos quadros descritos por vídeo (padrão 60); um vídeo longo fica com menos por minuto. |
 | `ingest.max_videos_per_run` | Vídeos novos lidos por `ingest` (padrão 5); os outros ficam para as próximas execuções. |
+| `ingest.max_face_images_per_run` | Fotos em que se procuram rostos por `ingest` (padrão 500); as outras ficam para as próximas execuções. |
 | `ingest.background.threads` | Threads de CPU de todos os modelos nas execuções `ingest start` e `ingest --gentle` (padrão `2`; `0` = núcleos físicos). |
 | `ingest.background.gpu_layers` | Camadas na GPU de todos os modelos nessas execuções (padrão `-1` = todas); `0` deixa a GPU livre. |
 | `ingest.background.busy_percent` | Parte do tempo em que os modelos podem trabalhar nessas execuções (padrão `50`, de `1` a `100`); eles descansam depois de cada chamada, e é isso que limita a GPU. |
 | `ingest.background.max_images_per_run` | Substitui `ingest.max_images_per_run` nessas execuções (padrão `500`). |
 | `ingest.background.max_audios_per_run` | Substitui `ingest.max_audios_per_run` nessas execuções (padrão `200`). |
 | `ingest.background.max_videos_per_run` | Substitui `ingest.max_videos_per_run` nessas execuções (padrão `50`). |
+| `ingest.background.max_face_images_per_run` | Substitui `ingest.max_face_images_per_run` nessas execuções (padrão `5000`). |
 | `ingest.retention.max_age_days` | Limite opcional de idade, em dias, por fonte; vazio por padrão. Exemplo: `{ "teams": 365 }`. Aplicado depois de cada ingestão da fonte. |
 | `ingest.retention.max_age_days.git` | Defina uma idade positiva em dias para git; `0` desativa a retenção. |
 | `ingest.retention.max_age_days.browser` | Defina uma idade positiva em dias para browser; `0` desativa a retenção. |
@@ -52,6 +54,8 @@
 | `audio.context_tokens` | Contexto do modelo de fala (padrão 1024: até 30 s de áudio e o que foi dito). |
 | `audio.threads` | Threads de CPU para o modelo de fala (`0` = núcleos físicos). |
 | `audio.gpu_layers` | Camadas na GPU para o modelo de fala (`-1` = todas; padrão `-1`, `0` no macOS, onde o Metal não foi testado). |
+| `faces.detector_path` | Arquivo ONNX do YuNet, que acha os rostos; só o `ingest` carrega, na CPU. |
+| `faces.recognizer_path` | Arquivo ONNX do SFace, que transforma cada rosto nos números que são comparados; idem. |
 | `daemon.idle_minutes` | Minutos sem um `ask` até o `cade daemon` encerrar e liberar a memória (padrão `10`; `0` = só com `cade daemon stop`). |
 | `retrieval.top_k` | Quantidade de eventos considerados como evidência. |
 | `retrieval.max_distance` | Corte de relevância para perguntas sem filtros. |
@@ -77,6 +81,7 @@
 | `sources.pdfs` | Lê o texto dos arquivos PDF de `sources.directories` (padrão `false`; o `cade init` pergunta). As páginas escaneadas só são descritas com `sources.images` também ligado, e esperam até lá. |
 | `sources.audio` | Transcreve os arquivos de áudio (wav, mp3, flac, ogg, opus, m4a) de `sources.directories` com o modelo de fala local (padrão `false`; o `cade init` pergunta). |
 | `sources.video` | Lê os vídeos (mp4, m4v, mov, mkv, webm) de `sources.directories` (padrão `false`; o `cade init` pergunta). Os quadros também precisam de `sources.images`, e a fala, de `sources.audio`; com os dois desligados, a config é recusada. |
+| `sources.faces` | Acha os rostos nos arquivos de imagem de `sources.directories`, para você dizer de quem são (padrão `false`; exige `sources.images`). Isso guarda dados biométricos das pessoas das suas fotos: veja [PRIVACY.pt-BR.md](../PRIVACY.pt-BR.md). |
 | `ui.language` | Idioma da interface (`auto`, `pt`, `en`). |
 | `ui.date_order` | Ordem de leitura de datas numéricas. |
 | `tasks.task_url_patterns` | Regexes usadas para detectar links de tarefas. |
@@ -98,6 +103,8 @@ O `cade tasks` mostra **PR aberto** quando o histórico local registra uma visit
 **Áudios:** com `sources.audio` ligado, o que é dito em cada arquivo wav, mp3, flac, ogg, opus ou m4a, transcrito pelo modelo de fala que `go tool mage speechModels` baixa (em português, inglês e outras línguas, reconhecidas sozinhas). O `ask` cita o arquivo e o instante ("reuniao.m4a, 12:40"), que é onde começa o trecho de até 30 s com a resposta. O arquivo é decodificado inteiro antes de o modelo carregar: um corrompido, ou acima de `ingest.max_audio_bytes` ou `ingest.max_audio_minutes`, fica só com o nome e nunca para um `ingest`. Cada áudio é transcrito uma vez, e um movido ou copiado reaproveita a transcrição; passado `ingest.max_audios_per_run`, os outros esperam as próximas execuções. Um áudio guardado pelo nome antes de ligar é transcrito na próxima execução. Depois de trocar o modelo, `cade reindex --transcripts` transcreve de novo os guardados. Desligar mantém o que foi transcrito; o `cade forget` remove. Veja a [PRIVACY](../PRIVACY.pt-BR.md#áudios) antes de ligar para gravações com outras pessoas.
 
 **Vídeos:** com `sources.video` ligado, o que um vídeo mostra e o que é dito nele. `sources.images` liga os quadros e `sources.audio`, a fala; ligar o outro depois completa os vídeos guardados na próxima execução. O `ask` cita o arquivo e o instante ("reuniao.mp4, 3:15"). Arquivos com H.264, H.265, VP8, VP9 ou AV1 são lidos sem instalar nada. A cada 10 segundos um quadro é examinado, o que repete o anterior é descartado, e os que mais mudam são descritos, até `ingest.video_frames_per_minute` e `ingest.max_frames_per_video`. Eles não contam em `ingest.max_images_per_run`. Um arquivo corrompido ou acima de um limite fica só com o nome e nunca para um `ingest`. Um vídeo movido ou copiado reaproveita o que foi lido. O `cade reindex --captions` e o `--transcripts` também refazem os vídeos depois de trocar o modelo. Desligar mantém o que foi lido; o `cade forget` remove.
+
+**Rostos:** com `sources.faces` ligado, cada `ingest` procura rostos nos arquivos de imagem depois de lê-los, com os dois modelos que `go tool mage faceModels` baixa (39 MB). Ninguém recebe nome automaticamente: `cade faces name "Ana" foto.jpg` diz de quem é um rosto, e `cade faces review` mostra os parecidos com pessoas que você já nomeou, para confirmar ou rejeitar. Depois disso, o `ask` acha as fotos em que uma pessoa nomeada aparece. Só arquivos de imagem são examinados, não imagens do Teams, vídeos nem páginas de PDF, e rostos muito pequenos numa foto de grupo podem não ser achados. Desligar mantém o que foi achado; `cade faces forget` apaga tudo.
 
 **O que é ignorado:**
 - Arquivos não-UTF-8 e arquivos com bytes NUL (binários).

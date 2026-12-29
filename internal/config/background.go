@@ -24,6 +24,8 @@ type BackgroundConfig struct {
 	MaxAudiosPerRun int `json:"max_audios_per_run"`
 	// MaxVideosPerRun replaces ingest.max_videos_per_run, likewise.
 	MaxVideosPerRun int `json:"max_videos_per_run"`
+	// MaxFaceImagesPerRun replaces ingest.max_face_images_per_run, likewise.
+	MaxFaceImagesPerRun int `json:"max_face_images_per_run"`
 }
 
 // Bounds of background.busy_percent: 100 is no rest at all.
@@ -36,7 +38,8 @@ const (
 // 500 images take ~30 min at 50% on an RTX 3060 and ~6 h on a 6-core CPU.
 func defaultBackground() BackgroundConfig {
 	return BackgroundConfig{Threads: 2, GPULayers: defaultGPULayers, BusyPercent: 50, MaxImagesPerRun: 500,
-		MaxAudiosPerRun: defaultBackgroundMaxAudioPerRun, MaxVideosPerRun: defaultBackgroundMaxVideoPerRun}
+		MaxAudiosPerRun: defaultBackgroundMaxAudioPerRun, MaxVideosPerRun: defaultBackgroundMaxVideoPerRun,
+		MaxFaceImagesPerRun: defaultBackgroundMaxFaceImagesPerRun}
 }
 
 // WithBackgroundLimits is c as a background or gentle ingestion runs it.
@@ -47,7 +50,7 @@ func (c Config) WithBackgroundLimits() Config {
 	c.Embedding.Threads, c.Generation.Threads, c.Audio.Threads = limits.Threads, limits.Threads, limits.Threads
 	c.Embedding.GPULayers, c.Generation.GPULayers, c.Audio.GPULayers = limits.GPULayers, limits.GPULayers, limits.GPULayers
 	c.Ingest.MaxImagesPerRun, c.Ingest.MaxAudiosPerRun = limits.MaxImagesPerRun, limits.MaxAudiosPerRun
-	c.Ingest.MaxVideosPerRun = limits.MaxVideosPerRun
+	c.Ingest.MaxVideosPerRun, c.Ingest.MaxFaceImagesPerRun = limits.MaxVideosPerRun, limits.MaxFaceImagesPerRun
 	return c
 }
 

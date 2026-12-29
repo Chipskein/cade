@@ -24,12 +24,14 @@
 | `ingest.video_frames_per_minute` | At most this many pictures described per minute of video (default 2). A screen that does not change gives fewer. |
 | `ingest.max_frames_per_video` | At most this many pictures described per video (default 60), so a long one gives fewer per minute. |
 | `ingest.max_videos_per_run` | New videos read per `ingest` (default 5); the rest wait for the next runs. |
+| `ingest.max_face_images_per_run` | Photos searched for faces per `ingest` (default 500); the rest wait for the next runs. |
 | `ingest.background.threads` | CPU threads for every model in `ingest start` and `ingest --gentle` runs (default `2`; `0` = physical cores). |
 | `ingest.background.gpu_layers` | GPU layers for every model in those runs (default `-1` = all); `0` keeps the GPU free. |
 | `ingest.background.busy_percent` | Share of the time the models may work in those runs (default `50`, from `1` to `100`); they rest after each call, which is what limits the GPU. |
 | `ingest.background.max_images_per_run` | Replaces `ingest.max_images_per_run` in those runs (default `500`). |
 | `ingest.background.max_audios_per_run` | Replaces `ingest.max_audios_per_run` in those runs (default `200`). |
 | `ingest.background.max_videos_per_run` | Replaces `ingest.max_videos_per_run` in those runs (default `50`). |
+| `ingest.background.max_face_images_per_run` | Replaces `ingest.max_face_images_per_run` in those runs (default `5000`). |
 | `ingest.retention.max_age_days` | Optional per-source age limit in days; empty by default. Example: `{ "teams": 365 }`. Applied after each source ingestion. |
 | `ingest.retention.max_age_days.git` | Set a positive age in days for git; `0` disables retention. |
 | `ingest.retention.max_age_days.browser` | Set a positive age in days for browser; `0` disables retention. |
@@ -52,6 +54,8 @@
 | `audio.context_tokens` | Context of the speech model (default 1024: up to 30 s of audio and what was said). |
 | `audio.threads` | CPU threads for the speech model (`0` = physical cores). |
 | `audio.gpu_layers` | GPU layers for the speech model (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
+| `faces.detector_path` | YuNet ONNX file, which finds the faces; only `ingest` loads it, on the CPU. |
+| `faces.recognizer_path` | SFace ONNX file, which turns each face into the numbers that are compared; likewise. |
 | `daemon.idle_minutes` | Minutes without an `ask` after which `cade daemon` ends and frees its memory (default `10`; `0` = only on `cade daemon stop`). |
 | `retrieval.top_k` | Number of events considered as evidence. |
 | `retrieval.max_distance` | Relevance cutoff for unfiltered questions. |
@@ -77,6 +81,7 @@
 | `sources.pdfs` | Read the text of PDF files of `sources.directories` (default `false`; `cade init` asks). Scanned pages are described only with `sources.images` also on, and wait until then. |
 | `sources.audio` | Transcribe the audio files (wav, mp3, flac, ogg, opus, m4a) of `sources.directories` with the local speech model (default `false`; `cade init` asks). |
 | `sources.video` | Read the videos (mp4, m4v, mov, mkv, webm) of `sources.directories` (default `false`; `cade init` asks). Their pictures also need `sources.images`, and their speech `sources.audio`; with both off, the config is rejected. |
+| `sources.faces` | Find the faces in the image files of `sources.directories`, so you can say who they are (default `false`; needs `sources.images`). This keeps biometric data of the people in your photos: see [PRIVACY.md](../PRIVACY.md). |
 | `ui.language` | Interface language (`auto`, `pt`, `en`). |
 | `ui.date_order` | Date parsing order for numeric dates. |
 | `tasks.task_url_patterns` | Regexes used to detect task links. |
@@ -98,6 +103,8 @@
 **Audios:** with `sources.audio` on, what is said in each wav, mp3, flac, ogg, opus or m4a file, transcribed by the speech model that `go tool mage speechModels` downloads (in Portuguese, English and other languages, recognized by themselves). `ask` cites the file and the instant ("meeting.m4a, 12:40"), which is where the part of up to 30 s with the answer starts. The file is decoded whole before the model loads: one that is corrupt, or above `ingest.max_audio_bytes` or `ingest.max_audio_minutes`, keeps its name only and never stops an `ingest`. Each audio is transcribed once, and a moved or copied one reuses the transcript; past `ingest.max_audios_per_run`, the others wait for the next runs. An audio stored by its name before audio was on is transcribed on the next run. After changing the model, `cade reindex --transcripts` transcribes the stored ones again. Turning audio off keeps what was transcribed; `cade forget` removes it. See [PRIVACY](../PRIVACY.md#audios) before turning it on for recordings with other people.
 
 **Videos:** with `sources.video` on, what a video shows and what is said in it. `sources.images` turns on the pictures and `sources.audio` the speech; turning the other on later completes the stored videos on the next run. `ask` cites the file and the instant ("meeting.mp4, 3:15"). Files with H.264, H.265, VP8, VP9 or AV1 are read without installing anything. Every 10 seconds a picture is looked at, one that repeats the last is dropped, and the ones that change the most are described, up to `ingest.video_frames_per_minute` and `ingest.max_frames_per_video`. They do not count towards `ingest.max_images_per_run`. A file that is corrupt or above a limit keeps its name only and never stops an `ingest`. A moved or copied video reuses what was read. `cade reindex --captions` and `--transcripts` also redo the videos after a change of model. Turning video off keeps what was read; `cade forget` removes it.
+
+**Faces:** with `sources.faces` on, each `ingest` searches the image files for faces after reading them, with the two models that `go tool mage faceModels` downloads (39 MB). Nobody is named automatically: `cade faces name "Ana" photo.jpg` says who a face is, and `cade faces review` shows faces that look like people you named, for you to confirm or reject. Then `ask` finds the photos where a person you named appears. Only image files are searched, not Teams pictures, videos or PDF pages, and very small faces in a group photo may be missed. Turning it off keeps what was found; `cade faces forget` deletes it all.
 
 **What is ignored:**
 - Non-UTF-8 files and files containing NUL bytes (binaries).
