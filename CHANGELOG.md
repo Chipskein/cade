@@ -18,6 +18,13 @@ What changed in each version, the schema migrations, and what each migration rew
 
 - **Fixed:** a crafted zstd response in a browser's HTTP cache could crash `ingest` (CVE-2026-116591, in klauspost/compress, updated to v1.20.2). Only v0.2.0 and v0.2.1 with `sources.request_cache_urls` set are affected, and only by a response from a URL named there. The body is now counted as undecodable, like any corrupt one.
 
+### Words left behind by `forget`
+
+- **Fixed:** `cade forget` left the words of the deleted events, with their positions, in the database file, against what PRIVACY says: SQLite's keyword index only marks a deleted entry and keeps its words until its parts are merged. The text itself was gone, and a search did not find them. `forget`, retention, `compact` and `reindex` now merge the indexes, which adds about 1.6 s to the 9 s or more a `forget` already takes with 270,000 events. File paths and commit hashes, kept in a second index, had the same problem.
+- **Fixed:** the same for a text replaced by an edit: its old words go when the `ingest` ends.
+- **What was already forgotten:** migration 21 erases those words by itself, on the first command that opens the database. It makes no copy, which would keep them. Older copies (`cade.db.before-*`) still hold what they held: `cade forget --backups` deletes them.
+- **Not changed:** the numbers of deleted embeddings stay in the vector blocks until `cade compact`; PRIVACY now says so.
+
 ### Text with a question mark stored escaped
 
 - **Fixed:** with `ingest.redact` on (the default), any metadata text with a "?" was read as an address and stored escaped, or cut: "Bom dia? tudo certo" became "Bom%20dia? tudo certo". It hit image descriptions and visible text (scanned PDF pages included), page titles, Teams message texts and file paths. Only a value that is an address is now treated as one; in any other text, the secret parameters of the addresses it mentions (`example.com/cb?token=…`) are still removed. The text the search reads was right.
