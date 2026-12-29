@@ -55,7 +55,7 @@ go tool mage models
 go tool mage install
 ```
 
-llama.cpp turns Metal and Accelerate on by default there, with the Metal shaders embedded in the binary. The models still run on the CPU by default (`gpu_layers: 0` on macOS): on GitHub's virtual Macs Metal produced garbage, and nobody has checked a real one. To try Metal, set `embedding.gpu_layers` and `generation.gpu_layers` to `-1`, and please report how it goes. The configuration is `~/Library/Application Support/cade/config.json`; the database and models stay under `~/.local/share/cade`. A downloaded release archive is not signed, so macOS blocks it until you run `xattr -d com.apple.quarantine cade`.
+llama.cpp turns Metal and Accelerate on by default there, with the Metal shaders embedded in the binary. The models still run on the CPU by default (`gpu_layers: 0` on macOS): on GitHub's virtual Macs Metal produced garbage, and nobody has checked a real one. To try Metal, set `embedding.gpu_layers` and `generation.gpu_layers` to `-1`, and please report how it goes. The configuration is `~/Library/Application Support/cade/config.json`; the database and models stay under `~/.local/share/cade`. The release archive needs macOS 14 or later (`MACOSX_DEPLOYMENT_TARGET` in the workflows); a local build targets the macOS it is built on. A downloaded release archive is not signed, so macOS blocks it until you run `xattr -d com.apple.quarantine cade`.
 
 ## Building from source (Windows, x86-64)
 

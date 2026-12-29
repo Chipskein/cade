@@ -372,7 +372,7 @@ O processo da v0.1.0 continua:
 - **Mudança:** a base comum (nome do arquivo de release, flags de link e raízes de navegador por sistema) veio com o FreeBSD (#101). Em seguida vieram o macOS com Metal (#53) e o Windows com MinGW (#54). Os detalhes estão no CHANGELOG.
 - **Validação:**
   - **FreeBSD:** no laptop, sem CI.
-  - **macOS e Windows:** nos jobs `macos-14` e `windows-latest`, que são obrigatórios. O Windows também roda como binário compilado de forma cruzada no wine.
+  - **macOS e Windows:** nos jobs `macos` (runner `macos-15`; `macos-14` até o GitHub o retirar) e `windows` (`windows-latest`), que são obrigatórios. O Windows também roda como binário compilado de forma cruzada no wine.
 - **Resultado:**
   - **FreeBSD:** a suíte de busca em CPU dá o mesmo que no Linux.
   - **macOS:** usa CPU por padrão, porque o Metal gerou lixo nos Macs virtuais.
