@@ -7,6 +7,7 @@ import (
 
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/event"
+	"github.com/chipskein/cade/internal/lanlink"
 	"github.com/chipskein/cade/internal/sshlink"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/syncsession"
@@ -15,6 +16,8 @@ import (
 // SyncTools let `cade sync` reach the user's other computers (#124).
 type SyncTools struct {
 	SSH sshlink.Starter
+	// LAN is the local network; only `cade sync lan` opens a connection.
+	LAN lanlink.Network
 	// Hostname names this computer when sync.computer_name does not.
 	Hostname func() (string, error)
 }
@@ -23,6 +26,7 @@ type SyncTools struct {
 const (
 	syncCommand            = "sync"
 	syncSSHCommand         = "ssh"
+	syncLANCommand         = "lan"
 	syncAnswerCommand      = "answer"
 	syncEmbedCommand       = "embed"
 	syncStatusCommand      = "status"
@@ -35,6 +39,7 @@ const (
 func runSync(ctx context.Context, env commandEnv, args []string) error {
 	commands := map[string]subcommand{
 		syncSSHCommand:         runSyncSSH,
+		syncLANCommand:         runSyncLAN,
 		syncAnswerCommand:      runSyncAnswer,
 		syncEmbedCommand:       runSyncEmbed,
 		syncStatusCommand:      runSyncStatus,
@@ -48,7 +53,7 @@ func runSync(ctx context.Context, env commandEnv, args []string) error {
 			return command(ctx, env, args[1:])
 		}
 	}
-	return fmt.Errorf(env.language.pick("use cade sync ssh, pack, unpack, key, status, embed ou new-identity, recebido %q; veja `cade help`", "use cade sync ssh, pack, unpack, key, status, embed or new-identity, got %q; see `cade help`"), args)
+	return fmt.Errorf(env.language.pick("use cade sync ssh, lan, pack, unpack, key, status, embed ou new-identity, recebido %q; veja `cade help`", "use cade sync ssh, lan, pack, unpack, key, status, embed or new-identity, got %q; see `cade help`"), args)
 }
 
 // syncJob is the open database and what a sync needs to know of it.

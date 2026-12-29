@@ -21,6 +21,7 @@ import (
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/ingest"
 	"github.com/chipskein/cade/internal/ingest/filesource"
+	"github.com/chipskein/cade/internal/lanlink"
 	"github.com/chipskein/cade/internal/listing"
 	"github.com/chipskein/cade/internal/modeldaemon"
 	"github.com/chipskein/cade/internal/pacing"
@@ -142,7 +143,10 @@ type fakeWorld struct {
 	daemonClock pacing.Clock
 	// ssh reaches another computer; openReal, when set, opens a real
 	// database instead of store (#124).
-	ssh      sshlink.Starter
+	ssh sshlink.Starter
+	lan lanlink.Network
+	// drawn is the byte the random source repeats.
+	drawn    string
 	openReal func(ctx context.Context) (storage.EventStore, error)
 }
 
@@ -157,7 +161,7 @@ func newFakeWorld() *fakeWorld {
 	cfg.Sources.GitRepositories = []string{"/repo"}
 	return &fakeWorld{
 		store: testfakes.NewFakeEventStore(), embedder: &testfakes.FakeEmbedder{},
-		generator: &testfakes.FakeGenerator{}, cfg: cfg, files: testfakes.NewFakeFileSystem(),
+		generator: &testfakes.FakeGenerator{}, cfg: cfg, drawn: "k", files: testfakes.NewFakeFileSystem(),
 		runState: &testfakes.FakeRunStateFile{}, runLock: &testfakes.FakeIngestLock{}, processes: &testfakes.FakeProcesses{StartedPID: 4321},
 		stopRequests: &testfakes.FakeStopRequests{},
 		pacingClock:  &testfakes.FakePacingClock{Current: cliNow},
@@ -183,7 +187,7 @@ func (w *fakeWorld) toolkit() Toolkit {
 			return w.replaceError
 		},
 		PassphraseTerminal: w.passphrases,
-		Random:             strings.NewReader(strings.Repeat("k", 64)),
+		Random:             strings.NewReader(strings.Repeat(w.drawn, 64)),
 		Getenv:             func(name string) string { return w.env[name] },
 		RootFS:             w.files,
 		HomeDir:            func() (string, error) { return "/home/ana", nil },
@@ -224,7 +228,7 @@ func (w *fakeWorld) toolkit() Toolkit {
 			Stops: w.stopRequests, Clock: w.pacingClock, Detached: w.detached, PID: 1234},
 		Daemon: DaemonTools{Endpoint: w.daemonEndpoint, Lock: w.daemonLock, LogPath: "/state/cade/daemon.log", Processes: w.processes,
 			Clock: w.daemonClock, After: modeldaemon.SystemAfterFunc, Identify: w.identifyFake, PID: 1234},
-		Sync: SyncTools{SSH: w.ssh, Hostname: func() (string, error) { return "fake-host", nil }},
+		Sync: SyncTools{SSH: w.ssh, LAN: w.lan, Hostname: func() (string, error) { return "fake-host", nil }},
 	}
 }
 

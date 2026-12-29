@@ -73,6 +73,11 @@ Comandos:
                                         sync.sources; --remote-command CMD se o cade não
                                         está no PATH de lá; --full pede tudo de novo
   sync answer                           o lado que responde, chamado pelo ssh
+  sync lan pair [ENDEREÇO]              pareia dois computadores da rede local: sem
+                                        endereço, mostra um código; com, pede o código
+  sync lan listen [--port N]            atende os pareados enquanto estiver aberto
+  sync lan NOME [--at ENDEREÇO]         sincroniza com um pareado que esteja atendendo
+  sync lan unpair NOME                  não deixa mais entrar um computador pareado
   sync pack ARQUIVO [--to NOME]         o mesmo num arquivo cifrado, para um computador que
                                         o ssh não alcança; --to manda só o que falta nele
   sync unpack ARQUIVO                   guarda o que veio num pacote
@@ -186,6 +191,11 @@ Commands:
                                         sync.sources; --remote-command CMD if cade is not
                                         in the PATH there; --full asks for everything again
   sync answer                           the side that answers, called by ssh
+  sync lan pair [ADDRESS]               pairs two computers of the local network: without
+                                        an address, shows a code; with one, asks for it
+  sync lan listen [--port N]            answers the paired ones while it is open
+  sync lan NAME [--at ADDRESS]          syncs with a paired one that is answering
+  sync lan unpair NAME                  no longer lets a paired computer in
   sync pack FILE [--to NAME]            the same in an encrypted file, for a computer ssh
                                         does not reach; --to sends only what it lacks
   sync unpack FILE                      stores what came in a package

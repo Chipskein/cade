@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"syscall"
 	"time"
 
 	"github.com/chipskein/cade/internal/event"
@@ -117,8 +119,10 @@ func Refuse(connection io.Writer, reason string) error {
 }
 
 func connectionError(err error) error {
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.ErrClosedPipe) {
-		return fmt.Errorf("%w (%w)", ErrConnectionLost, err)
+	for _, lost := range []error{io.EOF, io.ErrUnexpectedEOF, io.ErrClosedPipe, os.ErrClosed, syscall.EPIPE} {
+		if errors.Is(err, lost) {
+			return fmt.Errorf("%w (%w)", ErrConnectionLost, err)
+		}
 	}
 	return err
 }

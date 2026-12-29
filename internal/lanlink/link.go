@@ -40,6 +40,35 @@ func (c *Conn) Close() error {
 	return c.Conn.Close()
 }
 
+// Read reports a connection that fell as io.ErrUnexpectedEOF, however the
+// system puts it.
+func (c *Conn) Read(received []byte) (int, error) {
+	count, err := c.Conn.Read(received)
+	return count, asLost(err)
+}
+
+func (c *Conn) Write(sent []byte) (int, error) {
+	count, err := c.Conn.Write(sent)
+	return count, asLost(err)
+}
+
+func asLost(err error) error {
+	if err == nil || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", io.ErrUnexpectedEOF, err)
+}
+
+// LastWord ends this side and waits for the other to hang up: closing with
+// something unread would throw away what was just written.
+func (c *Conn) LastWord() error {
+	if err := errors.Join(c.CloseWrite(), c.SetReadDeadline(time.Now().Add(introductionLimit))); err != nil {
+		return err
+	}
+	_, err := io.Copy(io.Discard, c)
+	return err
+}
+
 // Call connects to the paired computer whose key is public.
 //
 //	conn, err := link.Call(ctx, address, computer.PublicKey)
