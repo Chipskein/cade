@@ -39,6 +39,8 @@ const (
 	EnvGenerationModel EnvVar = "GENERATION_MODEL"
 	EnvVisionProjector EnvVar = "VISION_PROJECTOR"
 	EnvRerankerModel   EnvVar = "RERANKER_MODEL"
+	EnvSpeechModel     EnvVar = "SPEECH_MODEL"
+	EnvSpeechProjector EnvVar = "SPEECH_PROJECTOR"
 )
 
 // settingDefaults are the values used when the variable is unset. HOME-based

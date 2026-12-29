@@ -19,6 +19,9 @@ const (
 	// RerankerModel is only for `go tool mage evalRerank` (phase 17
 	// experiment); no command uses it.
 	RerankerModel
+	// SpeechModel transcribes audios (#59); SpeechProjector is its mmproj.
+	SpeechModel
+	SpeechProjector
 )
 
 const (
@@ -29,6 +32,9 @@ const (
 	generationModelURL = qwen35URL + "/Qwen3.5-2B-Q4_K_M.gguf"
 	visionProjectorURL = qwen35URL + "/mmproj-F16.gguf"
 	rerankerModelURL   = "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/main/bge-reranker-v2-m3-Q4_K_M.gguf"
+	qwen3ASRURL        = "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main"
+	speechModelURL     = qwen3ASRURL + "/Qwen3-ASR-0.6B-Q8_0.gguf"
+	speechProjectorURL = qwen3ASRURL + "/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
 	partialSuffix      = ".part"
 )
 
@@ -46,10 +52,16 @@ var modelSources = map[Model]modelSource{
 	GenerationModel: {generationModelURL, "Qwen3.5-2B-Q4_K_M.gguf", EnvGenerationModel},
 	VisionProjector: {visionProjectorURL, "mmproj-Qwen3.5-2B-F16.gguf", EnvVisionProjector},
 	RerankerModel:   {rerankerModelURL, "bge-reranker-v2-m3-Q4_K_M.gguf", EnvRerankerModel},
+	SpeechModel:     {speechModelURL, "Qwen3-ASR-0.6B-Q8_0.gguf", EnvSpeechModel},
+	SpeechProjector: {speechProjectorURL, "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf", EnvSpeechProjector},
 }
 
 // runtimeModels are what `cade` itself uses, downloaded by `go tool mage models`.
 var runtimeModels = []Model{EmbeddingModel, GenerationModel, VisionProjector}
+
+// speechModels are only for `sources.audio`, off by default, so they are not
+// among runtimeModels: 1 GB most people would never load.
+var speechModels = []Model{SpeechModel, SpeechProjector}
 
 func modelPaths(env Environment, modelsDir string) map[Model]string {
 	paths := make(map[Model]string, len(modelSources))
@@ -86,6 +98,11 @@ func (f HTTPFetcher) Fetch(url string, destination io.Writer) error {
 // Models downloads the models cade uses that are not there yet.
 func (t *Tasks) Models() error {
 	return t.EnsureModels(runtimeModels...)
+}
+
+// SpeechModels downloads the models `ingest` transcribes audios with.
+func (t *Tasks) SpeechModels() error {
+	return t.EnsureModels(speechModels...)
 }
 
 // EnsureModels downloads each missing model.

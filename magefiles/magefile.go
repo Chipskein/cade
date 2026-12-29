@@ -119,6 +119,9 @@ func LlamaVulkan() error { return tasks().EnsureLlama(devtasks.LlamaVulkan) }
 // Models downloads the models to $MODELS_DIR (default ~/.local/share/cade/models).
 func Models() error { return tasks().Models() }
 
+// SpeechModels downloads the models that transcribe audios (sources.audio) to $MODELS_DIR.
+func SpeechModels() error { return tasks().SpeechModels() }
+
 // Clean removes bin/, dist/, coverage.out and the llama.cpp builds.
 func Clean() error { return tasks().Clean() }
 
