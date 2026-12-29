@@ -15,6 +15,7 @@ import (
 	"testing/fstest"
 
 	"github.com/chipskein/cade/internal/face"
+	"github.com/chipskein/cade/internal/rootfs"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/testfakes"
 )
@@ -68,7 +69,7 @@ func newAlbum() *album {
 func (a *album) add(name string, raw []byte) string {
 	sum := sha256.Sum256(raw)
 	hash := hex.EncodeToString(sum[:])
-	a.files["photos/"+name] = &fstest.MapFile{Data: raw}
+	a.files[rootfs.Name("/photos/"+name)] = &fstest.MapFile{Data: raw}
 	a.store.Images = append(a.store.Images, storage.ImageFile{SHA256: hash, Path: "/photos/" + name})
 	return hash
 }
@@ -109,9 +110,9 @@ func TestScanLeavesTheRestForTheNextRun(t *testing.T) {
 func TestScanSkipsAPhotoThatIsNotTheOneIngested(t *testing.T) {
 	photos := newAlbum()
 	replaced := photos.add("one.png", photo(t, 1))
-	photos.files["photos/one.png"].Data = photo(t, 2)
+	photos.files[rootfs.Name("/photos/one.png")].Data = photo(t, 2)
 	photos.add("gone.png", photo(t, 3))
-	delete(photos.files, "photos/gone.png")
+	delete(photos.files, rootfs.Name("/photos/gone.png"))
 	tally, err := photos.scan(context.Background(), photos.files, 1)
 	if err != nil || tally != (Tally{Changed: 2}) || photos.finder.Searched != 0 {
 		t.Fatalf("tally %+v, err %v", tally, err)
