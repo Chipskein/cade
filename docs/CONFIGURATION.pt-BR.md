@@ -37,6 +37,7 @@
 | `generation.gpu_layers` | Camadas na GPU para geração (`-1` = todas; padrão `-1`, `0` no macOS, onde o Metal não foi testado). |
 | `vision.projector_path` | Projetor de visão (GGUF mmproj) do modelo de geração; só o `ingest` carrega, para descrever imagens. |
 | `vision.context_tokens` | Contexto da geração ao descrever uma imagem (padrão 2048: imagem de 1024 px, o prompt e a descrição). |
+| `daemon.idle_minutes` | Minutos sem um `ask` até o `cade daemon` encerrar e liberar a memória (padrão `10`; `0` = só com `cade daemon stop`). |
 | `retrieval.top_k` | Quantidade de eventos considerados como evidência. |
 | `retrieval.max_distance` | Corte de relevância para perguntas sem filtros. |
 | `retrieval.max_best_distance` | Qualidade mínima do melhor resultado para responder. |

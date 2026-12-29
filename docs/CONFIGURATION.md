@@ -37,6 +37,7 @@
 | `generation.gpu_layers` | GPU layers for generation (`-1` = all; default `-1`, `0` on macOS, where Metal is untested). |
 | `vision.projector_path` | Vision projector (mmproj GGUF) of the generation model; loaded only by `ingest` to describe images. |
 | `vision.context_tokens` | Generation context while describing an image (default 2048: a 1024 px image, the prompt and the description). |
+| `daemon.idle_minutes` | Minutes without an `ask` after which `cade daemon` ends and frees its memory (default `10`; `0` = only on `cade daemon stop`). |
 | `retrieval.top_k` | Number of events considered as evidence. |
 | `retrieval.max_distance` | Relevance cutoff for unfiltered questions. |
 | `retrieval.max_best_distance` | Required best hit quality for answers. |

@@ -33,6 +33,9 @@
     "projector_path": "~/.local/share/cade/models/mmproj-Qwen3.5-2B-F16.gguf",
     "context_tokens": 2048
   },
+  "daemon": {
+    "idle_minutes": 10
+  },
   "retrieval": {
     "top_k": 6,
     "max_distance": 0.72,

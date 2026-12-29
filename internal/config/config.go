@@ -28,6 +28,7 @@ type Config struct {
 	UI           UIConfig        `json:"ui"`
 	Ingest       IngestConfig    `json:"ingest"`
 	Vision       VisionConfig    `json:"vision"`
+	Daemon       DaemonConfig    `json:"daemon"`
 }
 
 type IngestConfig struct {
@@ -223,6 +224,9 @@ func (c *Config) migratePreviousGenerationDefault() {
 
 func (c Config) validate() error {
 	if err := c.UI.validate(); err != nil {
+		return err
+	}
+	if err := c.Daemon.validate(); err != nil {
 		return err
 	}
 	if err := c.Ingest.Background.validate(c.Sources.Images); err != nil {
