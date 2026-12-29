@@ -227,9 +227,18 @@ func replaces(incoming, stored event.Event) bool {
 	incomingRevision, hasIncoming := incoming.Revision()
 	storedRevision, hasStored := stored.Revision()
 	if hasIncoming && hasStored {
-		return incomingRevision > storedRevision || (incomingRevision == storedRevision && (captionAdvances(incoming, stored) || pdfAdvances(incoming, stored) || audioAdvances(incoming, stored) || schemaAdvances(incoming, stored)))
+		return incomingRevision > storedRevision || (incomingRevision == storedRevision && (readingAdvances(incoming, stored) || schemaAdvances(incoming, stored)))
 	}
 	return incoming.Content != stored.Content
+}
+
+// readingAdvances reports an unchanged file that the models read further. A
+// video has a sound too, but must not lose its pictures to gain it.
+func readingAdvances(incoming, stored event.Event) bool {
+	if incoming.Video().Status != event.VideoNone {
+		return videoAdvances(incoming, stored)
+	}
+	return captionAdvances(incoming, stored) || pdfAdvances(incoming, stored) || audioAdvances(incoming, stored)
 }
 
 // schemaAdvances reports the same message read again by a newer revision
