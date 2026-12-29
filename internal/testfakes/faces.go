@@ -57,6 +57,9 @@ func (f *FakeEventStore) SaveFaces(_ context.Context, sha256, _ string, faces []
 }
 
 func (f *FakeEventStore) pathOfImage(sha256 string) (string, bool) {
+	if sha256 == "" {
+		return "", false
+	}
 	index := slices.IndexFunc(f.Events, func(ev event.Event) bool { return ev.Image().SHA256 == sha256 })
 	if index < 0 {
 		return "", false

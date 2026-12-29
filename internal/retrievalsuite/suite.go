@@ -73,6 +73,9 @@ type CorpusEvent struct {
 	PDF      string         `json:"pdf,omitempty"`
 	Audio    string         `json:"audio,omitempty"`
 	Video    string         `json:"video,omitempty"`
+	// Appearing are the people the user confirmed in the image (#23), whom
+	// neither the content nor a description names.
+	Appearing []string `json:"appearing,omitempty"`
 }
 
 func (e CorpusEvent) group() string {

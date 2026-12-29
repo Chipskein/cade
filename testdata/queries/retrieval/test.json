@@ -267,6 +267,16 @@
    "modality": "imagem"
   },
   {
+   "question": "em que fotos a Valentina aparece?",
+   "relevant": [
+    "img-parque"
+   ],
+   "entities": [
+    "Valentina"
+   ],
+   "modality": "imagem"
+  },
+  {
    "question": "imagens do projeto Orion",
    "relevant": [
     "img-orion"
