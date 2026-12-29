@@ -29,7 +29,7 @@ func (f *FakeEventStore) EventsMatching(ctx context.Context, filter storage.Even
 	inPeriod, err := f.EventsBetween(ctx, filter.From, to)
 	var scoped []event.Event
 	for _, ev := range inPeriod {
-		if (filter.Source == "" || ev.Source == filter.Source) && filter.Graph.Keeps(ev, storage.GraphLinks{EntityIDs: f.linkedIDs(ev)}) {
+		if (filter.Source == "" || ev.Source == filter.Source) && filter.Graph.Keeps(ev, storage.GraphLinks{EntityIDs: f.linkedIDs(ev), PeopleKeys: f.appearingKeys(ev)}) {
 			scoped = append(scoped, ev)
 		}
 	}
@@ -45,6 +45,15 @@ func (f *FakeEventStore) linkedIDs(ev event.Event) []int64 {
 		ids = append(ids, f.storedEntity(ref).ID)
 	}
 	return ids
+}
+
+// appearingKeys are the name keys of the people confirmed in ev's image.
+func (f *FakeEventStore) appearingKeys(ev event.Event) []string {
+	var keys []string
+	for _, link := range f.appearing(ev) {
+		keys = append(keys, link.Key)
+	}
+	return keys
 }
 
 // keepAmong drops the hits whose event does not satisfy among.

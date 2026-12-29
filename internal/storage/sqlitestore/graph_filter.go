@@ -19,7 +19,7 @@ func addGraph(condition *sqlCondition, graph storage.GraphFilter) {
 		addModality(condition, graph.Modality)
 	}
 	for _, name := range graph.Appearing {
-		addAppearing(condition, storage.AppearingWords(name))
+		addAppearing(condition, name)
 	}
 	if len(graph.EntityIDs) > 0 {
 		addLinkedEntities(condition, graph.EntityIDs)
@@ -45,22 +45,37 @@ func addModality(condition *sqlCondition, kind entity.Type) {
 	condition.add(`(`+shows+` OR `+strings.Join(extensions, " OR ")+`)`, args...)
 }
 
-// addAppearing keeps events with a chunk holding every word, or showing
-// an image some such event shows. The subqueries do not depend on the
-// outer row, so the text index is searched once. A name without words to
-// look for keeps nothing, as in memory.
-func addAppearing(condition *sqlCondition, words []string) {
-	if len(words) == 0 {
+// addAppearing keeps events with a chunk holding every word of name, showing
+// an image some such event shows, or one where the user confirmed a person so
+// named. The subqueries do not depend on the outer row, so the text index is
+// searched once. A name without words to look for keeps nothing, as in memory.
+func addAppearing(condition *sqlCondition, name string) {
+	var options []string
+	var args []any
+	if words := storage.AppearingWords(name); len(words) > 0 {
+		match := `"` + strings.Join(words, `" AND "`) + `"`
+		options = append(options, `(events.source, events.content_hash) IN (`+matchingTexts+`)`, `events.id IN (`+showingMatchingImage+`)`)
+		args = append(args, match, match)
+	}
+	if words := storage.AppearingPersonWords(name); len(words) > 0 {
+		options = append(options, `events.id IN (`+showingPerson+strings.Repeat(personHasWord, len(words))+`)`)
+		for _, word := range words {
+			args = append(args, " "+word+" ")
+		}
+	}
+	if len(options) == 0 {
 		condition.add(`0`)
 		return
 	}
-	quoted := make([]string, len(words))
-	for i, word := range words {
-		quoted[i] = `"` + word + `"`
-	}
-	match := strings.Join(quoted, " AND ")
-	condition.add(`((events.source, events.content_hash) IN (`+matchingTexts+`) OR events.id IN (`+showingMatchingImage+`))`, match, match)
+	condition.add(`(`+strings.Join(options, ` OR `)+`)`, args...)
 }
+
+// showingPerson are the events where a person the user confirmed appears;
+// personHasWord narrows them to those whose name has the bound word.
+var showingPerson = `SELECT appearance.event_id FROM event_entities AS appearance JOIN entities AS person ON person.id = appearance.entity_id
+	WHERE appearance.role = ` + appearsRole
+
+const personHasWord = ` AND instr(' ' || person.entity_key || ' ', ?) > 0`
 
 // matchingTexts are the texts with a chunk matching the bound FTS query.
 const matchingTexts = `SELECT chunks.source, chunks.content_hash
