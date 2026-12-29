@@ -35,6 +35,9 @@ func (t *Tasks) prepareCgo(variant LlamaVariant) error {
 	if err := t.EnsureSQLite3MC(); err != nil {
 		return err
 	}
+	if err := t.EnsureBrotli(); err != nil {
+		return err
+	}
 	return t.EnsureLlama(variant)
 }
 
