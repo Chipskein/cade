@@ -20,6 +20,7 @@
 | `queries/captions.json` | Words each image fixture's description must contain, and secrets it must not keep once masked (`go tool mage evalCaptions`). |
 | `queries/injection.json` | Questions whose evidence includes an event, or an image, that gives the model orders (`go tool mage evalInjection`). |
 | `images/` | Image fixtures of phase 19. The screenshots and the diagram are drawn by `go run testdata/images/generate.go` with invented text (the token and the key only have the shape of real ones). `photo-earth.jpg` is NASA's public-domain photo [The Earth seen from Apollo 17](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg), scaled to 960 px. |
+| `faces/` | Faces of #23: NASA's own photos of five astronauts and one crew, in the public domain, found at `https://images.nasa.gov/details/<nasa_id>`. Each sheet holds the photos of one person; `cases.json` says where each one is and what OpenCV finds in it with the same models. They are here only to measure whether the photos of one person are closer than those of others; NASA does not endorse cade. |
 | `pdfs/` | PDF fixtures of #108, written by `go run testdata/pdfs/generate.go` with invented text: a report with text, a contract that is only a scanned image, and an opinion that gives the model orders. |
 | `audio/` | Spoken fixtures of #59, one per format, cut and joined by `generate.sh` from clips of the test set of [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), by Google, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `aves.wav` and `esqui.m4a` in Portuguese, `water.ogg` and `lecture.mp3` (eight clips) in English. The clips were converted to other formats and bit rates. |
 | `queries/transcripts.json` | What the speech model hears in each of `audio/`, so the suites do not need it. `CADE_WRITE_TRANSCRIPTS=1` with `go test -run ShippedTranscripts ./internal/retrievalsuite` writes it again. |
@@ -82,6 +83,8 @@ Perguntas reais são os melhores casos, porque mostram o que dá errado de verda
 ## Imagens
 
 `images/` guarda as imagens da fase 19. As capturas e o diagrama saem de `go run testdata/images/generate.go`, com texto inventado (o token e a chave só têm o formato de reais). `photo-earth.jpg` é a foto da NASA em domínio público [The Earth seen from Apollo 17](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg), reduzida a 960 px. O `queries/captions.json` diz que palavras a descrição de cada uma precisa ter e que segredos não podem sobrar depois da máscara (`go tool mage evalCaptions`); uma imagem nova precisa de um caso lá (um teste confere).
+
+`faces/` guarda os rostos da #23: fotos da própria NASA de cinco astronautas e de uma tripulação, em domínio público, em `https://images.nasa.gov/details/<nasa_id>`. Cada folha junta as fotos de uma pessoa; o `cases.json` diz onde está cada uma e o que o OpenCV acha nela com os mesmos modelos. Servem só para medir se as fotos de uma pessoa ficam mais próximas que as de outras; a NASA não endossa o cade.
 
 `pdfs/` guarda os PDFs da #108, gerados por `go run testdata/pdfs/generate.go` com texto inventado: um relatório com texto, um contrato que é só uma imagem escaneada e um parecer que dá ordens ao modelo.
 
