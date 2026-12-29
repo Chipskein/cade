@@ -14,9 +14,9 @@ func (l FileLock) Acquire() (func(), error) {
 	if err := l.Dir.Create(); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(l.Dir.LockPath(), os.O_CREATE|os.O_RDWR, stateFileMode)
+	file, err := os.OpenFile(l.path(), os.O_CREATE|os.O_RDWR, stateFileMode)
 	if err != nil {
-		return nil, fmt.Errorf("open ingest lock %q: %w", l.Dir.LockPath(), err)
+		return nil, fmt.Errorf("open lock %q: %w", l.path(), err)
 	}
 	if err := winapi.LockFile(file); err != nil {
 		file.Close()

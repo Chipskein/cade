@@ -123,6 +123,22 @@ func TestFileLockRefusesASecondHolder(t *testing.T) {
 	again()
 }
 
+func TestDaemonLockIsNotTheIngestLock(t *testing.T) {
+	dir := Dir(t.TempDir())
+	releaseIngest, err := FileLock{Dir: dir}.Acquire()
+	testcheck.NoError(t, err)
+	defer releaseIngest()
+	releaseDaemon, err := FileLock{Dir: dir, ForDaemon: true}.Acquire()
+	testcheck.NoError(t, err)
+	defer releaseDaemon()
+	if _, err := (FileLock{Dir: dir, ForDaemon: true}).Acquire(); !errors.Is(err, ErrLocked) {
+		t.Fatalf("expected ErrLocked for a second daemon, got %v", err)
+	}
+	if dir.DaemonSocketPath() == dir.DaemonLogPath() || filepath.Dir(dir.DaemonSocketPath()) != string(dir) {
+		t.Fatalf("expected the daemon's own files in %q, got %q and %q", dir, dir.DaemonSocketPath(), dir.DaemonLogPath())
+	}
+}
+
 func aliveOnly(pids ...int) func(int) bool {
 	return func(pid int) bool { return slices.Contains(pids, pid) }
 }

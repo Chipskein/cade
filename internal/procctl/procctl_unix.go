@@ -14,8 +14,16 @@ func (System) Alive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
+	reapEndedChild(pid)
 	err := syscall.Kill(pid, 0)
 	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+// reapEndedChild lets go of a process StartDetached started that has ended:
+// until its parent does, the system still counts it as running. It leaves
+// any other process alone, so its result does not matter.
+func reapEndedChild(pid int) {
+	_, _ = syscall.Wait4(pid, nil, syscall.WNOHANG, nil)
 }
 
 // Terminate follows SIGTERM with SIGCONT: a paused process only handles
