@@ -41,6 +41,8 @@ const (
 	EnvRerankerModel   EnvVar = "RERANKER_MODEL"
 	EnvSpeechModel     EnvVar = "SPEECH_MODEL"
 	EnvSpeechProjector EnvVar = "SPEECH_PROJECTOR"
+	EnvFaceDetector    EnvVar = "FACE_DETECTOR"
+	EnvFaceRecognizer  EnvVar = "FACE_RECOGNIZER"
 )
 
 // settingDefaults are the values used when the variable is unset. HOME-based

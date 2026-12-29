@@ -29,6 +29,18 @@ func TestEvalPlanPassesTheGenerationModel(t *testing.T) {
 	assertLines(t, []string{strings.Join(command.Args, " ")}, "test -tags sqlite_fts5 -count=1 -v -timeout 1h -run TestPlanSuiteWithModel ./internal/queryplan")
 }
 
+func TestEvalFacesPassesBothFaceModels(t *testing.T) {
+	world, tasks := newEvalWorld(t)
+	if err := tasks.EvalFaces(); err != nil {
+		t.Fatal(err)
+	}
+	command := world.runner.Commands[0]
+	assertLines(t, command.Env, "CADE_TEST_FACE_DETECTOR="+tasks.Settings().ModelPath(FaceDetector), "CADE_TEST_FACE_RECOGNIZER="+tasks.Settings().ModelPath(FaceRecognizer))
+	if line := strings.Join(command.Args, " "); !strings.Contains(line, "-run TestFaceSuiteWithModels ./internal/face -bench ^BenchmarkFindFaces$") {
+		t.Errorf("args = %q", line)
+	}
+}
+
 func TestEvalWithCUDATagsNeedsTheCUDABuild(t *testing.T) {
 	world, _ := newEvalWorld(t)
 	world.env[EnvGoTags] = "cuda"

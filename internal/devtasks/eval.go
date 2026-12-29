@@ -16,12 +16,15 @@ const (
 	testRerankerModel   testModelVar = "CADE_TEST_RERANKER_MODEL"
 	testSpeechModel     testModelVar = "CADE_TEST_AUDIO_MODEL"
 	testSpeechProjector testModelVar = "CADE_TEST_AUDIO_PROJECTOR"
+	testFaceDetector    testModelVar = "CADE_TEST_FACE_DETECTOR"
+	testFaceRecognizer  testModelVar = "CADE_TEST_FACE_RECOGNIZER"
 )
 
 var testModelVars = map[Model]testModelVar{
 	EmbeddingModel: testEmbeddingModel, GenerationModel: testGenerationModel,
 	VisionProjector: testVisionProjector, RerankerModel: testRerankerModel,
 	SpeechModel: testSpeechModel, SpeechProjector: testSpeechProjector,
+	FaceDetector: testFaceDetector, FaceRecognizer: testFaceRecognizer,
 }
 
 // Variables the retrieval suite reads (internal/retrievalsuite).
@@ -69,6 +72,13 @@ func withImageModels(models ...Model) []Model {
 // testdata/queries/captions.json and caches the descriptions.
 func (t *Tasks) EvalCaptions() error {
 	return t.runEval(modelRun{models: imageModels, args: t.evalTestArgs(t.settings.EvalTimeout, "TestCaptionSuiteWithModel", "./internal/imagecaption")})
+}
+
+// EvalFaces finds and compares the faces of testdata/faces with the real
+// models (#23), then times a photo.
+func (t *Tasks) EvalFaces() error {
+	args := append(t.evalTestArgs(t.settings.EvalTimeout, "TestFaceSuiteWithModels", "./internal/face"), "-bench", "^BenchmarkFindFaces$", "-benchtime", "5x")
+	return t.runEval(modelRun{models: faceModels, args: args})
 }
 
 // EvalPlan scores the question planner against testdata/queries/plan.json.
