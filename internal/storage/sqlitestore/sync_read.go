@@ -19,8 +19,13 @@ func (s *Store) InstallationID(ctx context.Context) (string, error) {
 
 // changeTable is where a stream's changes are numbered.
 func changeTable(stream storage.ChangeStream) string {
-	if stream == storage.ForgottenStream {
+	switch stream {
+	case storage.ForgottenStream:
 		return "forget_changes"
+	case storage.FacesStream:
+		return "face_changes"
+	case storage.ForgottenFacesStream:
+		return "forgotten_faces"
 	}
 	return "event_changes"
 }
@@ -45,24 +50,29 @@ func (s *Store) Changes(ctx context.Context, request storage.ChangeRequest) (sto
 	if err != nil {
 		return storage.ChangePage{}, err
 	}
-	var page storage.ChangePage
-	found := 0
-	if request.Stream == storage.ForgottenStream {
-		page, err = s.forgottenChanges(ctx, request)
-		found = len(page.Forgotten)
-	} else {
-		page, err = s.eventChanges(ctx, request)
-		found = len(page.Events)
-	}
+	page, err := s.changesOf(ctx, request)
 	if err != nil {
 		return storage.ChangePage{}, err
 	}
+	found := len(page.Events) + len(page.Forgotten) + len(page.Faces) + len(page.ForgottenFaces)
 	// Past the last one found there may be changes this computer has no use
 	// for; the next request need not go over them again.
 	if page.Done = found < request.Limit; page.Done {
 		page.Next = max(last, request.After)
 	}
 	return page, nil
+}
+
+func (s *Store) changesOf(ctx context.Context, request storage.ChangeRequest) (storage.ChangePage, error) {
+	switch request.Stream {
+	case storage.ForgottenStream:
+		return s.forgottenChanges(ctx, request)
+	case storage.FacesStream:
+		return s.faceChanges(ctx, request)
+	case storage.ForgottenFacesStream:
+		return s.forgottenFaceChanges(ctx, request)
+	}
+	return s.eventChanges(ctx, request)
 }
 
 // withoutEcho leaves out what came from the computer asking, unless it asks

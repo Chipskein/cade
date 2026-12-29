@@ -31,6 +31,14 @@ type ChangeStream string
 // without extension.
 const ForgottenStream ChangeStream = "/forgotten"
 
+// FacesStream has the photos searched for faces and what the user said of
+// them; ForgottenFacesStream, the faces to erase, which goes out even when the
+// faces do not.
+const (
+	FacesStream          ChangeStream = "/faces"
+	ForgottenFacesStream ChangeStream = "/forgotten-faces"
+)
+
 // EveryStream holds the position of the streams that have none of their own.
 const EveryStream ChangeStream = "/every"
 
@@ -67,8 +75,11 @@ type ChangeRequest struct {
 type ChangePage struct {
 	Events    []SyncedEvent
 	Forgotten []ForgottenEvent
-	Next      int64
-	Done      bool
+	// Faces and ForgottenFaces are of the streams of their name.
+	Faces          []SyncedFaces
+	ForgottenFaces []ForgottenFace
+	Next           int64
+	Done           bool
 }
 
 // FileOrigin is a file as its own computer knows it. Version orders what that
@@ -152,6 +163,13 @@ type SyncBatch interface {
 	// ForgetSynced erases an event the user forgot on the computer from and
 	// remembers it, stored here or not. uid is the event's UID here.
 	ForgetSynced(ctx context.Context, uid string, gone ForgottenEvent, from string) (bool, error)
+	// MergeFaces keeps the faces of a photo stored here, unless they are
+	// already, and what was said last of each. It reports whether anything
+	// changed; a photo this database does not have is left alone.
+	MergeFaces(ctx context.Context, faces SyncedFaces, from string) (bool, error)
+	// ForgetFace erases a face forgotten on the computer from, and keeps it
+	// from being found again.
+	ForgetFace(ctx context.Context, gone ForgottenFace, from string) (bool, error)
 	// SetReceived records the position reached in a stream of from.
 	SetReceived(ctx context.Context, from string, stream ChangeStream, change int64) error
 	Commit() error
