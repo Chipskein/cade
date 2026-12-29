@@ -106,9 +106,9 @@ func schemaTooNewWording(finding doctor.Finding, language Language) string {
 
 func visionModelMismatchWording(finding doctor.Finding, language Language) string {
 	return fmt.Sprintf(language.pick(
-		"tamanho %s, mas o modelo de geração %q é %s; use o mmproj lançado junto com ele",
-		"size %s, but the generation model %q is %s; use the mmproj released with it"),
-		finding.ProjectorSize, path.Base(finding.PairedModelPath), finding.PairedModelSize)
+		"feito para um modelo de dimensão %d, mas o de geração, %q, tem %d; use o mmproj lançado junto com ele",
+		"made for a model of dimension %d, but the generation one, %q, has %d; use the mmproj released with it"),
+		finding.ProjectorLength, path.Base(finding.PairedModelPath), finding.PairedModelLength)
 }
 
 func embeddingMismatchWording(finding doctor.Finding, language Language) string {

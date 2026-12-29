@@ -11,10 +11,14 @@ import (
 	"github.com/chipskein/cade/internal/rootfs"
 )
 
-// sizeLabelKey is the GGUF metadata key naming a model's parameter-count
-// bucket (e.g. "4B"), set by the release's conversion for both a
-// generation model and the mmproj released with it.
-const sizeLabelKey = "general.size_label"
+// GGUF metadata that says whether a projector fits a generation model. Not
+// general.size_label: in a projector it counts the projector's own parameters
+// ("334M"), so the right pair looked wrong.
+const (
+	architectureKey       = "general.architecture"
+	embeddingLengthSuffix = ".embedding_length"
+	projectionLengthKey   = "clip.vision.projection_dim"
+)
 
 // File signatures: only these few bytes are read, never the content.
 var (
@@ -50,38 +54,36 @@ func checkFaceModel(fsys fs.FS, subject Subject, setting, modelPath string) Find
 	return Finding{Subject: subject, Setting: setting, Path: modelPath, Problem: requireHeader(fsys, modelPath, onnxFirstTag, ProblemNotONNX)}
 }
 
-// checkVisionPairing compares generationPath's and projectorPath's GGUF
-// "general.size_label" metadata; it stays quiet when either file lacks the
-// key, since older conversions never set it.
+// checkVisionPairing compares the length of the vectors the projector writes
+// with the one the generation model reads; it stays quiet when either file
+// does not say.
 func checkVisionPairing(fsys fs.FS, generationPath, projectorPath string) Finding {
 	finding := Finding{Subject: SubjectVisionProjector, Setting: "vision.projector_path", Path: projectorPath}
-	generationSize, ok := readSizeLabel(fsys, generationPath)
-	if !ok {
-		return finding
-	}
-	projectorSize, ok := readSizeLabel(fsys, projectorPath)
-	if !ok || generationSize == projectorSize {
+	architecture := readGGUFKey(fsys, generationPath, architectureKey, gguf.ReadStringMetadata)
+	modelLength := readGGUFKey(fsys, generationPath, architecture+embeddingLengthSuffix, gguf.ReadUint32Metadata)
+	projectorLength := readGGUFKey(fsys, projectorPath, projectionLengthKey, gguf.ReadUint32Metadata)
+	if modelLength == 0 || projectorLength == 0 || modelLength == projectorLength {
 		return finding
 	}
 	finding.Problem = ProblemVisionModelMismatch
-	finding.PairedModelPath, finding.PairedModelSize, finding.ProjectorSize = generationPath, generationSize, projectorSize
+	finding.PairedModelPath, finding.PairedModelLength, finding.ProjectorLength = generationPath, modelLength, projectorLength
 	return finding
 }
 
-// readSizeLabel reads target's "general.size_label" GGUF metadata; ok is
-// false when the file can't be opened, isn't a GGUF, or lacks the key.
-func readSizeLabel(fsys fs.FS, target string) (size string, ok bool) {
+// readGGUFKey is the value of key in target, or zero when the file can't be
+// opened, isn't a GGUF, or lacks the key.
+func readGGUFKey[T any](fsys fs.FS, target, key string, read func(io.Reader, ...string) (map[string]T, error)) T {
+	var absent T
 	file, err := fsys.Open(rootfs.Name(target))
 	if err != nil {
-		return "", false
+		return absent
 	}
 	defer file.Close()
-	metadata, err := gguf.ReadStringMetadata(file, sizeLabelKey)
+	metadata, err := read(file, key)
 	if err != nil {
-		return "", false
+		return absent
 	}
-	size, ok = metadata[sizeLabelKey]
-	return size, ok
+	return metadata[key]
 }
 
 func checkSources(fsys fs.FS, sources config.SourcesConfig) []Finding {

@@ -4,7 +4,7 @@
 
 # cade — roadmap
 
-O que falta, e em que ordem. A [v0.3.0](#foco-da-v030), das fases 33 a 40, fecha em 2026-12-29. A [v0.2.1](https://github.com/Chipskein/cade/releases/tag/v0.2.1) saiu em 2026-10-11 e levou o cade ao FreeBSD, ao macOS e ao Windows ([fase 32](#fase-32--freebsd-macos-e-windows-v021)). A [v0.2.0](https://github.com/Chipskein/cade/releases/tag/v0.2.0) saiu no mesmo dia. A [v0.1.0](https://github.com/Chipskein/cade/releases/tag/v0.1.0) saiu em 2026-09-30; o que ela e a v0.0.0 entregaram, fase a fase (0 a 21) e com as medições, está no [CHANGELOG](../CHANGELOG.pt-BR.md), e os gráficos em [BENCHMARKS.pt-BR.md](BENCHMARKS.pt-BR.md). Qual componente chama qual está em [ARCHITECTURE.md](ARCHITECTURE.md). Os requisitos citados no código (`RF`, `RNF`, `CA`) estão em [USECASES.md](USECASES.md).
+O que falta, e em que ordem. A [v0.3.0](https://github.com/Chipskein/cade/releases/tag/v0.3.0), das [fases 33 a 40](#foco-da-v030), saiu em 2026-12-29, e a [v0.3.1](https://github.com/Chipskein/cade/releases/tag/v0.3.1) corrige um aviso falso do `cade doctor`. A [v0.2.1](https://github.com/Chipskein/cade/releases/tag/v0.2.1) saiu em 2026-10-11 e levou o cade ao FreeBSD, ao macOS e ao Windows ([fase 32](#fase-32--freebsd-macos-e-windows-v021)). A [v0.2.0](https://github.com/Chipskein/cade/releases/tag/v0.2.0) saiu no mesmo dia. A [v0.1.0](https://github.com/Chipskein/cade/releases/tag/v0.1.0) saiu em 2026-09-30; o que ela e a v0.0.0 entregaram, fase a fase (0 a 21) e com as medições, está no [CHANGELOG](../CHANGELOG.pt-BR.md), e os gráficos em [BENCHMARKS.pt-BR.md](BENCHMARKS.pt-BR.md). Qual componente chama qual está em [ARCHITECTURE.md](ARCHITECTURE.md). Os requisitos citados no código (`RF`, `RNF`, `CA`) estão em [USECASES.md](USECASES.md).
 
 Cada fase é uma issue no GitHub, com as tasks e os arquivos de cada uma. Aqui fica a ordem, o porquê e o aceite resumido.
 
@@ -546,9 +546,9 @@ Reavaliar quando a curva de escala passar de 1 milhão de eventos ou a busca pas
 
 ## Critérios de release
 
-Os da [v0.2.0](https://github.com/Chipskein/cade/blob/v0.2.0/docs/ROADMAP.md#critérios-de-release) foram cumpridos. A v0.3.0 sai quando:
+Os da [v0.2.0](https://github.com/Chipskein/cade/blob/v0.2.0/docs/ROADMAP.md#critérios-de-release) foram cumpridos. Os da v0.3.0, também cumpridos:
 
-- [ ] a CI está verde no commit da tag, nos jobs de Linux, macOS e Windows;
+- [x] a CI está verde no commit da tag, nos jobs de Linux, macOS e Windows;
 - [x] `go tool mage check` e `go tool mage eval` passam, com as métricas reportadas no conjunto de **teste**;
 - [x] recall, MRR e rejeição no teste ficam iguais ou melhores que o baseline da v0.2.0, em todos os tamanhos da curva de escala, e os casos novos de PDF, áudio e vídeo passam (recall 0,98 e 0,95 e MRR 0,84 e 0,83 com mil e 10 mil eventos, contra 0,97 e 0,94 e MRR 0,80; [BENCHMARKS](BENCHMARKS.pt-BR.md#busca-à-medida-que-o-histórico-cresce));
 - [x] a decisão sobre a criptografia do banco está no PRIVACY (fase 33);

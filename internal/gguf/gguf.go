@@ -1,4 +1,4 @@
-// Package gguf reads string-valued metadata keys from a GGUF file's
+// Package gguf reads string and uint32 metadata keys from a GGUF file's
 // header, without loading its tensors.
 package gguf
 
@@ -43,8 +43,19 @@ var magic = [4]byte{'G', 'G', 'U', 'F'}
 // GGUF file's bytes read from the start. A key absent from the file, or
 // present with a non-string value, is left out of the result.
 //
-//	metadata, err := gguf.ReadStringMetadata(file, "general.size_label")
+//	metadata, err := gguf.ReadStringMetadata(file, "general.architecture")
 func ReadStringMetadata(r io.Reader, keys ...string) (map[string]string, error) {
+	return readMetadata(r, typeString, readString, keys)
+}
+
+// ReadUint32Metadata is ReadStringMetadata for uint32-valued keys.
+//
+//	metadata, err := gguf.ReadUint32Metadata(file, "clip.vision.projection_dim")
+func ReadUint32Metadata(r io.Reader, keys ...string) (map[string]uint32, error) {
+	return readMetadata(r, typeUint32, readUint32, keys)
+}
+
+func readMetadata[T any](r io.Reader, kind valueType, readValue func(io.Reader) (T, error), keys []string) (map[string]T, error) {
 	br := bufio.NewReader(r)
 	if err := checkMagic(br); err != nil {
 		return nil, err
@@ -54,9 +65,9 @@ func ReadStringMetadata(r io.Reader, keys ...string) (map[string]string, error) 
 		return nil, err
 	}
 	wanted := toSet(keys)
-	found := make(map[string]string, len(keys))
+	found := make(map[string]T, len(keys))
 	for i := uint64(0); i < kvCount && len(found) < len(wanted); i++ {
-		if err := readOneEntry(br, wanted, found); err != nil {
+		if err := readOneEntry(br, kind, readValue, wanted, found); err != nil {
 			return nil, err
 		}
 	}
@@ -100,8 +111,8 @@ func readHeaderCounts(r io.Reader) (uint64, error) {
 }
 
 // readOneEntry reads one metadata key/value pair, keeping it in found
-// only when its key is wanted and its value is a string.
-func readOneEntry(r io.Reader, wanted map[string]bool, found map[string]string) error {
+// only when its key is wanted and its value is of the wanted kind.
+func readOneEntry[T any](r io.Reader, wantedKind valueType, readValue func(io.Reader) (T, error), wanted map[string]bool, found map[string]T) error {
 	key, err := readString(r)
 	if err != nil {
 		return fmt.Errorf("read gguf metadata key: %w", err)
@@ -110,15 +121,21 @@ func readOneEntry(r io.Reader, wanted map[string]bool, found map[string]string) 
 	if err := binary.Read(r, binary.LittleEndian, &kind); err != nil {
 		return fmt.Errorf("read gguf value type for key %q: %w", key, err)
 	}
-	if valueType(kind) == typeString && wanted[key] {
-		value, err := readString(r)
+	if valueType(kind) == wantedKind && wanted[key] {
+		value, err := readValue(r)
 		if err != nil {
-			return fmt.Errorf("read gguf string value for key %q: %w", key, err)
+			return fmt.Errorf("read gguf value for key %q: %w", key, err)
 		}
 		found[key] = value
 		return nil
 	}
 	return skipValue(r, valueType(kind))
+}
+
+func readUint32(r io.Reader) (uint32, error) {
+	var value uint32
+	err := binary.Read(r, binary.LittleEndian, &value)
+	return value, err
 }
 
 func readString(r io.Reader) (string, error) {
