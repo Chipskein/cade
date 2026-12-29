@@ -107,6 +107,15 @@ func (s Side) Answer(ctx context.Context, connection io.ReadWriter) (Result, err
 	return talk.result, s.Store.RecordSync(ctx, talk.result.With, s.Now())
 }
 
+// Refuse tells the calling side why this computer cannot sync now.
+func Refuse(connection io.Writer, reason string) error {
+	writer, err := syncdata.NewWriter(connection)
+	if err != nil {
+		return err
+	}
+	return errors.Join(writer.Write(syncdata.Message{Kind: syncdata.KindFailure, Failure: reason}), writer.Close())
+}
+
 func connectionError(err error) error {
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.ErrClosedPipe) {
 		return fmt.Errorf("%w (%w)", ErrConnectionLost, err)

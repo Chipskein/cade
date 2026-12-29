@@ -184,6 +184,9 @@ type ComputerIndex interface {
 	Computers(ctx context.Context) ([]SyncedComputer, error)
 	// RecordSync notes a complete sync, and the computer's current name.
 	RecordSync(ctx context.Context, computer event.Computer, at time.Time) error
+	// PairComputer keeps the key and address computer has on the local
+	// network; without a key it is not let in any more.
+	PairComputer(ctx context.Context, computer SyncedComputer) error
 	// Acknowledged is how far the computer to said it received each stream of
 	// this one, which RecordAcknowledged keeps.
 	Acknowledged(ctx context.Context, to string) (map[ChangeStream]int64, error)
@@ -211,6 +214,9 @@ type SyncSecret string
 const (
 	// PackageKey encrypts the packages; the user takes it to each computer.
 	PackageKey SyncSecret = "sync_package_key"
+	// NetworkKey is this installation's on the local network. No other
+	// computer has it, not even one whose database is a copy.
+	NetworkKey SyncSecret = "sync_network_key"
 )
 
 // SyncSecrets keeps the keys of syncing.

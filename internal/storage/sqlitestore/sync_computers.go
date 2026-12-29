@@ -44,6 +44,17 @@ func (s *Store) RecordSync(ctx context.Context, computer event.Computer, at time
 	return nil
 }
 
+// PairComputer implements storage.ComputerIndex.
+func (s *Store) PairComputer(ctx context.Context, computer storage.SyncedComputer) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO sync_computers (id, name, address, public_key) VALUES (?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET name = excluded.name, address = excluded.address, public_key = excluded.public_key`,
+		computer.ID, computer.Name, computer.Address, computer.PublicKey)
+	if err != nil {
+		return fmt.Errorf("pair the computer %q: %w", computer.Label(), err)
+	}
+	return nil
+}
+
 // Acknowledged implements storage.ComputerIndex.
 func (s *Store) Acknowledged(ctx context.Context, to string) (map[storage.ChangeStream]int64, error) {
 	return s.cursors(ctx, to, cursorAcknowledged)

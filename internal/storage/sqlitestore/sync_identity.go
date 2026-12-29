@@ -131,8 +131,23 @@ func takeNewIdentity(ctx context.Context, tx *sql.Tx, original event.Computer) e
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_cursors WHERE direction = ?`, cursorAcknowledged); err != nil {
 		return fmt.Errorf("drop what others received from %q: %w", original.Label(), err)
 	}
+	if err := unpairAll(ctx, tx); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE store_settings SET value = `+newInstallationID+` WHERE key = ?`, installationIDSettingKey); err != nil {
 		return fmt.Errorf("replace the installation id %q: %w", original.ID, err)
+	}
+	return nil
+}
+
+// unpairAll drops the network key, which is the original's, and with it the
+// pairings made under it.
+func unpairAll(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM store_settings WHERE key = ?`, string(storage.NetworkKey)); err != nil {
+		return fmt.Errorf("drop the network key of the original: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE sync_computers SET public_key = NULL`); err != nil {
+		return fmt.Errorf("drop the pairings of the original: %w", err)
 	}
 	return nil
 }

@@ -1,6 +1,7 @@
 package syncsession
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -217,5 +218,18 @@ func TestFullAsksForEverythingAgain(t *testing.T) {
 	called, _ = talk(desktop, notebook, neverFalls, neverFalls)
 	if called.err != nil || called.result.Received.Known != 2 {
 		t.Fatalf("expected both events sent again, got %+v (err %v)", called.result.Received, called.err)
+	}
+}
+
+func TestARefusalSaysWhy(t *testing.T) {
+	desktop := newSide(t, "desktop")
+	var refusal bytes.Buffer
+	testcheck.NoError(t, Refuse(&refusal, "an ingestion is running"))
+	_, err := desktop.Call(ctx, struct {
+		io.Reader
+		io.Writer
+	}{&refusal, io.Discard})
+	if !errors.Is(err, syncdata.SenderFailure("an ingestion is running")) {
+		t.Fatalf("expected the reason, got %v", err)
 	}
 }

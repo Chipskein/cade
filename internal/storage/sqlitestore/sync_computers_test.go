@@ -68,3 +68,20 @@ func TestADeletedSourceIsAskedForAgainWhereItWasSent(t *testing.T) {
 		t.Fatalf("expected everything asked for again, got %v (err %v)", received, err)
 	}
 }
+
+func TestPairingSurvivesASyncAndCanBeUndone(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	paired := storage.SyncedComputer{Computer: notebook, Address: "192.168.0.10:47124", PublicKey: []byte{1, 2}}
+	testcheck.NoError(t, store.PairComputer(ctx, paired))
+	testcheck.NoError(t, store.RecordSync(ctx, notebook, baseTime))
+	computers, err := store.Computers(ctx)
+	if err != nil || len(computers) != 1 || computers[0].Address != paired.Address || string(computers[0].PublicKey) != string(paired.PublicKey) {
+		t.Fatalf("expected the pairing kept, got %+v (err %v)", computers, err)
+	}
+	computers[0].PublicKey = nil
+	testcheck.NoError(t, store.PairComputer(ctx, computers[0]))
+	if computers, _ = store.Computers(ctx); computers[0].PublicKey != nil || !computers[0].LastSyncAt.Equal(baseTime) {
+		t.Fatalf("expected only the key gone, got %+v", computers)
+	}
+}

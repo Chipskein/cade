@@ -22,6 +22,8 @@ func TestNewIdentityMakesTheFilesTheOriginals(t *testing.T) {
 	_, err = store.DeleteEvent(ctx, "gone")
 	testcheck.NoError(t, err)
 	testcheck.NoError(t, store.RecordAcknowledged(ctx, "third", map[storage.ChangeStream]int64{"git": 3}))
+	testcheck.NoError(t, store.PairComputer(ctx, storage.SyncedComputer{Computer: notebook, PublicKey: []byte{1}}))
+	testcheck.NoError(t, store.SetSyncSecret(ctx, storage.NetworkKey, []byte{2}))
 
 	moved, err := store.ReplaceInstallationID(ctx, "desktop")
 	if err != nil || moved != 1 {
@@ -41,6 +43,11 @@ func TestNewIdentityMakesTheFilesTheOriginals(t *testing.T) {
 	}
 	if acknowledged, _ := store.Acknowledged(ctx, "third"); len(acknowledged) != 0 {
 		t.Fatalf("expected nothing acknowledged to the new id, got %v", acknowledged)
+	}
+	secret, _ := store.SyncSecret(ctx, storage.NetworkKey)
+	computers, err := store.Computers(ctx)
+	if err != nil || secret != nil || len(computers) != 2 || computers[0].PublicKey != nil || computers[1].PublicKey != nil {
+		t.Fatalf("expected the original's key and pairings gone, got %d bytes and %+v (err %v)", len(secret), computers, err)
 	}
 }
 
