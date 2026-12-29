@@ -14,7 +14,7 @@ import (
 //	record := syncdata.RecordOf(synced, event.Computer{ID: id, Name: "desktop"})
 func RecordOf(synced storage.SyncedEvent, sender event.Computer) Record {
 	ev := synced.Event.OnComputer(event.Computer{})
-	record := Record{UID: ev.UID, Source: ev.Source, OccurredAt: ev.Timestamp, Content: ev.Content, Metadata: ev.Metadata,
+	record := Record{UID: ev.UID, Source: ev.Source, Change: synced.Change, OccurredAt: ev.Timestamp, Content: ev.Content, Metadata: ev.Metadata,
 		Representations: representationsOf(synced), Chunks: chunksOf(synced)}
 	if ev.Source == event.SourceFile {
 		record.File = fileOriginOf(synced, sender)
@@ -62,7 +62,7 @@ func chunksOf(synced storage.SyncedEvent) []Chunk {
 // always had here.
 func (r Record) Synced(self string) storage.SyncedEvent {
 	ev := event.Event{UID: r.UID, Source: r.Source, Timestamp: r.OccurredAt, Content: r.Content, Metadata: r.Metadata}.OnComputer(event.Computer{})
-	synced := storage.SyncedEvent{Event: ev}
+	synced := storage.SyncedEvent{Event: ev, Change: r.Change}
 	for _, rep := range r.Representations {
 		synced.Representations = append(synced.Representations, rep.owned())
 	}

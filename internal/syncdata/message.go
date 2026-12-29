@@ -71,6 +71,7 @@ type Position struct {
 type Record struct {
 	UID             string           `json:"uid"`
 	Source          event.Source     `json:"source"`
+	Change          int64            `json:"change"`
 	OccurredAt      time.Time        `json:"occurred_at"`
 	Content         string           `json:"content"`
 	Metadata        event.Metadata   `json:"metadata"`
