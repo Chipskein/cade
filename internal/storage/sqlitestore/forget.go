@@ -180,9 +180,6 @@ func logForgotten(ctx context.Context, tx *sql.Tx, erased erasedEvent, receivedF
 	return nil
 }
 
-// everythingAgain is the cursor of a source to be received from the start.
-const everythingAgain = -1
-
 // releaseForgotten runs when a whole source is deleted to be ingested again,
 // which also undoes the forgets. Once the database has synced, a forgotten
 // event stays forgotten: the other computers were told so. What they still
@@ -198,7 +195,7 @@ func releaseForgotten(ctx context.Context, tx *sql.Tx, source event.Source) erro
 	if _, err := tx.ExecContext(ctx, `DELETE FROM forgotten_events WHERE uid NOT IN (SELECT uid FROM forget_changes)`); err != nil {
 		return fmt.Errorf("release the events forgotten only here: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE sync_cursors SET seq = ? WHERE stream = ? AND direction = ?`, everythingAgain, string(source), cursorReceived); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE sync_cursors SET seq = ? WHERE stream = ? AND direction = ?`, storage.EverythingAgain, string(source), cursorReceived); err != nil {
 		return fmt.Errorf("ask for the %s events again: %w", source, err)
 	}
 	return nil
