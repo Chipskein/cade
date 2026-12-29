@@ -109,6 +109,9 @@ func saveEventIn(ctx context.Context, tx *sql.Tx, ev event.Event, chunks []stora
 	if err := relateEntities(ctx, tx, eventID, ev); err != nil {
 		return false, err
 	}
+	if err := appearInEvent(ctx, tx, eventID); err != nil {
+		return false, err
+	}
 	if err := representImage(ctx, tx, ev); err != nil {
 		return false, err
 	}
