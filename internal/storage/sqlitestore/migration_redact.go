@@ -55,7 +55,7 @@ func rewritePrivacyEvent(ctx context.Context, tx *sql.Tx, ev storedPrivacyEvent)
 	content := privacy.Text(ev.content)
 	changed := content != ev.content
 	for key, value := range metadata {
-		clean := privacy.Text(privacy.URL(value))
+		clean := privacy.MetadataValue(value)
 		if ev.source == "browser" && key == "url" && clean != value {
 			content = strings.ReplaceAll(content, value, clean)
 		}

@@ -18,6 +18,11 @@ What changed in each version, the schema migrations, and what each migration rew
 
 - **Fixed:** a crafted zstd response in a browser's HTTP cache could crash `ingest` (CVE-2026-116591, in klauspost/compress, updated to v1.20.2). Only v0.2.0 and v0.2.1 with `sources.request_cache_urls` set are affected, and only by a response from a URL named there. The body is now counted as undecodable, like any corrupt one.
 
+### Text with a question mark stored escaped
+
+- **Fixed:** with `ingest.redact` on (the default), any metadata text with a "?" was read as an address and stored escaped, or cut: "Bom dia? tudo certo" became "Bom%20dia? tudo certo". It hit image descriptions and visible text (scanned PDF pages included), page titles, Teams message texts and file paths. Only a value that is an address is now treated as one; in any other text, the secret parameters of the addresses it mentions (`example.com/cb?token=…`) are still removed. The text the search reads was right.
+- **What was already stored:** migration 20 restores image descriptions, visible text, page titles, Teams message texts and file paths by itself, on the first command that opens the database, with one `cade.db.before-v20-<date>` copy first. It takes the original from the event's own text (for a path, checked by the event's id) and changes nothing it cannot prove. `cade reindex --captions` is not needed, and would not have fixed them: it skips descriptions by the current model, and scanned pages.
+- **What stays as it was:** the text of a copied or moved image that had reused an already escaped description.
 ### Encrypted database (#111)
 
 - **`cade encrypt`** encrypts the database with SQLite3 Multiple Ciphers (chacha20), opt-in. The key is random and kept in the system's vault (`systemd-creds --user` on Linux with systemd 256+, the Keychain on macOS, DPAPI on Windows), or is a passphrase where there is none (FreeBSD, older Linux). It prints a recovery key to keep off the machine; `CADE_DB_RECOVERY_KEY` opens the database where the vault lacks the key. Before the first ingestion it creates the database already encrypted.

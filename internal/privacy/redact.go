@@ -68,15 +68,6 @@ func secretParameter(key string) bool {
 	return strings.HasPrefix(key, "x-amz-") || strings.HasPrefix(key, "x-goog-")
 }
 
-// metadataValue masks one metadata value. A transcript is only prose: a
-// question in it would be taken for the query of an address and escaped.
-func metadataValue(key, value string) string {
-	if key == event.AudioTranscriptKey {
-		return Text(value)
-	}
-	return Text(URL(value))
-}
-
 func Event(input event.Event, redact bool) event.Event {
 	metadata := make(event.Metadata, len(input.Metadata))
 	for key, value := range input.Metadata {
@@ -89,7 +80,7 @@ func Event(input event.Event, redact bool) event.Event {
 	if redact {
 		input.Content = Text(input.Content)
 		for key, value := range input.Metadata {
-			input.Metadata[key] = metadataValue(key, value)
+			input.Metadata[key] = MetadataValue(value)
 		}
 	}
 	return input

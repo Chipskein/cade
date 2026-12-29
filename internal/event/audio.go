@@ -44,8 +44,7 @@ type Audio struct {
 // belongs to one part as it does to one page of a PDF.
 const TranscriptSeparator = "\f"
 
-// Audio metadata keys, as stored. AudioTranscriptKey is prose, which the masks
-// of package privacy must not read as an address.
+// Audio metadata keys, as stored.
 const (
 	keyAudioSHA256     = "audio_sha256"
 	AudioStatusKey     = "audio_status"
@@ -53,7 +52,7 @@ const (
 	keyAudioPartStarts = "audio_part_starts_ms"
 	keyAudioModel      = "audio_model"
 	keyAudioRevision   = "audio_revision"
-	AudioTranscriptKey = "audio_transcript"
+	keyAudioTranscript = "audio_transcript"
 
 	partStartSeparator = ";"
 )
@@ -66,7 +65,7 @@ func (a Audio) Metadata() Metadata {
 	}
 	return Metadata{keyAudioSHA256: a.SHA256, AudioStatusKey: string(a.Status), keyAudioDuration: milliseconds(a.Duration),
 		keyAudioPartStarts: strings.Join(starts, partStartSeparator), keyAudioModel: a.Model, keyAudioRevision: strconv.Itoa(a.Revision),
-		AudioTranscriptKey: a.Transcript}
+		keyAudioTranscript: a.Transcript}
 }
 
 func milliseconds(length time.Duration) string {
@@ -79,7 +78,7 @@ func (e Event) Audio() Audio {
 	m := e.Metadata
 	revision, _ := strconv.Atoi(m[keyAudioRevision])
 	return Audio{SHA256: m[keyAudioSHA256], Status: AudioStatus(m[AudioStatusKey]), Duration: parseMilliseconds(m[keyAudioDuration]),
-		PartStarts: parsePartStarts(m[keyAudioPartStarts]), Model: m[keyAudioModel], Revision: revision, Transcript: m[AudioTranscriptKey]}
+		PartStarts: parsePartStarts(m[keyAudioPartStarts]), Model: m[keyAudioModel], Revision: revision, Transcript: m[keyAudioTranscript]}
 }
 
 func parseMilliseconds(encoded string) time.Duration {
@@ -119,7 +118,7 @@ func (a Audio) SearchableText() string {
 //	stored := ev.WithoutTranscript() // stored.Audio().Transcript == ""
 func (e Event) WithoutTranscript() Event {
 	metadata := maps.Clone(e.Metadata)
-	for _, key := range []string{keyAudioModel, keyAudioRevision, AudioTranscriptKey} {
+	for _, key := range []string{keyAudioModel, keyAudioRevision, keyAudioTranscript} {
 		delete(metadata, key)
 	}
 	e.Metadata = metadata

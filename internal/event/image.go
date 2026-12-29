@@ -71,8 +71,9 @@ func (e Event) Image() Image {
 
 // Labels of a described image in its event's text, in Portuguese like the
 // other labels events carry ("Conversa:", "Arquivos alterados:").
+// ImageTextLabel is exported for the store to find a description there.
 const (
-	imageTextLabel   = "Imagem: "
+	ImageTextLabel   = "Imagem: "
 	visibleTextLabel = "Texto na imagem:\n"
 )
 
@@ -84,7 +85,7 @@ func (i Image) SearchableText() string {
 	if i.Status != CaptionDescribed {
 		return ""
 	}
-	text := imageTextLabel + i.Description
+	text := ImageTextLabel + i.Description
 	if i.VisibleText != "" {
 		text += "\n" + visibleTextLabel + i.VisibleText
 	}
