@@ -46,6 +46,7 @@ type FakeGenerator struct {
 	Grammars          []string
 	LastMessages      []llm.ChatMessage
 	Calls             int
+	Forgotten         int
 	FailWith          error
 	Closed            bool
 }
@@ -80,6 +81,9 @@ func (f *FakeGenerator) GenerateStructured(ctx context.Context, _ []llm.ChatMess
 	}
 	return f.StructuredReply, ctx.Err()
 }
+
+// ForgetPrompt counts how many times the prompt memory was emptied.
+func (f *FakeGenerator) ForgetPrompt() { f.Forgotten++ }
 
 func (f *FakeGenerator) Close() error {
 	f.Closed = true

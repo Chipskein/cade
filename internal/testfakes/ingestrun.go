@@ -28,21 +28,34 @@ func (f *FakeRunStateFile) Write(state ingestrun.State) error {
 // FakeIngestLock is held when Held is set, and counts acquisitions and
 // releases.
 type FakeIngestLock struct {
+	mutex    sync.Mutex
 	Held     bool
 	Acquired int
 	Released int
 }
 
 func (l *FakeIngestLock) Acquire() (func(), error) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
 	if l.Held {
 		return nil, ingestrun.ErrLocked
 	}
 	l.Held = true
 	l.Acquired++
 	return func() {
+		l.mutex.Lock()
+		defer l.mutex.Unlock()
 		l.Held = false
 		l.Released++
 	}, nil
+}
+
+// IsHeld reads Held while another goroutine may change it, as a daemon in
+// the same test does.
+func (l *FakeIngestLock) IsHeld() bool {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	return l.Held
 }
 
 // FakeProcesses answers Alive from AlivePIDs and records what was asked.
