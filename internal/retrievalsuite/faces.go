@@ -33,6 +33,10 @@ func namePeople(ctx context.Context, store storage.EventStore, corpusEvents []Co
 
 func nameFaces(ctx context.Context, index storage.FaceIndex, corpusEvent CorpusEvent) error {
 	hash := event.Event{Metadata: corpusEvent.Metadata}.Image().SHA256
+	_, searched, err := index.FacesOfImage(ctx, hash)
+	if err != nil || searched {
+		return err // a sweep runs the suite several times over one store
+	}
 	if err := index.SaveFaces(ctx, hash, suiteFaceModel, anyFaces(len(corpusEvent.Appearing))); err != nil {
 		return err
 	}

@@ -27,6 +27,9 @@ func TestNamePeopleConfirmsEachPersonOfThePhoto(t *testing.T) {
 	if err := namePeople(context.Background(), store, []CorpusEvent{{ID: "note"}, photo}); err != nil {
 		t.Fatal(err)
 	}
+	if err := namePeople(context.Background(), store, []CorpusEvent{photo}); err != nil || len(store.Faces.Scans["h1"]) != 2 {
+		t.Errorf("a second run over the same store: %v, faces %+v", err, store.Faces.Scans["h1"])
+	}
 	graph := storage.GraphFilter{Appearing: []string{"João", "Ana"}}
 	if found, err := store.EventsMatching(context.Background(), storage.EventFilter{Graph: graph}); err != nil || len(found) != 1 {
 		t.Errorf("events with both = %v, %v", found, err)
