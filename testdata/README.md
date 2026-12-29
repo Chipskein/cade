@@ -22,6 +22,8 @@
 | `pdfs/` | PDF fixtures of #108, written by `go run testdata/pdfs/generate.go` with invented text: a report with text, a contract that is only a scanned image, and an opinion that gives the model orders. |
 | `audio/` | Spoken fixtures of #59, one per format, cut and joined by `generate.sh` from clips of the test set of [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), by Google, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `aves.wav` and `esqui.m4a` in Portuguese, `water.ogg` and `lecture.mp3` (eight clips) in English. The clips were converted to other formats and bit rates. |
 | `queries/transcripts.json` | What the speech model hears in each of `audio/`, so the suites do not need it. `CADE_WRITE_TRANSCRIPTS=1` with `go test -run ShippedTranscripts ./internal/retrievalsuite` writes it again. |
+| `video/` | The recorded meeting of #60, written by `generate.sh`: three screens with invented text, and two Portuguese clips of the same FLEURS test set, under the same license, converted and mixed. |
+| `queries/videos.json` | What the vision and speech models read in `video/`. `CADE_WRITE_VIDEOS=1` with `go test -run ShippedVideosWithModels ./internal/retrievalsuite` writes it again. |
 
 ## Turning a real question into a case
 
@@ -85,6 +87,10 @@ Perguntas reais são os melhores casos, porque mostram o que dá errado de verda
 ## Áudios
 
 `audio/` guarda as gravações da #59, uma por formato, cortadas e emendadas pelo `generate.sh` a partir de clipes do conjunto de teste do [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), do Google, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br): `aves.wav` e `esqui.m4a` em português, `water.ogg` e `lecture.mp3` (oito clipes) em inglês. Os clipes foram convertidos para outros formatos e taxas. O `queries/transcripts.json` guarda o que o modelo de fala ouve em cada uma, para as suítes não precisarem dele; `CADE_WRITE_TRANSCRIPTS=1` com `go test -run ShippedTranscripts ./internal/retrievalsuite` o reescreve.
+
+## Vídeos
+
+`video/` guarda a reunião gravada da #60, gerada pelo `generate.sh`: três telas com texto inventado e dois clipes em português do mesmo conjunto do FLEURS, sob a mesma licença, convertidos e mixados. O `queries/videos.json` guarda o que os modelos de visão e de fala leem nela; `CADE_WRITE_VIDEOS=1` com `go test -run ShippedVideosWithModels ./internal/retrievalsuite` o reescreve.
 
 ## Um novo formato do cache do Teams
 

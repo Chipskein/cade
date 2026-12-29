@@ -1,0 +1,45 @@
+{
+  "reuniao.mp4": {
+    "model": "Qwen3.5-2B-Q4_K_M.gguf",
+    "prompt": 2,
+    "frames": [
+      {
+        "at_ms": 0,
+        "description": "Uma imagem de um gráfico de barras vertical simples, exibindo dados de vendas por região durante o terceiro trimestre, com três barras coloridas em azul sobre um fundo branco.",
+        "visible_text": "Vendas por região, 3º trimestre Norte 120 Sul 340 Nordeste 210"
+      },
+      {
+        "at_ms": 30000,
+        "description": "Uma captura de tela de terminal de computador exibindo um erro de sistema de arquivos, indicando falta de espaço no dispositivo.",
+        "visible_text": "$ rsync -a relatorios/ backup:/dados\nsending incremental file list\nrsync: write failed: No space left on device (28)"
+      },
+      {
+        "at_ms": 60000,
+        "description": "Uma imagem de um slide de apresentação com fundo bege, contendo uma lista numerada de três passos em português sobre planejamento de treinamento.",
+        "visible_text": "Próximos passos 1. Contratar designer até 15 de outubro 2. Trocar o fornecedor de crachás 3. Alugar a sala de treinamento"
+      }
+    ],
+    "speech": {
+      "model": "Qwen3-ASR-1.7B-Q8_0.gguf",
+      "revision": 1,
+      "parts": [
+        {
+          "start_ms": 0,
+          "text": "A superfície da Lua é composta de pedras e poeira. A camada externa da Lua é chamada de crosta."
+        },
+        {
+          "start_ms": 30000,
+          "text": ""
+        },
+        {
+          "start_ms": 60000,
+          "text": "Casa Branca é um dos lugares menos interessantes para se fazer compras no Marrocos como um todo."
+        },
+        {
+          "start_ms": 90000,
+          "text": ""
+        }
+      ]
+    }
+  }
+}
