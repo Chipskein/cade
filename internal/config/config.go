@@ -53,10 +53,11 @@ type IngestConfig struct {
 	MaxPDFPages int   `json:"max_pdf_pages"`
 	// MaxAudioBytes and MaxAudioMinutes skip larger or longer audios, like
 	// the PDFs; MaxAudiosPerRun leaves the others for the next runs (#59).
-	MaxAudioBytes   int64            `json:"max_audio_bytes"`
-	MaxAudioMinutes int              `json:"max_audio_minutes"`
-	MaxAudiosPerRun int              `json:"max_audios_per_run"`
-	Background      BackgroundConfig `json:"background"`
+	MaxAudioBytes   int64 `json:"max_audio_bytes"`
+	MaxAudioMinutes int   `json:"max_audio_minutes"`
+	MaxAudiosPerRun int   `json:"max_audios_per_run"`
+	VideoLimits
+	Background BackgroundConfig `json:"background"`
 }
 
 // VisionConfig locates the image encoder of the generation model, which
@@ -189,6 +190,9 @@ type SourcesConfig struct {
 	// Audio turns on transcribing the audio files of Directories with the
 	// local speech model, so they are found by what was said (#59).
 	Audio bool `json:"audio"`
+	// Video turns on reading the video files of Directories: their pictures
+	// with Images also on, their sound with Audio also on (#60).
+	Video bool `json:"video"`
 }
 
 // DefaultPath is $XDG_CONFIG_HOME/cade/config.json (or ~/.config/...).
@@ -251,6 +255,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.validateAudioLimits(); err != nil {
+		return err
+	}
+	if err := c.validateVideo(); err != nil {
 		return err
 	}
 	if !c.Sources.Images {

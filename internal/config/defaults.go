@@ -126,6 +126,7 @@ func defaultIngest() IngestConfig {
 		MaxAudioBytes:   defaultMaxAudioBytes,
 		MaxAudioMinutes: defaultMaxAudioMinutes,
 		MaxAudiosPerRun: defaultMaxAudiosPerRun,
+		VideoLimits:     defaultVideoLimits(),
 		Background:      defaultBackground(),
 	}
 }

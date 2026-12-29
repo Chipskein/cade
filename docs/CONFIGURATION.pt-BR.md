@@ -19,11 +19,17 @@
 | `ingest.max_audio_bytes` | Áudios maiores que isso não são transcritos (padrão 256 MiB); ficam só com o nome e marcados como ilegíveis. |
 | `ingest.max_audio_minutes` | Áudios mais longos que isso não são transcritos (padrão 180), como os acima. Vale a duração decodificada, não a que o arquivo declara. |
 | `ingest.max_audios_per_run` | Áudios novos transcritos por `ingest` (padrão 20); os outros ficam para as próximas execuções. |
+| `ingest.max_video_bytes` | Vídeos maiores que isso não são lidos (padrão 8 GiB); ficam só com o nome e marcados como ilegíveis. |
+| `ingest.max_video_minutes` | Vídeos mais longos que isso não são lidos (padrão 180), como os acima. |
+| `ingest.video_frames_per_minute` | No máximo tantos quadros descritos por minuto de vídeo (padrão 2). Uma tela que não muda rende menos. |
+| `ingest.max_frames_per_video` | No máximo tantos quadros descritos por vídeo (padrão 60); um vídeo longo fica com menos por minuto. |
+| `ingest.max_videos_per_run` | Vídeos novos lidos por `ingest` (padrão 5); os outros ficam para as próximas execuções. |
 | `ingest.background.threads` | Threads de CPU de todos os modelos nas execuções `ingest start` e `ingest --gentle` (padrão `2`; `0` = núcleos físicos). |
 | `ingest.background.gpu_layers` | Camadas na GPU de todos os modelos nessas execuções (padrão `-1` = todas); `0` deixa a GPU livre. |
 | `ingest.background.busy_percent` | Parte do tempo em que os modelos podem trabalhar nessas execuções (padrão `50`, de `1` a `100`); eles descansam depois de cada chamada, e é isso que limita a GPU. |
 | `ingest.background.max_images_per_run` | Substitui `ingest.max_images_per_run` nessas execuções (padrão `500`). |
 | `ingest.background.max_audios_per_run` | Substitui `ingest.max_audios_per_run` nessas execuções (padrão `200`). |
+| `ingest.background.max_videos_per_run` | Substitui `ingest.max_videos_per_run` nessas execuções (padrão `50`). |
 | `ingest.retention.max_age_days` | Limite opcional de idade, em dias, por fonte; vazio por padrão. Exemplo: `{ "teams": 365 }`. Aplicado depois de cada ingestão da fonte. |
 | `ingest.retention.max_age_days.git` | Defina uma idade positiva em dias para git; `0` desativa a retenção. |
 | `ingest.retention.max_age_days.browser` | Defina uma idade positiva em dias para browser; `0` desativa a retenção. |
@@ -70,6 +76,7 @@
 | `sources.images` | Descreve os arquivos png, jpeg e webp de `sources.directories` com o modelo de visão local (padrão `false`; o `cade init` pergunta). |
 | `sources.pdfs` | Lê o texto dos arquivos PDF de `sources.directories` (padrão `false`; o `cade init` pergunta). As páginas escaneadas só são descritas com `sources.images` também ligado, e esperam até lá. |
 | `sources.audio` | Transcreve os arquivos de áudio (wav, mp3, flac, ogg, opus, m4a) de `sources.directories` com o modelo de fala local (padrão `false`; o `cade init` pergunta). |
+| `sources.video` | Lê os vídeos (mp4, m4v, mov, mkv, webm) de `sources.directories` (padrão `false`; o `cade init` pergunta). Os quadros também precisam de `sources.images`, e a fala, de `sources.audio`; com os dois desligados, a config é recusada. |
 | `ui.language` | Idioma da interface (`auto`, `pt`, `en`). |
 | `ui.date_order` | Ordem de leitura de datas numéricas. |
 | `tasks.task_url_patterns` | Regexes usadas para detectar links de tarefas. |
@@ -89,6 +96,8 @@ O `cade tasks` mostra **PR aberto** quando o histórico local registra uma visit
 **PDFs:** com `sources.pdfs` ligado, o texto de cada página de um PDF, de qualquer tamanho até `ingest.max_pdf_bytes` e `ingest.max_pdf_pages`. Uma página com quase nenhum texto e uma imagem cobrindo a maior parte dela conta como escaneada: com `sources.images` também ligado, essa imagem vai para o modelo de visão, sob o mesmo `ingest.max_images_per_run`; com ele desligado, a página espera, e é descrita quando as imagens forem ligadas. PDFs cifrados ou corrompidos, os acima dos limites e os escaneados em JBIG2 ou JPEG 2000 ficam com o que deu para ler, e nunca param um `ingest`. Um PDF guardado só pelo nome antes de os PDFs serem ligados é lido na execução seguinte. Desligar os PDFs mantém o que foi lido; o `cade forget` apaga.
 
 **Áudios:** com `sources.audio` ligado, o que é dito em cada arquivo wav, mp3, flac, ogg, opus ou m4a, transcrito pelo modelo de fala que `go tool mage speechModels` baixa (em português, inglês e outras línguas, reconhecidas sozinhas). O `ask` cita o arquivo e o instante ("reuniao.m4a, 12:40"), que é onde começa o trecho de até 30 s com a resposta. O arquivo é decodificado inteiro antes de o modelo carregar: um corrompido, ou acima de `ingest.max_audio_bytes` ou `ingest.max_audio_minutes`, fica só com o nome e nunca para um `ingest`. Cada áudio é transcrito uma vez, e um movido ou copiado reaproveita a transcrição; passado `ingest.max_audios_per_run`, os outros esperam as próximas execuções. Um áudio guardado pelo nome antes de ligar é transcrito na próxima execução. Depois de trocar o modelo, `cade reindex --transcripts` transcreve de novo os guardados. Desligar mantém o que foi transcrito; o `cade forget` remove. Veja a [PRIVACY](../PRIVACY.pt-BR.md#áudios) antes de ligar para gravações com outras pessoas.
+
+**Vídeos:** com `sources.video` ligado, o que um vídeo mostra e o que é dito nele. `sources.images` liga os quadros e `sources.audio`, a fala; ligar o outro depois completa os vídeos guardados na próxima execução. O `ask` cita o arquivo e o instante ("reuniao.mp4, 3:15"). Arquivos com H.264, H.265, VP8, VP9 ou AV1 são lidos sem instalar nada. A cada 10 segundos um quadro é examinado, o que repete o anterior é descartado, e os que mais mudam são descritos, até `ingest.video_frames_per_minute` e `ingest.max_frames_per_video`. Eles não contam em `ingest.max_images_per_run`. Um arquivo corrompido ou acima de um limite fica só com o nome e nunca para um `ingest`. Um vídeo movido ou copiado reaproveita o que foi lido. O `cade reindex --captions` e o `--transcripts` também refazem os vídeos depois de trocar o modelo. Desligar mantém o que foi lido; o `cade forget` remove.
 
 **O que é ignorado:**
 - Arquivos não-UTF-8 e arquivos com bytes NUL (binários).
