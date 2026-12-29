@@ -32,7 +32,7 @@ Levantado com `go version -m bin/cade`, pelo `go.mod` e pelos `LDFLAGS` do cgo e
 | SQLite3 Multiple Ciphers 2.5.1, no lugar da SQLite embutida no go-sqlite3 (#111) | MIT | sim | sim |
 | Código compilado no sqlite3mc (AEGIS, SHA-2, Argon2, BLAKE2, fastpbkdf2, AES, ChaCha20-Poly1305, SHA-1, MD5) | MIT, BSD-3-Clause, CC0-1.0 ou Apache-2.0 (usado sob CC0), domínio público | sim | sim |
 | sqlite-vec via sqlite-vec-go-bindings v0.1.6 | MIT ou Apache-2.0, usado sob MIT | sim, só sob MIT | sim, sob qualquer uma |
-| klauspost/compress v1.20.1 (`snappy`, `s2`, `gzip`, `flate`, `zstd`) | BSD-3-Clause | sim | sim |
+| klauspost/compress v1.20.2 (`snappy`, `s2`, `gzip`, `flate`, `zstd`) | BSD-3-Clause | sim | sim |
 | andybalholm/brotli v1.2.6 | MIT | sim | sim |
 | chipskein/spfdtextextractor v0.1.0, o leitor de PDF (#108) | GPL-3.0-or-later | não | sim |
 | golang.org/x/image v0.46.0 (`webp`, `draw`, `ccitt`) | BSD-3-Clause | sim | sim |

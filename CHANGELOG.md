@@ -14,6 +14,10 @@ What changed in each version, the schema migrations, and what each migration rew
 
 - **Fixed:** by December 2026 the Teams web client kept its messages in a store named `replychains-2`, and only the few left in `replychains` were read, so `cade ingest teams` found almost nothing new. Both stores are read now, and a message cached in both counts once. Messages missed meanwhile come in on the next `ingest`, as far as the browser still caches them.
 
+### Security
+
+- **Fixed:** a crafted zstd response in a browser's HTTP cache could crash `ingest` (CVE-2026-116591, in klauspost/compress, updated to v1.20.2). Only v0.2.0 and v0.2.1 with `sources.request_cache_urls` set are affected, and only by a response from a URL named there. The body is now counted as undecodable, like any corrupt one.
+
 ### Encrypted database (#111)
 
 - **`cade encrypt`** encrypts the database with SQLite3 Multiple Ciphers (chacha20), opt-in. The key is random and kept in the system's vault (`systemd-creds --user` on Linux with systemd 256+, the Keychain on macOS, DPAPI on Windows), or is a passphrase where there is none (FreeBSD, older Linux). It prints a recovery key to keep off the machine; `CADE_DB_RECOVERY_KEY` opens the database where the vault lacks the key. Before the first ingestion it creates the database already encrypted.
