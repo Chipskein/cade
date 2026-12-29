@@ -50,13 +50,13 @@ type Finding struct {
 	// Database and ConfiguredModel detail a SubjectDatabase finding.
 	Database        storage.DatabaseState
 	ConfiguredModel string
-	// PairedModelPath, PairedModelSize and ProjectorSize detail a
+	// PairedModelPath, PairedModelLength and ProjectorLength detail a
 	// SubjectVisionProjector pairing-mismatch finding: the generation
-	// model's path and its GGUF "general.size_label" (e.g. "4B"), and
-	// the projector's own size_label (e.g. "2B").
-	PairedModelPath string
-	PairedModelSize string
-	ProjectorSize   string
+	// model's path, the length of the vectors it reads (e.g. 2560), and
+	// the length of the ones the projector writes (e.g. 2048).
+	PairedModelPath   string
+	PairedModelLength uint32
+	ProjectorLength   uint32
 	// Encryption details a SubjectEncryption finding.
 	Encryption Encryption
 }

@@ -1,8 +1,6 @@
 package doctor
 
 import (
-	"bytes"
-	"encoding/binary"
 	"testing"
 
 	"github.com/chipskein/cade/internal/config"
@@ -10,26 +8,13 @@ import (
 	"github.com/chipskein/cade/internal/testfakes"
 )
 
-// ggufStringType is the GGUF metadata value-type tag for a string.
-const ggufStringType = 8
-
-// ggufWithSizeLabel builds a minimal GGUF file whose only metadata entry
-// is "general.size_label", for testing the vision-pairing check.
-func ggufWithSizeLabel(size string) string {
-	var buf bytes.Buffer
-	buf.WriteString("GGUF")
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(3))
-	_ = binary.Write(&buf, binary.LittleEndian, uint64(0))
-	_ = binary.Write(&buf, binary.LittleEndian, uint64(1))
-	writeGGUFString(&buf, "general.size_label")
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(ggufStringType))
-	writeGGUFString(&buf, size)
-	return buf.String()
+// The metadata of the real files: the size label of a projector is its own.
+func qwenModel(sizeLabel string, length uint32) string {
+	return new(testfakes.FakeGGUF).Text("general.architecture", "qwen35").Text("general.size_label", sizeLabel).Number("qwen35.embedding_length", length).String()
 }
 
-func writeGGUFString(buf *bytes.Buffer, s string) {
-	_ = binary.Write(buf, binary.LittleEndian, uint64(len(s)))
-	buf.WriteString(s)
+func qwenProjector(sizeLabel string, length uint32) string {
+	return new(testfakes.FakeGGUF).Text("general.architecture", "clip").Text("general.size_label", sizeLabel).Number("clip.vision.projection_dim", length).String()
 }
 
 const (
@@ -164,12 +149,12 @@ func TestVisionProjectorPairingMismatchIsWarned(t *testing.T) {
 	cfg.Generation.ModelPath = "/models/qwen-4b.gguf"
 	cfg.Vision.ProjectorPath = "/models/mmproj-qwen-2b.gguf"
 	fsys := healthyInstall().
-		AddFile(cfg.Generation.ModelPath, ggufWithSizeLabel("4B")).
-		AddFile(cfg.Vision.ProjectorPath, ggufWithSizeLabel("2B"))
+		AddFile(cfg.Generation.ModelPath, qwenModel("4B", 2560)).
+		AddFile(cfg.Vision.ProjectorPath, qwenProjector("331M", 2048))
 	findings := Diagnose(fsys, configPath, cfg, currentDatabase(), Encryption{})
 	got := mismatchFinding(t, findings)
-	if got.PairedModelSize != "4B" || got.ProjectorSize != "2B" || got.PairedModelPath != cfg.Generation.ModelPath {
-		t.Fatalf("expected a pairing mismatch naming both sizes, got %+v", got)
+	if got.PairedModelLength != 2560 || got.ProjectorLength != 2048 || got.PairedModelPath != cfg.Generation.ModelPath {
+		t.Fatalf("expected a pairing mismatch naming both dimensions, got %+v", got)
 	}
 }
 
@@ -190,26 +175,29 @@ func mismatchFinding(t *testing.T, findings []Finding) Finding {
 func TestVisionProjectorPairingMatchHasNoProblem(t *testing.T) {
 	cfg := healthyConfig()
 	cfg.Sources.Images = true
-	cfg.Generation.ModelPath = "/models/qwen-2b.gguf"
-	cfg.Vision.ProjectorPath = "/models/mmproj-qwen-2b.gguf"
-	fsys := healthyInstall().
-		AddFile(cfg.Generation.ModelPath, ggufWithSizeLabel("2B")).
-		AddFile(cfg.Vision.ProjectorPath, ggufWithSizeLabel("2B"))
-	for _, finding := range Diagnose(fsys, configPath, cfg, currentDatabase(), Encryption{}) {
-		if finding.Subject == SubjectVisionProjector && finding.Problem != ProblemNone {
-			t.Fatalf("expected matching sizes to report no problem, got %+v", finding)
+	cfg.Generation.ModelPath, cfg.Vision.ProjectorPath = "/models/qwen.gguf", "/models/mmproj-qwen.gguf"
+	pairs := map[string][2]string{
+		"2B": {qwenModel("2B", 2048), qwenProjector("331M", 2048)},
+		"4B": {qwenModel("4B", 2560), qwenProjector("334M", 2560)},
+	}
+	for size, pair := range pairs {
+		fsys := healthyInstall().AddFile(cfg.Generation.ModelPath, pair[0]).AddFile(cfg.Vision.ProjectorPath, pair[1])
+		for _, finding := range Diagnose(fsys, configPath, cfg, currentDatabase(), Encryption{}) {
+			if finding.Subject == SubjectVisionProjector && finding.Problem != ProblemNone {
+				t.Errorf("expected the %s pair to report no problem, got %+v", size, finding)
+			}
 		}
 	}
 }
 
-func TestVisionProjectorPairingSkippedWithoutSizeLabels(t *testing.T) {
+func TestVisionProjectorPairingSkippedWithoutDimensions(t *testing.T) {
 	cfg := healthyConfig()
 	cfg.Sources.Images = true
 	cfg.Vision.ProjectorPath = "/models/mmproj.gguf"
 	fsys := healthyInstall().AddFile(cfg.Vision.ProjectorPath, "GGUF\x03rest")
 	got := findingFor(t, Diagnose(fsys, configPath, cfg, currentDatabase(), Encryption{}), SubjectVisionProjector, cfg.Vision.ProjectorPath)
 	if got.Problem != ProblemNone {
-		t.Fatalf("expected no problem when neither file carries a size_label, got %+v", got)
+		t.Fatalf("expected no problem when neither file carries a dimension, got %+v", got)
 	}
 }
 

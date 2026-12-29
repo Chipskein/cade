@@ -8,6 +8,10 @@
 
 O que mudou em cada versão, as migrações de esquema e o que cada uma reescreve. O que está planejado a seguir está em [docs/ROADMAP.md](docs/ROADMAP.md). Os gráficos estão em [docs/BENCHMARKS.pt-BR.md](docs/BENCHMARKS.pt-BR.md).
 
+## Em desenvolvimento
+
+- **Corrigido:** com `sources.images` ligado, o `cade doctor` avisava que o projetor de visão não era o do modelo de geração mesmo quando era, como no par padrão do Qwen3.5-2B. Ele comparava o tamanho do projetor com o do modelo; agora compara a dimensão que os dois precisam ter em comum, e continua avisando de um arquivo trocado.
+
 ## v0.3.0 — 2026-12-29
 
 O cade agora busca em PDFs, áudios, vídeos e rostos, junta os seus próprios computadores e pode cifrar o banco.
