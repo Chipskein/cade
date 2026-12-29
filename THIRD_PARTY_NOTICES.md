@@ -17,6 +17,7 @@ cade is licensed under the GNU General Public License, version 3 or (at your opt
 | [chipskein/spfdtextextractor](https://github.com/chipskein/spfdtextextractor) | v0.1.0 | GPL-3.0-or-later, the same text as cade's `LICENSE` | reading PDFs (#108) |
 | [jfreymuth/oggvorbis](https://github.com/jfreymuth/oggvorbis) | v1.0.6 | MIT | decoding ogg Vorbis audio (#59) |
 | [pion/opus](https://github.com/pion/opus) | v0.2.0 (the decoder and `oggreader`) | MIT; parts ported from libopus are BSD-2-Clause and BSD-3-Clause | decoding ogg Opus audio (#59) |
+| [gen2brain/aac](https://github.com/gen2brain/aac) | v0.2.1 | MIT | decoding the AAC of m4a audio (#59) |
 | [golang.org/x/image](https://pkg.go.dev/golang.org/x/image) | v0.46.0 (`webp`, `draw`, `ccitt`) | BSD-3-Clause, the same text as the Go standard library's below | decoding webp images and scaling images before they are described |
 | [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | v0.48.0 (`windows`, `unix`) | BSD-3-Clause, the same text as the Go standard library's below | the ingest lock and DPAPI on Windows; the terminal for `golang.org/x/term` |
 | [golang.org/x/term](https://pkg.go.dev/golang.org/x/term) | v0.46.0 | BSD-3-Clause, the same text as the Go standard library's below | reading the database passphrase without echoing it (#111) |
@@ -968,4 +969,31 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## gen2brain/aac
+
+```
+MIT License
+
+Copyright (c) 2026 gen2brain
+Copyright (c) 2026 Karpelès Lab Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

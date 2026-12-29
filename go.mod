@@ -6,6 +6,7 @@ require (
 	github.com/andybalholm/brotli v1.2.6
 	github.com/asg017/sqlite-vec-go-bindings v0.1.6
 	github.com/chipskein/spfdtextextractor v0.1.0
+	github.com/gen2brain/aac v0.2.1
 	github.com/jfreymuth/oggvorbis v1.0.6
 	github.com/klauspost/compress v1.20.2
 	github.com/magefile/mage v1.17.2

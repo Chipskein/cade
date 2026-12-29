@@ -15,3 +15,4 @@ encode tone.flac 44100 -c:a flac
 encode tone.opus 48000 -c:a libopus -b:a 32k
 encode tone-voice.opus 48000 -c:a libopus -b:a 12k -application voip
 encode tone.ogg 44100 -c:a libvorbis -q:a 1
+encode tone.m4a 44100 -c:a aac -b:a 48k

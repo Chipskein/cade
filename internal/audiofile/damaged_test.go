@@ -38,7 +38,7 @@ func drain(stream Stream) (int, error) {
 // A damaged file gives an error or less audio: never a panic, nor more audio
 // than it could hold.
 func TestADamagedFileNeverPanics(t *testing.T) {
-	for _, name := range []string{"tone.opus", "tone-voice.opus", "tone.ogg", "tone.mp3", "tone.flac"} {
+	for _, name := range []string{"tone.opus", "tone-voice.opus", "tone.ogg", "tone.mp3", "tone.flac", "tone.m4a"} {
 		whole := readTone(t, name)
 		for position := 0; position < len(whole); position += len(whole)/40 + 1 {
 			damaged := append([]byte(nil), whole...)
