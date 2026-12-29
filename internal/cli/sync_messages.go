@@ -83,8 +83,8 @@ func (env commandEnv) syncError(ctx context.Context, err error) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, syncsession.ErrSameInstallation):
-		return errors.New(env.language.pick("os dois bancos têm a mesma identidade: um é cópia do outro. No computador que recebeu a cópia, rode `cade sync new-identity`",
-			"both databases have the same identity: one is a copy of the other. On the computer that received the copy, run `cade sync new-identity`"))
+		return errors.New(env.language.pick("os dois bancos têm a mesma identidade: um é cópia do outro. No computador que recebeu a cópia, rode `cade sync new-identity <nome do original>`",
+			"both databases have the same identity: one is a copy of the other. On the computer that received the copy, run `cade sync new-identity <name of the original>`"))
 	case errors.Is(err, syncsession.ErrConnectionLost):
 		return errors.New(env.language.pick("a conexão terminou antes do fim. O que chegou está guardado; rode de novo para continuar",
 			"the connection ended before the sync did. What arrived is kept; run it again to go on"))

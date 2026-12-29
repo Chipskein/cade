@@ -120,8 +120,8 @@ func (env commandEnv) packageError(ctx context.Context, err error) error {
 	case errors.Is(err, syncpackage.ErrDamaged):
 		return errors.New(env.language.pick("o pacote está danificado ou incompleto; nada foi guardado. Copie-o ou gere-o de novo", "the package is damaged or incomplete; nothing was stored. Copy it or make it again"))
 	case errors.Is(err, syncsession.ErrSameInstallation):
-		return errors.New(env.language.pick("o pacote foi feito neste computador, ou num cujo banco é cópia deste; nesse caso, rode `cade sync new-identity` no que recebeu a cópia",
-			"the package was made on this computer, or on one whose database is a copy of this; in that case, run `cade sync new-identity` on the one that got the copy"))
+		return errors.New(env.language.pick("o pacote foi feito neste computador, ou num cujo banco é cópia deste; nesse caso, rode `cade sync new-identity <nome do original>` no que recebeu a cópia",
+			"the package was made on this computer, or on one whose database is a copy of this; in that case, run `cade sync new-identity <name of the original>` on the one that got the copy"))
 	}
 	return env.syncError(ctx, err)
 }
