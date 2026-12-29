@@ -91,6 +91,9 @@ type fakeWorld struct {
 	videoReader                   *testfakes.FakeVideoReader
 	transcriberLoads              int
 	transcriberOpenAtEmbedderLoad bool
+	// faceFinder backs the face models, loaded faceFinderLoads times.
+	faceFinder      *testfakes.FakeFaceFinder
+	faceFinderLoads int
 	// runState, runLock, processes and pacingClock back the ingest run
 	// tools; detached makes this process the one `ingest start` started.
 	runState     *testfakes.FakeRunStateFile
@@ -199,11 +202,12 @@ func (w *fakeWorld) toolkit() Toolkit {
 			w.transcriberLoads++
 			return w.transcriber, nil
 		},
-		StoreReaders: w.storeReaders,
-		SchemaFiles:  idbmap.OSSchemaFiles{},
-		Now:          func() time.Time { return cliNow },
-		Language:     w.language,
-		DateOrder:    w.dateOrder,
+		LoadFaceFinder: w.loadFaceFinder,
+		StoreReaders:   w.storeReaders,
+		SchemaFiles:    idbmap.OSSchemaFiles{},
+		Now:            func() time.Time { return cliNow },
+		Language:       w.language,
+		DateOrder:      w.dateOrder,
 		IngestRuns: IngestRunTools{State: w.runState, Lock: w.runLock, LogPath: "/state/cade/ingest.log", Processes: w.processes,
 			Stops: w.stopRequests, Clock: w.pacingClock, Detached: w.detached, PID: 1234},
 		Daemon: DaemonTools{Endpoint: w.daemonEndpoint, Lock: w.daemonLock, LogPath: "/state/cade/daemon.log", Processes: w.processes,

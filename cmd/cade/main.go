@@ -23,6 +23,8 @@ import (
 	"github.com/chipskein/cade/internal/config"
 	"github.com/chipskein/cade/internal/console"
 	"github.com/chipskein/cade/internal/dbkey"
+	"github.com/chipskein/cade/internal/face"
+	"github.com/chipskein/cade/internal/faceindex"
 	"github.com/chipskein/cade/internal/idbmap"
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/imagepreview"
@@ -76,6 +78,7 @@ func productionToolkit() cli.Toolkit {
 		AudioReader:        audiofile.DecoderReader{},
 		VideoReader:        videofile.DecoderReader{},
 		LoadTranscriber:    loadTranscriber,
+		LoadFaceFinder:     loadFaceFinder,
 		TeamsPictures:      teamsPictures,
 		RemoveFile:         os.Remove,
 		OS:                 runtime.GOOS,
@@ -199,6 +202,27 @@ func loadTranscriber(settings config.AudioConfig, logger *slog.Logger) (transcri
 	opts := modelOptions(settings.ModelConfig)
 	opts.Logger = logger
 	return llamacpp.LoadAudioTranscriber(opts, settings.ProjectorPath)
+}
+
+// loadFaceFinder reads both face models, 39 MB, from their files (#23).
+func loadFaceFinder(settings config.FacesConfig) (faceindex.Finder, error) {
+	detectorFile, err := os.ReadFile(settings.DetectorPath)
+	if err != nil {
+		return nil, fmt.Errorf("read the face detector of faces.detector_path: %w", err)
+	}
+	detector, err := face.NewYuNet(detectorFile)
+	if err != nil {
+		return nil, fmt.Errorf("faces.detector_path %q: %w", settings.DetectorPath, err)
+	}
+	recognizerFile, err := os.ReadFile(settings.RecognizerPath)
+	if err != nil {
+		return nil, fmt.Errorf("read the face recognizer of faces.recognizer_path: %w", err)
+	}
+	recognizer, err := face.NewSFace(recognizerFile)
+	if err != nil {
+		return nil, fmt.Errorf("faces.recognizer_path %q: %w", settings.RecognizerPath, err)
+	}
+	return face.NewFinder(detector, recognizer), nil
 }
 
 // promptStateDir holds the question planner's saved prompt state (~70 MB,

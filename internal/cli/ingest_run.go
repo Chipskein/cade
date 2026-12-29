@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/chipskein/cade/internal/config"
+	"github.com/chipskein/cade/internal/faceindex"
 	"github.com/chipskein/cade/internal/imagecaption"
 	"github.com/chipskein/cade/internal/ingestrun"
 	"github.com/chipskein/cade/internal/pacing"
@@ -120,6 +121,14 @@ func (r *ingestRun) paceTranscriber(cfg config.Config, transcriber transcription
 		return transcriber
 	}
 	return pacing.NewPacedTranscriber(transcriber, r.dutyCycle(cfg))
+}
+
+// paceFaceFinder rests between photos in gentle runs.
+func (r *ingestRun) paceFaceFinder(ctx context.Context, cfg config.Config, finder faceindex.Finder) faceindex.Finder {
+	if !r.isGentle() {
+		return finder
+	}
+	return pacing.NewPacedFaceFinder(ctx, finder, r.dutyCycle(cfg))
 }
 
 func (r *ingestRun) dutyCycle(cfg config.Config) *pacing.DutyCycle {
