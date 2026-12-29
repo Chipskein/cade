@@ -174,17 +174,26 @@ func CitedPage(hit storage.ScoredEvent) (int, bool) {
 	return chunking.PageOf(hit.Event.Content, hit.Chunk.Start), true
 }
 
-// CitedInstant is when, in an audio, the part that hit matched starts (#59).
+// CitedInstant is when, in an audio or a video, the part that hit matched starts (#59).
 // Like a page, only a matched chunk has one.
 //
 //	if instant, known := rag.CitedInstant(hit); known { ... }
 func CitedInstant(hit storage.ScoredEvent) (time.Duration, bool) {
-	starts := hit.Event.Audio().PartStarts
+	starts := partStarts(hit.Event)
 	part := chunking.PageOf(hit.Event.Content, hit.Chunk.Start)
 	if hit.Chunk.End == 0 || part > len(starts) {
 		return 0, false
 	}
 	return starts[part-1], true
+}
+
+// partStarts is when each part of ev's text starts. A video's sound also has
+// starts of its own, which do not count the pictures between.
+func partStarts(ev event.Event) []time.Duration {
+	if video := ev.Video(); video.Status != event.VideoNone {
+		return video.PartStarts
+	}
+	return ev.Audio().PartStarts
 }
 
 // Clock writes an instant as a player shows it: 12:40, or 1:02:03.

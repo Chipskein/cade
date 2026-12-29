@@ -3,6 +3,7 @@ package entity
 import (
 	"fmt"
 	pathpkg "path"
+	"time"
 
 	"github.com/chipskein/cade/internal/event"
 	"github.com/chipskein/cade/internal/listing"
@@ -34,6 +35,7 @@ func RefsOf(ev event.Event) []Ref {
 	if audio, found := audioRef(ev); found {
 		refs = append(refs, audio)
 	}
+	refs = append(refs, videoRefs(ev)...)
 	return append(refs, pageImageRefs(ev)...)
 }
 
@@ -59,6 +61,26 @@ func pageImageRefs(ev event.Event) []Ref {
 		seen[page.Image.SHA256] = true
 		name := fmt.Sprintf("%s, p. %d", pathpkg.Base(ev.File().Path), page.Number)
 		refs = append(refs, Ref{Type: TypeImage, Key: page.Image.SHA256, Name: name, Role: RolePageImage})
+	}
+	return refs
+}
+
+// videoRefs are the video a file holds, keyed by its SHA-256, and its described
+// pictures, once per hash: a screen can come back to what it showed.
+func videoRefs(ev event.Event) []Ref {
+	video := ev.Video()
+	if video.SHA256 == "" {
+		return nil
+	}
+	refs := []Ref{{Type: TypeVideo, Key: video.SHA256, Name: pathpkg.Base(ev.File().Path), Role: RoleRecords}}
+	seen := map[string]bool{}
+	for _, frame := range video.Frames {
+		if seen[frame.Image.SHA256] {
+			continue
+		}
+		seen[frame.Image.SHA256] = true
+		name := fmt.Sprintf("%s, %v", pathpkg.Base(ev.File().Path), frame.At.Truncate(time.Second))
+		refs = append(refs, Ref{Type: TypeImage, Key: frame.Image.SHA256, Name: name, Role: RoleVideoFrame})
 	}
 	return refs
 }

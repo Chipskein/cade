@@ -7,7 +7,7 @@ import (
 )
 
 // imageList is how an event keeps several images, each with a number: the
-// scanned pages of a PDF. One key lists
+// scanned pages of a PDF, the pictures of a video. One key lists
 // "12=hash;13=hash". The text of each image has a key of its own, not one
 // encoded value, because the masks of privacy.Event rewrite every metadata
 // value as text; the store drops those (WithoutImageText).
@@ -31,7 +31,7 @@ const (
 )
 
 // imageLists are all there are, for WithoutImageText.
-var imageLists = []imageList{pdfPageImages}
+var imageLists = []imageList{pdfPageImages, videoFrames}
 
 func (l imageList) textKey(number int, field string) string {
 	return fmt.Sprintf("%s%d_%s", l.textKeyPrefix, number, field)
