@@ -24,6 +24,10 @@ What changed in each version, the schema migrations, and what each migration rew
 - **Build:** the SQLite driver now carries the sqlite3mc amalgamation (SQLite 3.53.4, the same as before), downloaded by `go tool mage` and checked by its SHA-256. A plain database, and the browsers' and WhatsApp's files, open as before. New dependency: `golang.org/x/term` (passphrase without echo).
 - No database migration.
 
+### No network code in the binary
+
+- **Fixed:** since v0.2.0 the binary linked Go's `net` and `net/http`, against what PRIVACY says: the brotli library, which reads compressed bodies of the browsers' cache, imports them for helpers cade never calls. No request was ever made. `go tool mage` now builds the library without that file, and a test fails if network code comes back.
+
 ### PDFs (#108)
 
 - **`sources.pdfs`** (off by default; `cade init` asks) reads the text of each page of the PDFs in `sources.directories`, so `ask` finds one by a sentence and cites it: "relatorio.pdf, p. 12". `ask --json` gains `page`.

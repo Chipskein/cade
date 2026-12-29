@@ -24,6 +24,10 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 - **Build:** o driver da SQLite agora traz o amalgamation do sqlite3mc (SQLite 3.53.4, a mesma de antes), baixado pelo `go tool mage` e conferido pelo SHA-256. Um banco em texto puro, e os arquivos dos navegadores e do WhatsApp, abrem como antes. Dependência nova: `golang.org/x/term` (frase-senha sem eco).
 - Sem migração do banco.
 
+### Sem código de rede no binário
+
+- **Corrigido:** desde a v0.2.0 o binário levava o `net` e o `net/http` do Go, ao contrário do que diz o PRIVACY: a biblioteca de brotli, que lê corpos comprimidos do cache dos navegadores, os importa para funções que o cade nunca chama. Nenhuma requisição foi feita. O `go tool mage` agora monta a biblioteca sem esse arquivo, e um teste falha se código de rede voltar.
+
 ### PDFs (#108)
 
 - **`sources.pdfs`** (desligado por padrão; o `cade init` pergunta) lê o texto de cada página dos PDFs de `sources.directories`, e o `ask` acha um deles por uma frase e o cita: "relatorio.pdf, p. 12". O `ask --json` ganha `page`.
