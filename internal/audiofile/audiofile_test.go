@@ -16,7 +16,7 @@ import (
 const (
 	testToneHz = 440
 	// compressedTones is how many files testdata/generate.sh writes.
-	compressedTones = 3
+	compressedTones = 5
 )
 
 func readAll(t *testing.T, raw []byte) []float32 {
