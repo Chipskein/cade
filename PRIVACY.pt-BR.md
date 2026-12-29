@@ -12,7 +12,7 @@ O cade lê seus commits, histórico do navegador, arquivos e mensagens do Teams,
 
 - **Nada sai da máquina durante o uso.** O binário não tem código de rede: `net` e `net/http` do Go não entram no build (no Windows, uma biblioteca do sistema traz o tipo de endereço do `net`, sem as funções que conectam, escutam ou resolvem nomes), e o llama.cpp é compilado sem o downloader. Não há telemetria.
 - **O daemon é opt-in e local:** o `cade daemon` empresta os modelos carregados ao `cade ask` por um socket que só o seu usuário abre (um named pipe no Windows), fora do alcance de outras máquinas. Ele esvazia a memória do modelo depois de cada pergunta, mas pedaços do texto podem continuar na memória do processo até ele encerrar. Ele nunca grava esse texto em disco e nunca abre o banco.
-- **A rede só é usada no build:** `go tool mage llama` clona o llama.cpp do GitHub e `go tool mage models` baixa os dois modelos e o projetor de visão do modelo de geração do Hugging Face.
+- **A rede só é usada no build:** `go tool mage llama` clona o llama.cpp do GitHub e `go tool mage models` baixa os dois modelos e o projetor de visão do modelo de geração do Hugging Face, e `go tool mage speechModels`, o modelo de fala.
 - **`cade init` e `cade doctor` olham nomes, não conteúdo:** o init lista as pastas de perfil e confere quais têm `History`, `places.sqlite` ou IndexedDB do Teams, e procura `.git` sob o diretório que você indicar; o doctor lê os primeiros bytes dos modelos e dos históricos (as assinaturas `GGUF` e `SQLite format 3`) e abre o banco só para leitura.
 - **Tudo fica num arquivo SQLite**, legível só pelo seu usuário (permissão `600`, pasta `700`).
 - **O banco não é cifrado, a menos que você rode `cade encrypt`.** Sem isso, quem estiver logado como você, ou tiver o seu disco, consegue lê-lo. Use criptografia de disco de qualquer jeito ([Criptografia](#criptografia)).
@@ -73,7 +73,7 @@ Contra o que cada camada protege:
 |---|---|---|
 | **git** | mensagem do commit, nomes dos arquivos alterados, caminho do repositório, hash, nome e e-mail do autor, data; com `ingest.names_from_email` ligado, o nome que o e-mail do autor escreve | diffs, conteúdo dos arquivos |
 | **navegador** | toda visita: URL sem parâmetros de credencial, título da página, data | conteúdo das páginas, cookies, senhas, formulários; janelas anônimas não entram no histórico |
-| **arquivos** | caminho, tamanho, data de modificação e (para texto UTF-8 até `max_file_bytes`) o texto, exceto nomes de arquivos de credenciais ignorados; com `sources.images` ligado, uma descrição de cada imagem png, jpeg e webp escrita pelo modelo local (o que ela mostra e o texto visível nela), com o SHA-256 da imagem, o tamanho em pixels e o modelo e a versão do prompt; com `sources.pdfs` ligado, o texto de cada página de um PDF, e com `sources.images` também, a descrição das páginas escaneadas | conteúdo de binários, pixels das imagens; pastas ignoradas e globs de arquivos de credenciais |
+| **arquivos** | caminho, tamanho, data de modificação e (para texto UTF-8 até `max_file_bytes`) o texto, exceto nomes de arquivos de credenciais ignorados; com `sources.images` ligado, uma descrição de cada imagem png, jpeg e webp escrita pelo modelo local (o que ela mostra e o texto visível nela), com o SHA-256 da imagem, o tamanho em pixels e o modelo e a versão do prompt; com `sources.pdfs` ligado, o texto de cada página de um PDF, e com `sources.images` também, a descrição das páginas escaneadas; com `sources.audio` ligado, o que é dito em cada áudio, escrito pelo modelo de fala local, com o SHA-256 do áudio, a duração, o início de cada trecho e o modelo que o escreveu | conteúdo de binários, pixels das imagens, som; pastas ignoradas e globs de arquivos de credenciais |
 | **teams** | mensagens de chat, canal e chat de reunião: texto (também guardado sozinho, para remontar o conteúdo), nome e id do remetente, id e título da conversa, se foi você que enviou, versão de edição, o endereço de cada imagem mostrada; com `sources.images` ligado, uma descrição de cada imagem que o navegador ainda tem em cache, como nas imagens | agenda, histórico de chamadas, notificações, arquivos, as próprias imagens; mensagens apagadas antes da ingestão |
 | **aplicativos por schema** (ex.: `whatsapp`) | o que o schema mapeia: ids da mensagem e da conversa, nome da conversa, id e nome do remetente, hora, se foi você que enviou, o texto quando o aplicativo o guarda legível, o nome e a revisão do schema | qualquer outra coisa do IndexedDB do aplicativo; no WhatsApp Web, o texto (cifrado pelo aplicativo, nunca decifrado) e as mídias |
 | **whatsapp-backup** | todas as mensagens do `msgstore.db` do Android que você decifrou: texto ou legenda, nome do arquivo anexo, ids da mensagem e da conversa, nome do grupo, id do remetente (e o nome, quando o WhatsApp Web já o tinha), hora, se foi você que enviou | arquivos de mídia, contatos (`wa.db`), avisos do sistema, chamadas, mensagens apagadas, reações; a chave de decifragem |
@@ -99,6 +99,18 @@ Desligado por padrão; o `cade init` pergunta, e `sources.pdfs` liga.
 - **Valem os mesmos filtros e máscaras:** pastas e globs ignorados, e a máscara de segredos no texto extraído. Um PDF que não dá para ler fica só com o nome.
 - **O texto de um PDF é de outra pessoa,** como uma mensagem: um que dá ordens ao assistente é marcado como não confiável no `ask`.
 - **Apagar:** o `cade forget` remove o texto extraído, as descrições das páginas escaneadas e os vetores de ambos, a menos que outro arquivo ainda tenha a mesma página. Desligar `sources.pdfs` para a leitura nova e não apaga nada.
+
+## Áudios
+
+Desligado por padrão; o `cade init` pergunta, e `sources.audio` liga.
+
+- **O que é transcrito:** a fala dos arquivos wav, mp3, flac, ogg, opus e m4a de `sources.directories`, e mais nada: nenhuma mensagem de voz do Teams ou do WhatsApp, nenhum som de vídeo, nenhum microfone. Tudo roda no processo do `cade`.
+- **Onde fica:** as palavras vão para o banco, no texto do evento do arquivo e como representação do áudio. O som é lido, decodificado na memória e descartado; nenhuma cópia ou arquivo temporário é gravado.
+- **Uma gravação guarda o que outras pessoas disseram,** e elas podem não saber que foi transcrito. Antes de ligar isso para reuniões, confira as regras da sua organização, como no [Teams](#teams).
+- **O cade não diz quem falou.** Ele não guarda impressão de voz nem separa as vozes; um nome só aparece se alguém o disser.
+- **A transcrição pode errar.** O modelo erra sobretudo nomes. Ouça no instante citado antes de confiar numa frase.
+- **Valem os mesmos filtros e máscaras:** pastas e globs ignorados, e a máscara de segredos na transcrição. Uma senha dita em voz alta não está num formato que as máscaras reconhecem, e fica guardada.
+- **Apagar:** o `cade forget` remove a transcrição e os vetores dela, a menos que uma cópia do mesmo áudio continue guardada. Desligar `sources.audio` para as transcrições novas e não apaga nada.
 
 ## Teams
 
@@ -128,9 +140,10 @@ Desligado por padrão; o `cade init` pergunta, e `sources.pdfs` liga.
 
 ## O que o modelo local vê
 
-Os dois modelos rodam dentro do processo, pelo llama.cpp.
+Os modelos rodam dentro do processo, pelo llama.cpp.
 
 - **Modelo de visão** (só com `sources.images` ligado, no `ingest` e no `reindex --captions`): cada imagem nova das pastas configuradas e, com `sources.pdfs` ligado, cada página escaneada nova de um PDF, reduzida para o lado maior ter no máximo 1.024 px, com instruções fixas para descrevê-la e copiar o texto visível. Ele não vê mais nada, e é liberado antes de o modelo de embedding carregar.
+- **Modelo de fala** (só com `sources.audio` ligado, no `ingest` e no `reindex --transcripts`): o som de cada áudio novo das pastas configuradas, em trechos de até 30 segundos. Ele não vê mais nada, e é liberado antes de o modelo de embedding carregar.
 - **Modelo de embedding:** o texto inteiro de cada evento, em pedaços de até 1.200 caracteres, na ingestão (texto idêntico é embutido uma vez), e o texto de busca de cada pergunta.
 - **Interpretação da pergunta:** só a sua pergunta, com instruções e exemplos fixos. Perguntas lidas por regras (período, fonte e palavras genéricas) nem chegam ao modelo.
 - **Estado do prompt salvo:** `~/.cache/cade/prompt-state/` guarda um arquivo (~55 MB, só o dono lê) com o estado do modelo depois das instruções e exemplos fixos. Não contém pergunta nenhuma nem nada do banco.
@@ -162,7 +175,7 @@ Os dois modelos rodam dentro do processo, pelo llama.cpp.
 - As relações (`relationships`) dizem que o autor de um commit alterou cada arquivo dele: duas entidades e o evento que afirma a relação, nada mais. O `forget` do evento, ou de uma das entidades, apaga a relação.
 - Texto substituído, como o de uma mensagem editada ou de uma versão antiga de um arquivo, também é zerado (`secure_delete` do SQLite). Só a versão atual de cada arquivo fica guardada; `file_modifications` guarda a data e o tamanho de cada versão anterior, sem o texto, e o `forget file` a apaga.
 - Um arquivo apagado da pasta sai das respostas, mas continua no banco (e na timeline) até `cade forget file`. Para uma imagem, isso inclui a descrição, que uma cópia da mesma imagem encontrada depois reaproveita.
-- A descrição e o texto visível de uma imagem ficam uma vez por imagem (pelo SHA-256), como representações da imagem (`representations`), e no texto de cada evento que a contém, para a busca: um arquivo de imagem, uma mensagem do Teams com a imagem ou uma foto do WhatsApp ligada ao arquivo de mesmo nome. O `forget` da última cópia da imagem os apaga; enquanto outra cópia, ou uma mensagem que mostra a imagem, estiver guardada, ela os mantém. O `cade reindex --captions` substitui as descrições no lugar, zerando o texto antigo. O vetor de uma representação (`representation_vectors`) sai junto com ela; nada grava um vetor ainda.
+- A descrição e o texto visível de uma imagem ficam uma vez por imagem (pelo SHA-256), como representações da imagem (`representations`), e no texto de cada evento que a contém, para a busca: um arquivo de imagem, uma mensagem do Teams com a imagem ou uma foto do WhatsApp ligada ao arquivo de mesmo nome. O `forget` da última cópia da imagem os apaga; enquanto outra cópia, ou uma mensagem que mostra a imagem, estiver guardada, ela os mantém. O `cade reindex --captions` substitui as descrições no lugar, zerando o texto antigo. O vetor de uma representação (`representation_vectors`) sai junto com ela; nada grava um vetor ainda. A transcrição de um áudio é guardada e apagada do mesmo jeito, e o `cade reindex --transcripts` a substitui.
 - O `forget` não apaga as cópias de migração e de rekey (`cade.db.before-v*`, `cade.db.before-rekey-*`), que ainda guardam o que ele apagou: ele termina listando-as, com data e tamanho, e o `cade forget --backups` as apaga depois de perguntar (ou com `--yes`), nunca o banco. O `cade doctor` também as mostra.
 - Cópias feitas fora do cade não são afetadas: backups, snapshots, ou saídas de `cade ask --json` que você salvou.
 - `forget --uid` e `forget --match` confirmado removem o evento, pedaços, embeddings, índices de palavras e pessoas e histórico do arquivo; só o UID e a data da remoção ficam para impedir a reingestão. `forget <fonte>` limpa essa lista de UIDs esquecidos. A retenção vem desligada; configure `ingest.retention.max_age_days` por fonte para ativá-la.
@@ -172,7 +185,7 @@ Os dois modelos rodam dentro do processo, pelo llama.cpp.
 O cade não escolhe uma lei por você. Esta seção compara o que ele faz com os direitos e deveres que a LGPD e o GDPR europeu têm em comum, e lista o que falta. Não é aconselhamento jurídico.
 
 - **Quem trata os dados é você, na sua máquina.** Nada chega ao projeto nem a mais ninguém. As duas leis deixam de fora o tratamento feito por uma pessoa para fins exclusivamente particulares (LGPD art. 4º, I; GDPR art. 2(2)(c)); mensagens de trabalho não são exclusivamente particulares, então as regras da sua organização valem para elas (veja [Teams](#teams)).
-- **Há dados de outras pessoas:** remetentes de mensagens, autores de commits, nomes em títulos de páginas e conversas, pessoas nos seus arquivos e imagens.
+- **Há dados de outras pessoas:** remetentes de mensagens, autores de commits, nomes em títulos de páginas e conversas, pessoas nos seus arquivos e imagens, e o que elas dizem nas suas gravações.
 
 ### Dados pessoais por fonte
 
@@ -180,7 +193,7 @@ O cade não escolhe uma lei por você. Esta seção compara o que ele faz com os
 |---|---|---|---|
 | **git** | nome, e-mail, mensagens de commit | nomes, e-mails e mensagens de outros autores (o `timeline` só os mostra com `--all-authors`) | raramente |
 | **browser** | cada página visitada, o título e a hora | nomes em títulos de página (perfis, conversas) | sim: saúde, religião ou política podem ser deduzidas dos sites visitados |
-| **files** | o texto dos seus arquivos e PDFs e a descrição das suas imagens | o que os arquivos, PDFs e imagens tiverem: nomes, documentos, fotos de pessoas | sim |
+| **files** | o texto dos seus arquivos e PDFs, a descrição das suas imagens e o que você diz nos seus áudios | o que os arquivos, PDFs, imagens e áudios tiverem: nomes, documentos, fotos de pessoas, o que elas disseram | sim |
 | **teams**, **apps por schema** e **whatsapp-backup** | suas mensagens | mensagens, nomes e ids de outras pessoas | sim, o que as pessoas escreverem |
 | **índice de pessoas** (`event_people`) | seu nome | nomes de remetentes, autores e pessoas citadas depois de "@" | não |
 | **entidades** (`entities`) | seu nome, os caminhos dos seus arquivos | os mesmos nomes do índice de pessoas, sem os títulos de conversa; com `ingest.names_from_email` ligado, os nomes que os e-mails dos autores de commits escrevem | não |
@@ -190,16 +203,16 @@ O cade não escolhe uma lei por você. Esta seção compara o que ele faz com os
 | Requisito | Como o cade atende hoje | Lacuna |
 |---|---|---|
 | Transparência | esta página; o `cade init` pergunta antes de cada fonte | — |
-| Minimização | Teams, imagens, `sources.storage_origins` e `sources.request_cache_urls` vêm desligados ou vazios; mascaramento de segredos; parâmetros de credencial tirados das URLs; padrões de arquivos ignorados; cookies e sessionStorage nunca são lidos ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
+| Minimização | Teams, imagens, PDFs, áudios, `sources.storage_origins` e `sources.request_cache_urls` vêm desligados ou vazios; mascaramento de segredos; parâmetros de credencial tirados das URLs; padrões de arquivos ignorados; cookies e sessionStorage nunca são lidos ([#76](https://github.com/Chipskein/cade/issues/76)) | — |
 | Finalidade | só busca local: sem rede em tempo de execução, sem telemetria, e o modelo não tem ferramentas | — |
 | Limite de guarda | `ingest.retention.max_age_days` por fonte | desligado por padrão, por escolha: o histórico é o objetivo |
-| Acesso e portabilidade | `ask`, `timeline`, `tasks` e as listagens mostram os dados; `cade export` escreve tudo em JSON Lines, um evento por linha com os derivados (pessoas, entidades, relações, descrições), sem vetores | — |
+| Acesso e portabilidade | `ask`, `timeline`, `tasks` e as listagens mostram os dados; `cade export` escreve tudo em JSON Lines, um evento por linha com os derivados (pessoas, entidades, relações, descrições, transcrições), sem vetores | — |
 | Correção | uma mensagem ou arquivo editado substitui o texto guardado na próxima ingestão | o cade nunca edita o texto: corrija a fonte e ingira de novo |
 | Eliminação | `forget` por fonte, UID, texto e período, com `secure_delete`, compactação e o WAL esvaziado; `forget --person NOME` apaga tudo sobre uma pessoa (o que ela mandou ou escreveu, as mensagens que a @mencionam, os chats só com ela) depois de listar, e `export --person NOME` entrega isso a ela antes | as cópias de migração e de rekey guardam o que foi esquecido até o `cade forget --backups`; o `forget` e o `doctor` as listam, mas nada as apaga sozinho |
 | Exclusão na origem | uma edição substitui o texto | uma mensagem apagada no app fica até o `forget`; um cache expirado não tem como avisar o cade de que ela foi apagada |
 | Segurança | arquivos só do dono, sem rede, cópias temporárias removidas, criptografia do banco opt-in (`cade encrypt`) | o banco só é cifrado se você ligar; exportações, a saída do `ask --json` e as cópias temporárias continuam em texto puro ([Criptografia](#criptografia)) |
 | Dados sensíveis (LGPD art. 11, GDPR art. 9) | guardados como qualquer texto; nunca detectados, rotulados ou deduzidos | regras abaixo |
-| Dados biométricos | nenhum: a descrição de uma imagem diz o que ela mostra, não quem está nela | regras abaixo, antes da [#23](https://github.com/Chipskein/cade/issues/23) |
+| Dados biométricos | nenhum: a descrição de uma imagem diz o que ela mostra, não quem está nela, e uma transcrição diz o que foi dito, não de quem é a voz | regras abaixo, antes da [#23](https://github.com/Chipskein/cade/issues/23) |
 
 ### Regras para dados sensíveis e biométricos
 
