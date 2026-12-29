@@ -8,10 +8,20 @@ import (
 	"testing"
 )
 
-// networkPackages must stay out of the binary: PRIVACY promises it has no
-// network code (CA10). net/url and net/netip only parse text.
+// networkPackages are what opens connections: PRIVACY promises that only
+// `cade sync lan` does (#124). net/url and net/netip only parse text.
 // The test lives here so the test cache is dropped when what cade imports changes.
 var networkPackages = []string{"net", "net/http", "crypto/tls"}
+
+// networkImporters is the closed list of who may import each. net/http has
+// none: nothing in cade speaks to a web server.
+var networkImporters = map[string][]string{
+	"net":        {typeOnlyImporter, lanImporter, "crypto/tls", "crypto/x509"},
+	"crypto/tls": {lanImporter},
+}
+
+// lanImporter connects two paired computers on the local network.
+const lanImporter = "github.com/chipskein/cade/internal/lanlink"
 
 // typeOnlyImporter needs net just for the net.IP type of one method. The linker
 // drops every function that dials, listens or resolves names.
@@ -21,7 +31,7 @@ const typeOnlyImporter = "golang.org/x/sys/windows"
 // system, and Linux alone missed the one Windows links.
 var supportedSystems = []string{"linux", "darwin", "freebsd", "windows"}
 
-func TestBinaryHasNoNetworkCode(t *testing.T) {
+func TestOnlyTheLocalLinkHasNetworkCode(t *testing.T) {
 	for _, system := range supportedSystems {
 		t.Run(system, func(t *testing.T) {
 			for _, line := range linkedImports(t, system) {
@@ -34,12 +44,17 @@ func TestBinaryHasNoNetworkCode(t *testing.T) {
 	}
 }
 
-func TestNetworkImportAllowsOnlyTheTypeOnlyImporter(t *testing.T) {
+func TestNetworkImportAllowsOnlyTheClosedList(t *testing.T) {
 	cases := []struct {
 		importer, imported, want string
 	}{
 		{typeOnlyImporter, "net", ""},
 		{typeOnlyImporter, "net/http", "net/http"},
+		{typeOnlyImporter, "crypto/tls", "crypto/tls"},
+		{lanImporter, "net", ""},
+		{lanImporter, "crypto/tls", ""},
+		{lanImporter, "net/http", "net/http"},
+		{"net/rpc", "net", "net"},
 		{"example.com/client", "net", "net"},
 		{"example.com/parser", "net/url", ""},
 	}
@@ -67,8 +82,7 @@ func linkedImports(t *testing.T, system string) []string {
 // networkImport returns the network package importer brings in, or "".
 func networkImport(importer string, imports []string) string {
 	for _, name := range imports {
-		allowed := importer == typeOnlyImporter && name == "net"
-		if slices.Contains(networkPackages, name) && !allowed {
+		if slices.Contains(networkPackages, name) && !slices.Contains(networkImporters[name], importer) {
 			return name
 		}
 	}
