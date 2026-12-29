@@ -52,10 +52,10 @@ type Hello struct {
 	Format   int    `json:"format"`
 	Computer string `json:"computer"`
 	Name     string `json:"name"`
+	// For is the id of the computer a package is made for, if one was chosen.
+	For string `json:"for,omitempty"`
 	// EmbeddingModel made the vectors; those of another model are useless.
 	EmbeddingModel string `json:"embedding_model"`
-	// Last is the last position of each stream the sender offers.
-	Last []Position `json:"last,omitempty"`
 }
 
 // Position is a place in one of a computer's streams of changes. From is where

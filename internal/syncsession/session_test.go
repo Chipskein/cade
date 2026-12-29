@@ -42,17 +42,19 @@ func sideOf(t *testing.T, name string, store *sqlitestore.Store) Side {
 		Redact: true, Now: func() time.Time { return noon }}
 }
 
+func openedStore(s Side) *sqlitestore.Store { return s.Store.(*sqlitestore.Store) }
+
 func (s Side) keep(t *testing.T, uids ...string) {
 	t.Helper()
 	for _, uid := range uids {
-		_, err := s.Store.(*sqlitestore.Store).SaveEvent(ctx, event.Event{UID: uid, Source: event.SourceGit, Timestamp: noon, Content: "commit " + uid, Metadata: event.Metadata{}}, nil)
+		_, err := openedStore(s).SaveEvent(ctx, event.Event{UID: uid, Source: event.SourceGit, Timestamp: noon, Content: "commit " + uid, Metadata: event.Metadata{}}, nil)
 		testcheck.NoError(t, err)
 	}
 }
 
 func (s Side) count(t *testing.T) int {
 	t.Helper()
-	events, err := s.Store.(*sqlitestore.Store).EventsBetween(ctx, noon, noon.Add(time.Hour))
+	events, err := openedStore(s).EventsBetween(ctx, noon, noon.Add(time.Hour))
 	testcheck.NoError(t, err)
 	return len(events)
 }

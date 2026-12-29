@@ -204,9 +204,26 @@ type ComputerIndex interface {
 	ForgottenOnlyHere(ctx context.Context) (int, error)
 }
 
+// SyncSecret names a key the database keeps for syncing. It is as private as
+// the events next to it, which are what it protects on the way.
+type SyncSecret string
+
+const (
+	// PackageKey encrypts the packages; the user takes it to each computer.
+	PackageKey SyncSecret = "sync_package_key"
+)
+
+// SyncSecrets keeps the keys of syncing.
+type SyncSecrets interface {
+	// SyncSecret is nil when there is none yet.
+	SyncSecret(ctx context.Context, name SyncSecret) ([]byte, error)
+	SetSyncSecret(ctx context.Context, name SyncSecret, secret []byte) error
+}
+
 // SyncStore is what a sync needs of the database.
 type SyncStore interface {
 	ChangeReader
 	ChangeWriter
 	ComputerIndex
+	SyncSecrets
 }

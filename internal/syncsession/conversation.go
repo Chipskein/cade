@@ -58,7 +58,7 @@ func (c *conversation) hear(kind syncdata.Kind) (syncdata.Message, error) {
 
 func (c *conversation) sayHello() error {
 	return c.say(syncdata.Message{Kind: syncdata.KindHello, Hello: &syncdata.Hello{Format: syncdata.FormatVersion,
-		Computer: c.Self.ID, Name: c.Self.Name, EmbeddingModel: c.EmbeddingModel}})
+		Computer: c.Self.ID, Name: c.Self.Name, For: c.result.With.ID, EmbeddingModel: c.EmbeddingModel}})
 }
 
 func (c *conversation) hearHello() error {
