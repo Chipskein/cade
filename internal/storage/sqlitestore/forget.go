@@ -195,7 +195,9 @@ func releaseForgotten(ctx context.Context, tx *sql.Tx, source event.Source) erro
 	if _, err := tx.ExecContext(ctx, `DELETE FROM forgotten_events WHERE uid NOT IN (SELECT uid FROM forget_changes)`); err != nil {
 		return fmt.Errorf("release the events forgotten only here: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE sync_cursors SET seq = ? WHERE stream = ? AND direction = ?`, storage.EverythingAgain, string(source), cursorReceived); err != nil {
+	// A computer that never sent any of the source has no position yet: what
+	// it holds came from here.
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO sync_cursors (computer, stream, direction, seq) SELECT id, ?, ?, ? FROM sync_computers`, string(source), cursorReceived, storage.EverythingAgain); err != nil {
 		return fmt.Errorf("ask for the %s events again: %w", source, err)
 	}
 	return nil

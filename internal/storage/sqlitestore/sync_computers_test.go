@@ -54,3 +54,17 @@ func TestRenumberedChangesAreAllNewToTheOther(t *testing.T) {
 		t.Fatalf("expected everything asked for again and forgets after 5, got %v and %d (err %v)", received, last, err)
 	}
 }
+
+// The other computer got every event of the source from here and sent none, so
+// there is no position to go back from.
+func TestADeletedSourceIsAskedForAgainWhereItWasSent(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	mustSave(t, store, sampleEvent("a", event.SourceGit, 0), nil)
+	testcheck.NoError(t, store.RecordSync(ctx, notebook, baseTime))
+	_, err := store.DeleteSource(ctx, event.SourceGit)
+	testcheck.NoError(t, err)
+	if received, err := store.Received(ctx, notebook.ID); err != nil || received["git"] != storage.EverythingAgain {
+		t.Fatalf("expected everything asked for again, got %v (err %v)", received, err)
+	}
+}
