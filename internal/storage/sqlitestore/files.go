@@ -61,7 +61,7 @@ func (s *Store) FileModificationsBetween(ctx context.Context, from, to time.Time
 	return modifications, rows.Err()
 }
 
-// MarkMissingFiles sets removed_at on the file events under root that were
+// MarkMissingFiles sets removed_at on this computer's file events under root that were
 // not in present (the paths just collected), and clears it on those that
 // came back. Returns how many were newly marked removed.
 func (s *Store) MarkMissingFiles(ctx context.Context, root string, present map[string]bool, at time.Time) (int, error) {
@@ -114,9 +114,16 @@ func underFolderCondition(alias, folder string) sqlCondition {
 	return condition
 }
 
+// onThisComputer keeps the files this computer can open: what another one has
+// is neither missing from here nor readable by a model (#124).
+var onThisComputer = `coalesce(` + eventMetadataField(event.ComputerKey) + `, '') = ''`
+
+// inItsFolder keeps the files of this computer still in their folder.
+var inItsFolder = onThisComputer + ` AND coalesce(` + eventMetadataField(event.RemovedAtKey) + `, '') = ''`
+
 func (s *Store) filesUnder(ctx context.Context, root string) ([]storedFile, error) {
 	under := underFolderCondition("events", root)
-	rows, err := s.db.QueryContext(ctx, `SELECT id, metadata FROM events WHERE `+under.String(), under.args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, metadata FROM events WHERE `+under.String()+` AND `+onThisComputer, under.args...)
 	if err != nil {
 		return nil, fmt.Errorf("list files under %q: %w", root, err)
 	}

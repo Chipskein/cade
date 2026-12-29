@@ -75,7 +75,7 @@ func (s *Store) withTranscript(ctx context.Context, audio event.Audio) (event.Au
 // folder whose transcript another model or revision wrote.
 func (s *Store) OutdatedAudios(ctx context.Context, model string, revision int) ([]event.Event, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+eventColumns+transcribedAudios+eventMetadataField(event.AudioStatusKey)+` = ?
-		AND coalesce(`+eventMetadataField(event.RemovedAtKey)+`, '') = '' AND (representations.model IS NOT ? OR representations.revision IS NOT ?)
+		AND `+inItsFolder+` AND (representations.model IS NOT ? OR representations.revision IS NOT ?)
 		ORDER BY events.occurred_at, events.id`, transcribedAudioArguments(string(event.AudioTranscribed), model, revision)...)
 	if err != nil {
 		return nil, fmt.Errorf("find transcripts not by %s at revision %d: %w", model, revision, err)

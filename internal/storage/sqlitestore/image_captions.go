@@ -49,7 +49,7 @@ func (s *Store) OutdatedImages(ctx context.Context, model string, promptVersion 
 	rows, err := s.db.QueryContext(ctx, `SELECT `+eventColumns+` FROM events
 		JOIN event_entities ON event_entities.event_id = events.id AND event_entities.role = ?
 		JOIN representations ON representations.entity_id = event_entities.entity_id AND representations.kind = ?
-		WHERE events.source = ? AND `+eventMetadataField(event.CaptionStatusKey)+` = ? AND coalesce(`+eventMetadataField(event.RemovedAtKey)+`, '') = ''
+		WHERE events.source = ? AND `+eventMetadataField(event.CaptionStatusKey)+` = ? AND `+inItsFolder+`
 		AND (representations.model IS NOT ? OR representations.revision IS NOT ?)
 		ORDER BY events.occurred_at, events.id`,
 		string(entity.RoleShows), string(representation.KindDescription), string(event.SourceFile), string(event.CaptionDescribed), model, promptVersion)

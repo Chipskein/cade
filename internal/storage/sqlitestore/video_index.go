@@ -50,7 +50,7 @@ func (s *Store) WatchedVideo(ctx context.Context, sha256 string) (storage.Watche
 // picture described by another model or prompt version.
 func (s *Store) OutdatedVideos(ctx context.Context, model string, promptVersion int) ([]event.Event, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+eventColumns+` FROM events
-		WHERE events.source = ? AND coalesce(`+eventMetadataField(event.RemovedAtKey)+`, '') = '' AND events.id IN (
+		WHERE events.source = ? AND `+inItsFolder+` AND events.id IN (
 			SELECT event_entities.event_id FROM event_entities
 			JOIN representations ON representations.entity_id = event_entities.entity_id AND representations.kind = ?
 			WHERE event_entities.role = ? AND (representations.model IS NOT ? OR representations.revision IS NOT ?))
