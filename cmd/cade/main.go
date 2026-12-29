@@ -37,6 +37,7 @@ import (
 	"github.com/chipskein/cade/internal/privatefile"
 	"github.com/chipskein/cade/internal/procctl"
 	"github.com/chipskein/cade/internal/rootfs"
+	"github.com/chipskein/cade/internal/sshlink"
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/storage/sqlitestore"
 	"github.com/chipskein/cade/internal/transcription"
@@ -92,6 +93,7 @@ func productionToolkit() cli.Toolkit {
 		Now:                time.Now,
 		IngestRuns:         ingestRunTools(),
 		Daemon:             daemonTools(),
+		Sync:               cli.SyncTools{SSH: sshlink.ExecStarter{Stderr: os.Stderr}, Hostname: os.Hostname},
 	}
 }
 

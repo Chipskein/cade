@@ -66,6 +66,11 @@ Comandos:
   export [--source F] [--from D --to D] tudo o que o cade guarda, em JSON Lines
                                         (um evento por linha, com os derivados);
                                         --person NOME: só o que é sobre ela
+  sync ssh DESTINO                      junta o que este computador e outro seu guardam, nos
+                                        dois sentidos, pelo ssh; envia as fontes de
+                                        sync.sources; --remote-command CMD se o cade não
+                                        está no PATH de lá; --full pede tudo de novo
+  sync answer                           o lado que responde, chamado pelo ssh
   faces                                 quantos rostos foram achados nas fotos e quantos
                                         têm nome (com sources.faces ligado)
   faces show FOTO                       os rostos de uma foto, numerados da esquerda
@@ -165,6 +170,11 @@ Commands:
   export [--source S] [--from D --to D] everything cade keeps, as JSON Lines
                                         (one event per line, with what was derived);
                                         --person NAME: only what is about them
+  sync ssh DESTINATION                  joins what this computer and another of yours keep,
+                                        both ways, through ssh; sends the sources of
+                                        sync.sources; --remote-command CMD if cade is not
+                                        in the PATH there; --full asks for everything again
+  sync answer                           the side that answers, called by ssh
   faces                                 how many faces were found in the photos and how
                                         many have a name (with sources.faces on)
   faces show PHOTO                      the faces of a photo, numbered from the left
