@@ -126,6 +126,20 @@ go tool mage check  # o que a CI roda: fmtCheck, vet, lint e test
 | `clean` | remove `bin/`, `dist/`, `coverage.out` e os builds do llama.cpp |
 | `print NOME` | imprime um valor fixado para chaves de cache da CI (`LLAMA_TAG`, `LLAMA_CMAKE_FLAGS`, …) |
 
+## Testar o `cade sync` sem um segundo computador
+
+Dois bancos com `HOME`s separados se comportam como dois computadores, e nenhum toca no seu:
+
+```sh
+export A=$(mktemp -d) B=$(mktemp -d)   # depois grave um config.json no .config/cade de cada um, com sync.sources e um computer_name
+HOME=$A cade sync key                  # mostra a chave dos pacotes
+HOME=$B cade sync key --enter
+HOME=$A cade sync pack $A/mudancas.cade && HOME=$B cade sync unpack $A/mudancas.cade
+HOME=$A cade sync lan pair             # atende também em 127.0.0.1; pareie a partir do B em outro terminal
+```
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` e `XDG_STATE_HOME` valem mais que o `HOME` quando definidas: tire-as antes.
+
 ## CI
 
 O `ci.yml` roda em todo push e pull request; o `eval.yml` roda as suítes com os modelos reais uma vez por semana. Medido nas execuções deles no GitHub (#110):

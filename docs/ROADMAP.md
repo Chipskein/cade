@@ -66,7 +66,7 @@ A v0.2.0 ensinou o `cade` a entender quem e o quê aparece nos eventos. A v0.3.0
 | 37 | [Busca em vídeos pelos quadros e pela fala](#fase-37--busca-em-vídeos-pelos-quadros-e-pela-fala) | [#60](https://github.com/Chipskein/cade/issues/60) | feito | médio | alto |
 | 38 | [Rostos](#fase-38--rostos) | [#23](https://github.com/Chipskein/cade/issues/23) | feito | médio | alto |
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
-| 39a | [Vários computadores](#fase-39a--vários-computadores) | [#124](https://github.com/Chipskein/cade/issues/124) | em andamento | alto | alto |
+| 39a | [Vários computadores](#fase-39a--vários-computadores) | [#124](https://github.com/Chipskein/cade/issues/124) | feito | alto | alto |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | a fazer | pré-requisito do lançamento | baixo |
 | — | [A definir](#a-definir) | — | em aberto | — | — |
 
@@ -480,6 +480,8 @@ O processo da v0.1.0 continua:
   - `cade forget <fonte>` vale só para o computador em que foi rodado; `--everywhere` apaga em todos. O forget de eventos (`--uid`, `--match`, `--person`) sempre se propaga.
   - Os rostos só vão com `sync.faces` ligado.
 - **Aceite:** os critérios da issue; nada sai do computador e nenhuma porta é aberta sem o comando; um banco existente migra sem `forget` + `ingest`; dados enviados e tempo no BENCHMARKS.
+- **Medido:** 10 mil eventos são 8,0 MB com os vetores e 4,9 s para guardar ([BENCHMARKS](BENCHMARKS.pt-BR.md#sincronizar-computadores-124)). Os vetores vão junto: recalculá-los levaria ~5 min numa CPU.
+- **Falta uma máquina real:** a troca entre dois computadores de verdade, o firewall do Windows no `cade sync lan listen`, o Keychain numa sessão SSH, e se a sincronização do próprio navegador faz a mesma visita virar dois eventos.
 
 ## Fase 40 — Empacotamento da v0.3.0
 

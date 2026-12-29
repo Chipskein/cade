@@ -1,0 +1,12 @@
+goos: linux
+goarch: amd64
+pkg: github.com/chipskein/cade/internal/syncdata
+cpu: AMD Ryzen 5 5500
+BenchmarkSync/vectors=true-12         	       1	4940856460 ns/op	         7.977 MB-sent
+BenchmarkSync/vectors=true-12         	       1	4867828128 ns/op	         7.977 MB-sent
+BenchmarkSync/vectors=true-12         	       1	4860628321 ns/op	         7.977 MB-sent
+BenchmarkSync/vectors=false-12        	       1	3090293984 ns/op	         0.6097 MB-sent
+BenchmarkSync/vectors=false-12        	       1	3011537516 ns/op	         0.6097 MB-sent
+BenchmarkSync/vectors=false-12        	       1	3029113611 ns/op	         0.6097 MB-sent
+PASS
+ok  	github.com/chipskein/cade/internal/syncdata	32.406s

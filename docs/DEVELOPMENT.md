@@ -126,6 +126,20 @@ go tool mage check  # what CI runs: fmtCheck, vet, lint and test
 | `clean` | removes `bin/`, `dist/`, `coverage.out` and the llama.cpp builds |
 | `print NAME` | prints a pinned value for CI cache keys (`LLAMA_TAG`, `LLAMA_CMAKE_FLAGS`, …) |
 
+## Trying `cade sync` without a second computer
+
+Two databases with separate `HOME`s behave as two computers, and neither touches your own:
+
+```sh
+export A=$(mktemp -d) B=$(mktemp -d)   # then write a config.json in each .config/cade, with sync.sources and a computer_name
+HOME=$A cade sync key                  # shows the package key
+HOME=$B cade sync key --enter
+HOME=$A cade sync pack $A/changes.cade && HOME=$B cade sync unpack $A/changes.cade
+HOME=$A cade sync lan pair             # answers on 127.0.0.1 too; pair from B in another terminal
+```
+
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` win over `HOME` when set: unset them first.
+
 ## CI
 
 `ci.yml` runs on every push and pull request; `eval.yml` runs the suites with the real models once a week. Measured from their runs on GitHub (#110):
