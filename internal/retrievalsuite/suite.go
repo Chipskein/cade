@@ -59,7 +59,8 @@ type Suite struct {
 // one file); it defaults to the id, and cases name groups. Image names a
 // fixture of testdata/images: its text is the real description, filled by
 // CaptionImages before the corpus is searched. PDF names a fixture of
-// testdata/pdfs, filled the same way by ReadPDFs.
+// testdata/pdfs, filled the same way by ReadPDFs, and Audio one of
+// testdata/audio, filled by FillAudios.
 type CorpusEvent struct {
 	ID       string         `json:"id"`
 	Group    string         `json:"group,omitempty"`
@@ -69,6 +70,7 @@ type CorpusEvent struct {
 	Metadata event.Metadata `json:"metadata"`
 	Image    string         `json:"image,omitempty"`
 	PDF      string         `json:"pdf,omitempty"`
+	Audio    string         `json:"audio,omitempty"`
 }
 
 func (e CorpusEvent) group() string {

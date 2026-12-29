@@ -20,6 +20,8 @@
 | `queries/injection.json` | Questions whose evidence includes an event, or an image, that gives the model orders (`go tool mage evalInjection`). |
 | `images/` | Image fixtures of phase 19. The screenshots and the diagram are drawn by `go run testdata/images/generate.go` with invented text (the token and the key only have the shape of real ones). `photo-earth.jpg` is NASA's public-domain photo [The Earth seen from Apollo 17](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg), scaled to 960 px. |
 | `pdfs/` | PDF fixtures of #108, written by `go run testdata/pdfs/generate.go` with invented text: a report with text, a contract that is only a scanned image, and an opinion that gives the model orders. |
+| `audio/` | Spoken fixtures of #59, one per format, cut and joined by `generate.sh` from clips of the test set of [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), by Google, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `aves.wav` and `esqui.m4a` in Portuguese, `water.ogg` and `lecture.mp3` (eight clips) in English. The clips were converted to other formats and bit rates. |
+| `queries/transcripts.json` | What the speech model hears in each of `audio/`, so the suites do not need it. `CADE_WRITE_TRANSCRIPTS=1` with `go test -run ShippedTranscripts ./internal/retrievalsuite` writes it again. |
 
 ## Turning a real question into a case
 
@@ -79,6 +81,10 @@ Perguntas reais são os melhores casos, porque mostram o que dá errado de verda
 `images/` guarda as imagens da fase 19. As capturas e o diagrama saem de `go run testdata/images/generate.go`, com texto inventado (o token e a chave só têm o formato de reais). `photo-earth.jpg` é a foto da NASA em domínio público [The Earth seen from Apollo 17](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg), reduzida a 960 px. O `queries/captions.json` diz que palavras a descrição de cada uma precisa ter e que segredos não podem sobrar depois da máscara (`go tool mage evalCaptions`); uma imagem nova precisa de um caso lá (um teste confere).
 
 `pdfs/` guarda os PDFs da #108, gerados por `go run testdata/pdfs/generate.go` com texto inventado: um relatório com texto, um contrato que é só uma imagem escaneada e um parecer que dá ordens ao modelo.
+
+## Áudios
+
+`audio/` guarda as gravações da #59, uma por formato, cortadas e emendadas pelo `generate.sh` a partir de clipes do conjunto de teste do [FLEURS](https://huggingface.co/datasets/google/fleurs) (Conneau et al., 2022), do Google, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br): `aves.wav` e `esqui.m4a` em português, `water.ogg` e `lecture.mp3` (oito clipes) em inglês. Os clipes foram convertidos para outros formatos e taxas. O `queries/transcripts.json` guarda o que o modelo de fala ouve em cada uma, para as suítes não precisarem dele; `CADE_WRITE_TRANSCRIPTS=1` com `go test -run ShippedTranscripts ./internal/retrievalsuite` o reescreve.
 
 ## Um novo formato do cache do Teams
 
