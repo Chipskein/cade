@@ -33,11 +33,11 @@ func TestAnUnchangedAudioIsReplacedOnlyWhenDealtWith(t *testing.T) {
 	}
 	modified := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
 	for name, test := range cases {
-		if got := replaces(audioVersion(modified, test.incoming), audioVersion(modified, test.stored)); got != test.want {
+		if got := Replaces(audioVersion(modified, test.incoming), audioVersion(modified, test.stored)); got != test.want {
 			t.Errorf("%s: replaces = %v, want %v", name, got, test.want)
 		}
 	}
-	if !replaces(audioVersion(modified.Add(time.Hour), event.AudioNone), audioVersion(modified, event.AudioTranscribed)) {
+	if !Replaces(audioVersion(modified.Add(time.Hour), event.AudioNone), audioVersion(modified, event.AudioTranscribed)) {
 		t.Error("a newer file replaces what was stored, transcribed or not")
 	}
 }

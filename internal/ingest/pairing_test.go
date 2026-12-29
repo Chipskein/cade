@@ -73,7 +73,7 @@ func TestRunKeepsBackupTextAgainstAReadingWithoutText(t *testing.T) {
 
 func TestReplacesBackupTextOnlyWithText(t *testing.T) {
 	stored := withBackupText(webMessage(), "oi")
-	if replaces(webMessage(), stored) || !replaces(withBackupText(webMessage(), "oi, editada"), stored) {
+	if Replaces(webMessage(), stored) || !Replaces(withBackupText(webMessage(), "oi, editada"), stored) {
 		t.Fatal("expected a reading without text to keep the backup's, and an edited backup text to replace it")
 	}
 }

@@ -56,11 +56,11 @@ func TestAnUnchangedVideoIsReplacedOnlyWhenMoreOfItWasRead(t *testing.T) {
 	}
 	modified := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
 	for name, test := range cases {
-		if got := replaces(videoVersion(modified, test.incoming), videoVersion(modified, test.stored)); got != test.want {
+		if got := Replaces(videoVersion(modified, test.incoming), videoVersion(modified, test.stored)); got != test.want {
 			t.Errorf("%s: replaces = %v, want %v", name, got, test.want)
 		}
 	}
-	if !replaces(videoVersion(modified.Add(time.Hour), nameOnly), videoVersion(modified, whole)) {
+	if !Replaces(videoVersion(modified.Add(time.Hour), nameOnly), videoVersion(modified, whole)) {
 		t.Error("a newer file replaces what was stored")
 	}
 }
