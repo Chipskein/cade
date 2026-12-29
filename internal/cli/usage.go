@@ -71,6 +71,9 @@ Comandos:
                                         sync.sources; --remote-command CMD se o cade não
                                         está no PATH de lá; --full pede tudo de novo
   sync answer                           o lado que responde, chamado pelo ssh
+  sync status                           seus outros computadores e a última troca
+  sync embed                            calcula os vetores que não vieram na troca
+  sync new-identity NOME                conserta um banco copiado do computador NOME
   faces                                 quantos rostos foram achados nas fotos e quantos
                                         têm nome (com sources.faces ligado)
   faces show FOTO                       os rostos de uma foto, numerados da esquerda
@@ -175,6 +178,9 @@ Commands:
                                         sync.sources; --remote-command CMD if cade is not
                                         in the PATH there; --full asks for everything again
   sync answer                           the side that answers, called by ssh
+  sync status                           your other computers and the last sync
+  sync embed                            computes the vectors a sync did not bring
+  sync new-identity NAME                repairs a database copied from the computer NAME
   faces                                 how many faces were found in the photos and how
                                         many have a name (with sources.faces on)
   faces show PHOTO                      the faces of a photo, numbered from the left

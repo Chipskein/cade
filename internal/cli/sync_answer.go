@@ -23,14 +23,23 @@ func runSyncAnswer(ctx context.Context, env commandEnv, args []string) error {
 		return fmt.Errorf(env.language.pick("cade sync answer não recebe argumentos, recebido %q", "cade sync answer takes no arguments, got %q"), args)
 	}
 	connection := standardStreams{env.toolkit.Stdin, env.stdout}
-	return env.withSync(ctx, env.openAnswering(connection), func(job syncJob) error {
+	missing := 0
+	err := env.withSync(ctx, env.openAnswering(connection), func(job syncJob) error {
 		env.warnWhatStays(ctx, job.side)
 		if err := sshlink.SayReady(connection); err != nil {
 			return err
 		}
-		_, err := job.side.Answer(ctx, connection)
-		return env.syncError(ctx, err)
+		if _, err := job.side.Answer(ctx, connection); err != nil {
+			return env.syncError(ctx, err)
+		}
+		var err error
+		missing, _, err = missingVectors(ctx, job.store)
+		return err
 	})
+	if err != nil || missing == 0 {
+		return err
+	}
+	return env.embedInBackground()
 }
 
 // openAnswering opens the database, asking the caller for its key when it

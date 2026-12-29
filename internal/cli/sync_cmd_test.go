@@ -121,7 +121,7 @@ func TestSyncSSHTakesEventsBothWays(t *testing.T) {
 	ssh := &FakeSSH{Other: notebook.fakeWorld}
 	desktop.ssh = ssh
 	code, stdout, stderr := desktop.run("sync", "ssh", "ana@notebook")
-	if code != 0 || stdout != "notebook: 1 evento recebido, 2 enviados.\n" || desktop.count(t) != 3 || notebook.count(t) != 3 {
+	if code != 0 || !strings.HasPrefix(stdout, "notebook: 1 evento recebido, 2 enviados.\n") || desktop.count(t) != 3 || notebook.count(t) != 3 {
 		t.Fatalf("expected 3 events on both, got %d %q %q / %q", code, stdout, stderr, ssh.Stderr.String())
 	}
 	if desktop.runLock.Released != 1 || notebook.runLock.Released != 1 {

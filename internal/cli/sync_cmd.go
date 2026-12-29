@@ -21,22 +21,28 @@ type SyncTools struct {
 
 // Subcommands of `cade sync`.
 const (
-	syncCommand       = "sync"
-	syncSSHCommand    = "ssh"
-	syncAnswerCommand = "answer"
+	syncCommand            = "sync"
+	syncSSHCommand         = "ssh"
+	syncAnswerCommand      = "answer"
+	syncEmbedCommand       = "embed"
+	syncStatusCommand      = "status"
+	syncNewIdentityCommand = "new-identity"
 )
 
 func runSync(ctx context.Context, env commandEnv, args []string) error {
 	commands := map[string]subcommand{
-		syncSSHCommand:    runSyncSSH,
-		syncAnswerCommand: runSyncAnswer,
+		syncSSHCommand:         runSyncSSH,
+		syncAnswerCommand:      runSyncAnswer,
+		syncEmbedCommand:       runSyncEmbed,
+		syncStatusCommand:      runSyncStatus,
+		syncNewIdentityCommand: runSyncNewIdentity,
 	}
 	if len(args) > 0 {
 		if command, found := commands[args[0]]; found {
 			return command(ctx, env, args[1:])
 		}
 	}
-	return fmt.Errorf(env.language.pick("use cade sync ssh <destino>, recebido %q; veja `cade help`", "use cade sync ssh <destination>, got %q; see `cade help`"), args)
+	return fmt.Errorf(env.language.pick("use cade sync ssh <destino>, status, embed ou new-identity, recebido %q", "use cade sync ssh <destination>, status, embed or new-identity, got %q"), args)
 }
 
 // syncJob is the open database and what a sync needs to know of it.

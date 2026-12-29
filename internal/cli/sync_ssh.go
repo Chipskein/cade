@@ -40,7 +40,10 @@ func (env commandEnv) syncThroughSSH(ctx context.Context, job syncJob, target ss
 		return env.syncError(ctx, err)
 	}
 	env.printSynced(result)
-	return env.sshError(ctx, closeErr, target)
+	if closeErr != nil {
+		return env.sshError(ctx, closeErr, target)
+	}
+	return env.embedReceived(ctx, job)
 }
 
 // askRemoteKey asks here for the key of the other computer's database: over
