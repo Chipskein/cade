@@ -14,6 +14,10 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 
 - **Corrigido:** em dezembro de 2026 o Teams web passou a guardar as mensagens num store chamado `replychains-2`, e só as poucas que ficaram em `replychains` eram lidas, então o `cade ingest teams` não achava quase nada novo. Agora os dois stores são lidos, e uma mensagem nos dois conta uma vez. As que ficaram de fora entram no próximo `ingest`, até onde o navegador ainda as guarda.
 
+### Segurança
+
+- **Corrigido:** uma resposta zstd forjada no cache HTTP de um navegador podia derrubar o `ingest` (CVE-2026-116591, no klauspost/compress, atualizado para a v1.20.2). Só afeta a v0.2.0 e a v0.2.1 com `sources.request_cache_urls` preenchido, e só por uma resposta de uma URL nomeada ali. Agora o corpo conta como não decodificado, como qualquer outro corrompido.
+
 ### Banco cifrado (#111)
 
 - **`cade encrypt`** cifra o banco com o SQLite3 Multiple Ciphers (chacha20), opt-in. A chave é aleatória e fica no cofre do sistema (`systemd-creds --user` no Linux com systemd 256+, o Keychain no macOS, a DPAPI no Windows), ou é uma frase-senha onde não há cofre (FreeBSD, Linux mais antigo). Ele mostra uma chave de recuperação para guardar fora da máquina; o `CADE_DB_RECOVERY_KEY` abre o banco onde o cofre não tem a chave. Antes da primeira ingestão, cria o banco já cifrado.
