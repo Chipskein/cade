@@ -20,8 +20,8 @@ import (
 
 // transcribeAudios plans the audios of the file jobs into plan.readings (#59),
 // after the vision model is freed and before the embedder loads. The speech
-// model loads only if one needs transcribing.
-func (env commandEnv) transcribeAudios(ctx context.Context, cfg config.Config, store storage.EventStore, plan ingestPlan) error {
+// model loads only if one needs transcribing, and serves the videos too (#60).
+func (env commandEnv) transcribeAudios(ctx context.Context, cfg config.Config, store storage.EventStore, plan ingestPlan, videos *videoStage) error {
 	roots := env.imageRoots(plan.jobs)
 	if !cfg.Sources.Audio || len(roots) == 0 {
 		return nil
@@ -35,6 +35,9 @@ func (env commandEnv) transcribeAudios(ctx context.Context, cfg config.Config, s
 	settings := audioplan.Settings{MaxBytes: cfg.Ingest.MaxAudioBytes, MaxPerRun: cfg.Ingest.MaxAudiosPerRun}
 	planner := audioplan.NewPlanner(index, listener, settings, env.logger)
 	if err := env.planAudios(ctx, planner, listener, roots, cfg); err != nil {
+		return err
+	}
+	if err := videos.transcribe(ctx, listener); err != nil {
 		return err
 	}
 	maps.Copy(plan.readings.Audios, planner.Readings())

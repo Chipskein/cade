@@ -88,6 +88,7 @@ type fakeWorld struct {
 	// transcriber backs the speech model, and transcriberOpenAtEmbedderLoad
 	// tells whether the two were ever in memory together.
 	transcriber                   *testfakes.FakeTranscriber
+	videoReader                   *testfakes.FakeVideoReader
 	transcriberLoads              int
 	transcriberOpenAtEmbedderLoad bool
 	// runState, runLock, processes and pacingClock back the ingest run
@@ -193,6 +194,7 @@ func (w *fakeWorld) toolkit() Toolkit {
 		Sources:       w.sources,
 		PDFReader:     pdffile.ExtractorReader{},
 		AudioReader:   audiofile.DecoderReader{},
+		VideoReader:   w.videoReader,
 		LoadTranscriber: func(config.AudioConfig, *slog.Logger) (transcription.ClosableTranscriber, error) {
 			w.transcriberLoads++
 			return w.transcriber, nil
@@ -276,7 +278,7 @@ func (w *fakeWorld) sources(cfg config.Config, readings ingest.FileReadings) []i
 			}
 			files, err := fs.Sub(w.files, rootfs.Name(absolute))
 			opts := filesource.OptionsFor(cfg.Sources, readings.Captions)
-			opts.PDFs, opts.Audios = readings.PDFs, readings.Audios
+			opts.PDFs, opts.Audios, opts.Videos = readings.PDFs, readings.Audios, readings.Videos
 			return filesource.NewCollector(files, absolute, opts), err
 		}
 	}

@@ -117,14 +117,27 @@ func (env commandEnv) clearStopRequest() {
 
 func (env commandEnv) executeIngest(ctx context.Context, plan ingestPlan) error {
 	readFiles := func(cfg config.Config, store storage.EventStore) error {
-		if err := env.describeImages(ctx, cfg, store, plan); err != nil {
-			return err
-		}
-		return env.transcribeAudios(ctx, cfg, store, plan)
+		return env.readFiles(ctx, cfg, store, plan)
 	}
 	return env.withIngestPipeline(ctx, readFiles, func(pipeline *ingest.Pipeline) error {
 		return runIngestJobs(ctx, env, pipeline, plan.jobs)
 	})
+}
+
+// readFiles fills plan.readings, one model at a time: vision, then speech.
+func (env commandEnv) readFiles(ctx context.Context, cfg config.Config, store storage.EventStore, plan ingestPlan) error {
+	videos, err := env.newVideoStage(cfg, store, plan)
+	if err != nil {
+		return err
+	}
+	if err := env.describeImages(ctx, cfg, store, plan, videos); err != nil {
+		return err
+	}
+	if err := env.transcribeAudios(ctx, cfg, store, plan, videos); err != nil {
+		return err
+	}
+	videos.finish()
+	return nil
 }
 
 // planIngestJobs resolves targets before any model is loaded, so a typo

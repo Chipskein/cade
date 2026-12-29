@@ -110,7 +110,7 @@ func fileCollectorFactory(sources config.SourcesConfig, readings ingest.FileRead
 			return nil, fmt.Errorf("directory %q does not exist or is not a directory", root)
 		}
 		opts := filesource.OptionsFor(sources, readings.Captions)
-		opts.PDFs, opts.Audios = readings.PDFs, readings.Audios
+		opts.PDFs, opts.Audios, opts.Videos = readings.PDFs, readings.Audios, readings.Videos
 		return filesource.NewCollector(os.DirFS(root), root, opts), nil
 	}
 }

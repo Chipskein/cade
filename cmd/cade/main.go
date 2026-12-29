@@ -38,6 +38,7 @@ import (
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/storage/sqlitestore"
 	"github.com/chipskein/cade/internal/transcription"
+	"github.com/chipskein/cade/internal/videofile"
 )
 
 func main() {
@@ -73,6 +74,7 @@ func productionToolkit() cli.Toolkit {
 		Sources:            sourceSpecs,
 		PDFReader:          pdffile.ExtractorReader{},
 		AudioReader:        audiofile.DecoderReader{},
+		VideoReader:        videofile.DecoderReader{},
 		LoadTranscriber:    loadTranscriber,
 		TeamsPictures:      teamsPictures,
 		RemoveFile:         os.Remove,

@@ -27,6 +27,7 @@ import (
 	"github.com/chipskein/cade/internal/storage"
 	"github.com/chipskein/cade/internal/timeline"
 	"github.com/chipskein/cade/internal/transcription"
+	"github.com/chipskein/cade/internal/videofile"
 	"github.com/chipskein/cade/internal/webstore"
 )
 
@@ -109,6 +110,8 @@ type Toolkit struct {
 	PDFReader pdffile.Reader
 	// AudioReader opens the audios of the file source (#59).
 	AudioReader audiofile.Reader
+	// VideoReader opens the videos of the file source (#60).
+	VideoReader videofile.Reader
 	// LoadTranscriber loads the speech model; only `ingest` with audio on and
 	// `reindex --transcripts` call it.
 	LoadTranscriber func(settings config.AudioConfig, logger *slog.Logger) (transcription.ClosableTranscriber, error)

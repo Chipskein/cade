@@ -28,8 +28,9 @@ const (
 // it plans the images of the file jobs into plan.readings, loading the vision
 // model only if one needs describing, and frees it before the embedder
 // loads, so the two never add up in memory. PDFs are read here too, so their
-// scanned pages share the model and the per-run limit (#108).
-func (env commandEnv) describeImages(ctx context.Context, cfg config.Config, store storage.EventStore, plan ingestPlan) error {
+// scanned pages share the model and the per-run limit (#108), and the pictures
+// of the videos, which only share the model (#60).
+func (env commandEnv) describeImages(ctx context.Context, cfg config.Config, store storage.EventStore, plan ingestPlan, videos *videoStage) error {
 	if !cfg.Sources.Images {
 		return env.readPDFs(ctx, cfg, store, plan.jobs, plan.readings.PDFs, nil)
 	}
@@ -48,6 +49,9 @@ func (env commandEnv) describeImages(ctx context.Context, cfg config.Config, sto
 		return err
 	}
 	if err := env.readPDFs(ctx, cfg, store, plan.jobs, plan.readings.PDFs, planner); err != nil {
+		return err
+	}
+	if err := videos.describeFrames(ctx, planner); err != nil {
 		return err
 	}
 	maps.Copy(plan.readings.Captions, planner.Captions())
