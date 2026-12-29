@@ -88,7 +88,7 @@ func (d *ImageDescriber) DescribeImage(ctx context.Context, image llm.RGBImage, 
 	}
 	sampler := C.llama_sampler_init_greedy()
 	defer C.llama_sampler_free(sampler)
-	return g.sampleReply(ctx, sampler, maxTokens, llm.GenerationProgress{})
+	return g.sampleReply(ctx, g.pickWith(sampler), maxTokens, llm.GenerationProgress{})
 }
 
 func checkRGBImage(image llm.RGBImage) error {
