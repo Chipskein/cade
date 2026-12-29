@@ -370,6 +370,9 @@ func captionCorpus(t *testing.T, corpus *Corpus) {
 	if err := corpus.FillAudios(loadShippedTranscripts(t)); err != nil {
 		t.Fatal(err)
 	}
+	if err := corpus.FillVideos(loadShippedVideos(t)); err != nil {
+		t.Fatal(err)
+	}
 	if err := captions.Save(); err != nil {
 		t.Fatal(err)
 	}

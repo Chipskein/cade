@@ -152,14 +152,19 @@ func hearFixture(t *testing.T, listener *transcription.Listener, name string) Tr
 
 func writeTranscripts(t *testing.T, transcripts Transcripts) {
 	t.Helper()
+	writeFixtureJSON(t, shippedTranscripts, transcripts)
+}
+
+func writeFixtureJSON(t *testing.T, path string, fixture any) {
+	t.Helper()
 	var encoded bytes.Buffer
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(transcripts); err != nil {
+	if err := encoder.Encode(fixture); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(shippedTranscripts, encoded.Bytes(), 0o600); err != nil {
+	if err := os.WriteFile(path, encoded.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
