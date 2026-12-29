@@ -41,13 +41,12 @@ type Video struct {
 	PartStarts []time.Duration
 }
 
-// Video metadata keys, as stored. VideoSHA256Key and VideoStatusKey are
-// exported for the store to find a copy of a video.
+// Video metadata keys, as stored. The first three are exported for the store to find a copy of a video.
 const (
 	VideoSHA256Key       = "video_sha256"
 	VideoStatusKey       = "video_status"
+	VideoFramesStatusKey = "video_frames_status"
 	keyVideoDuration     = "video_duration_ms"
-	keyVideoFramesStatus = "video_frames_status"
 	keyVideoPartStarts   = "video_part_starts_ms"
 )
 
@@ -62,7 +61,7 @@ func (v Video) Metadata() Metadata {
 	}
 	metadata := videoFrames.metadata(images)
 	metadata[VideoSHA256Key], metadata[VideoStatusKey] = v.SHA256, string(v.Status)
-	metadata[keyVideoDuration], metadata[keyVideoFramesStatus] = milliseconds(v.Duration), string(v.FramesStatus)
+	metadata[keyVideoDuration], metadata[VideoFramesStatusKey] = milliseconds(v.Duration), string(v.FramesStatus)
 	metadata[keyVideoPartStarts] = encodePartStarts(v.PartStarts)
 	return metadata
 }
@@ -72,7 +71,7 @@ func (v Video) Metadata() Metadata {
 func (e Event) Video() Video {
 	m := e.Metadata
 	video := Video{SHA256: m[VideoSHA256Key], Status: VideoStatus(m[VideoStatusKey]), Duration: parseMilliseconds(m[keyVideoDuration]),
-		FramesStatus: CaptionStatus(m[keyVideoFramesStatus]), PartStarts: parsePartStarts(m[keyVideoPartStarts])}
+		FramesStatus: CaptionStatus(m[VideoFramesStatusKey]), PartStarts: parsePartStarts(m[keyVideoPartStarts])}
 	for _, one := range videoFrames.read(m) {
 		video.Frames = append(video.Frames, VideoFrame{At: time.Duration(one.number) * time.Millisecond, Image: one.image})
 	}

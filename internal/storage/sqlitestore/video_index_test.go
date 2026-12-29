@@ -84,3 +84,14 @@ func TestOutdatedVideosAreThoseWithAFrameOfAnotherModelOrPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestAWaitingCopyDoesNotHideAVideoAlreadyRead(t *testing.T) {
+	store := openTestStore(t)
+	waiting := event.Video{SHA256: "v1", Status: event.VideoRead, FramesStatus: event.CaptionPending}
+	mustSave(t, store, videoFile("/videos/a.mp4", waiting, event.Audio{}), nil)
+	mustSave(t, store, videoFile("/videos/b.mp4", recordedVideo("v1"), spokenAudio("v1")), nil)
+	found, known, err := store.WatchedVideo(context.Background(), "v1")
+	if err != nil || !known || len(found.Video.Frames) != 2 || found.Speech.Transcript == "" {
+		t.Errorf("expected the copy that was read, got %+v (%v, %v)", found, known, err)
+	}
+}

@@ -12,13 +12,18 @@ import (
 
 var _ storage.VideoIndex = (*Store)(nil)
 
+// mostRead puts first the copy with more of the video read: another may still
+// wait for one of the models.
+var mostRead = `(coalesce(` + eventMetadataField(event.VideoFramesStatusKey) + `, '') = '` + string(event.CaptionDescribed) + `') +
+	(coalesce(` + eventMetadataField(event.AudioStatusKey) + `, '') = '` + string(event.AudioTranscribed) + `') DESC`
+
 // WatchedVideo reads the instants and hashes from the event of a copy, and the
 // texts from the representations of its pictures and its sound.
 func (s *Store) WatchedVideo(ctx context.Context, sha256 string) (storage.WatchedVideo, bool, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+eventColumns+` FROM events
 		JOIN event_entities ON event_entities.event_id = events.id AND event_entities.role = ?
 		JOIN entities ON entities.id = event_entities.entity_id AND entities.type = ? AND entities.entity_key = ?
-		WHERE events.source = ? AND `+eventMetadataField(event.VideoStatusKey)+` = ? ORDER BY events.id LIMIT 1`,
+		WHERE events.source = ? AND `+eventMetadataField(event.VideoStatusKey)+` = ? ORDER BY `+mostRead+`, events.id LIMIT 1`,
 		string(entity.RoleRecords), string(entity.TypeVideo), sha256, string(event.SourceFile), string(event.VideoRead))
 	if err != nil {
 		return storage.WatchedVideo{}, false, fmt.Errorf("find the video with hash %q: %w", sha256, err)
