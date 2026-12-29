@@ -60,3 +60,13 @@ func TestReindexFailureKeepsItPending(t *testing.T) {
 		t.Fatalf("expected an error and the rebuild still pending, got %v (pending %v)", err, store.Pending)
 	}
 }
+
+// A database that is not being rebuilt keeps the vectors it has.
+func TestEmbedMissingLeavesTheOthersAlone(t *testing.T) {
+	store, embedder := storeWithEvents(3), &testfakes.FakeEmbedder{}
+	store.Embeddings = map[string][]float32{"a": {1}}
+	done, err := newTestPipeline(store, embedder).EmbedMissing(context.Background(), store, nil)
+	if err != nil || done != 2 || store.ReindexStarted != 0 || len(embedder.Inputs) != 2 {
+		t.Fatalf("expected the 2 missing embedded, got %d (err %v, restarts %d)", done, err, store.ReindexStarted)
+	}
+}

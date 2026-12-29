@@ -193,6 +193,15 @@ type ComputerIndex interface {
 	// this one was restored from an older copy: what it lost is asked for
 	// again, and what it writes now is not taken for something already sent.
 	RenumberChanges(ctx context.Context, stream ChangeStream, after int64, from string) error
+	// ReplaceInstallationID repairs a database copied from another computer,
+	// which the user calls original: the files it holds become that
+	// computer's, and it takes an id of its own. It returns how many files.
+	// Faces found in them are dropped; the original still has them.
+	ReplaceInstallationID(ctx context.Context, original string) (int, error)
+	// ForgottenOnlyHere counts the events that stay forgotten here and that no
+	// other computer hears of: those from before the database could sync, and
+	// what ingest.retention erased.
+	ForgottenOnlyHere(ctx context.Context) (int, error)
 }
 
 // SyncStore is what a sync needs of the database.
