@@ -78,7 +78,7 @@ func (env commandEnv) storeRewritten(ctx context.Context, cfg config.Config, sto
 			return err
 		}
 	}
-	return nil
+	return store.EraseReplacedWords(ctx)
 }
 
 // rewriteLine is "3 imagens descritas de novo com M (1 pulada: …)".

@@ -121,6 +121,32 @@ func TestCompactVectorsErasesTheWordsOfAnEdit(t *testing.T) {
 	assertKeywordHits(t, store, "cancelada", 1)
 }
 
+func segmentCount(t *testing.T, store *Store, index string) int {
+	t.Helper()
+	return rowCount(t, store, `SELECT COUNT(DISTINCT segid) FROM `+index+`_idx`)
+}
+
+func TestEraseReplacedWordsErasesTheWordsOfAnEdit(t *testing.T) {
+	store, path := storeWithNotes(t)
+	editNote(t, store)
+	testcheck.NoError(t, store.EraseReplacedWords(context.Background()))
+	testcheck.NoError(t, store.Close())
+	if found := endingsOnDisk(t, path); slices.Contains(found, forgottenTextEnding) {
+		t.Fatalf("expected no replaced word on disk, found %q", found)
+	}
+}
+
+func TestEraseReplacedWordsLeavesAnIndexWithoutDeletionsAlone(t *testing.T) {
+	store, _ := storeWithNotes(t)
+	for _, index := range keywordIndexes {
+		before := segmentCount(t, store, index)
+		testcheck.NoError(t, store.EraseReplacedWords(context.Background()))
+		if after := segmentCount(t, store, index); before < 2 || after != before {
+			t.Fatalf("expected the %d segments of %s untouched, got %d", before, index, after)
+		}
+	}
+}
+
 // forgetAsBefore deletes the note as forget did until schema version 21: the
 // rows go and the file is compacted, but the indexes are never merged.
 func forgetAsBefore(t *testing.T, store *Store) {

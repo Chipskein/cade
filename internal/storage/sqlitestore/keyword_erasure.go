@@ -13,6 +13,11 @@ import (
 // once, but it refuses contentless_delete tables, and so does 'rebuild'.
 var keywordIndexes = []string{"chunks_fts", "event_identifiers_fts"}
 
+// firstTombstoneID is the lowest id of a tombstone page in an index's _data
+// table: FTS5 numbers segments up to 65,535 from bit 37 of the id, and adds
+// 65,536 to the segment for its tombstones (FTS5_TOMBSTONE_ROWID).
+const firstTombstoneID = int64(1<<16) << 37
+
 // statementRunner is satisfied by both *sql.DB and *sql.Tx.
 type statementRunner interface {
 	queryRower
@@ -45,6 +50,36 @@ func mergeKeywordIndex(ctx context.Context, runner statementRunner, index string
 		return fmt.Errorf("erase deleted words from %s: %w", index, err)
 	}
 	return nil
+}
+
+// EraseReplacedWords implements storage.EventStore. It merges only an index
+// with deleted rows: every ingestion ends here, and a merge rewrites the
+// whole index (1.6 s for 295,000 chunks).
+//
+//	err := store.EraseReplacedWords(ctx) // after UpdateEvent replaced a text
+func (s *Store) EraseReplacedWords(ctx context.Context) error {
+	for _, index := range keywordIndexes {
+		deleted, err := hasDeletedRows(ctx, s.db, index)
+		if err != nil {
+			return err
+		}
+		if !deleted {
+			continue
+		}
+		if err := mergeKeywordIndex(ctx, s.db, index); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasDeletedRows(ctx context.Context, querier queryRower, index string) (bool, error) {
+	var deleted bool
+	err := querier.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM `+index+`_data WHERE id >= ?)`, firstTombstoneID).Scan(&deleted)
+	if err != nil {
+		return false, fmt.Errorf("look for deleted rows in %s: %w", index, err)
+	}
+	return deleted, nil
 }
 
 // eraseWordsForgottenBefore (schema version 21) erases what forget, edits and
