@@ -36,7 +36,7 @@ Comandos:
                                         mais rápido (~2 GB de memória da GPU); encerra
                                         sozinho após daemon.idle_minutes sem perguntas
   daemon run                            o mesmo sem sair do terminal
-  tasks [--all] [DATA] [DATA_FIM]       tarefas trabalhadas (links de tarefa); PR aberto
+  tasks [--all] [--json] [DATA] [FIM]   tarefas trabalhadas (links de tarefa); PR aberto
                                         significa visita à criação, sem saber aprovação/merge
   reindex                               recalcula os vetores com o modelo de embedding
                                         configurado (após trocar de modelo); retomável
@@ -153,7 +153,7 @@ Commands:
                                         (~2 GB of GPU memory); ends by itself after
                                         daemon.idle_minutes without questions
   daemon run                            the same without leaving the terminal
-  tasks [--all] [DATE] [END_DATE]       tasks worked on (task links); PR opened means a
+  tasks [--all] [--json] [DATE] [END]   tasks worked on (task links); PR opened means a
                                         visit to its creation page; approval/merge unknown
   reindex                               recomputes vectors with the configured
                                         embedding model (after changing it); resumable
