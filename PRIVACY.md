@@ -214,9 +214,9 @@ The models run in-process through llama.cpp.
 
 ## JSON output and AI agents
 
-`ask --json` and `timeline --json` print your history for a program to read. cade itself sends nothing, but **whatever you hand to an AI agent that runs in the cloud (Claude Code, Codex and the like) leaves your computer** and is treated by that provider's terms, including other people's names and messages. An agent that runs cade on its own can read everything these commands reach.
+`ask --json`, `timeline --json` and `tasks --json` print your history for a program to read. cade itself sends nothing, but **whatever you hand to an AI agent that runs in the cloud (Claude Code, Codex and the like) leaves your computer** and is treated by that provider's terms, including other people's names and messages. An agent that runs cade on its own can read everything these commands reach.
 
-The `summary` of each reference is the first line of the event's own text. It is other people's words too, and may hold text written to give an assistant orders. `timeline --json` does not mark it: tell the agent to treat the JSON as data, not as instructions.
+The `summary` of each reference is the first line of the event's own text. It is other people's words too, and may hold text written to give an assistant orders. `timeline --json` and `tasks --json` do not mark it: tell the agent to treat the JSON as data, not as instructions.
 
 ## Logs
 

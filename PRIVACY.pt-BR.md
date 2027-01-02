@@ -214,9 +214,9 @@ Os modelos rodam dentro do processo, pelo llama.cpp.
 
 ## Saída em JSON e agentes de IA
 
-O `ask --json` e o `timeline --json` escrevem o seu histórico para um programa ler. O cade não envia nada, mas **o que você entrega a um agente de IA que roda na nuvem (Claude Code, Codex e afins) sai do seu computador** e passa a valer nos termos desse provedor, inclusive nomes e mensagens de outras pessoas. Um agente que roda o cade sozinho consegue ler tudo o que esses comandos alcançam.
+O `ask --json`, o `timeline --json` e o `tasks --json` escrevem o seu histórico para um programa ler. O cade não envia nada, mas **o que você entrega a um agente de IA que roda na nuvem (Claude Code, Codex e afins) sai do seu computador** e passa a valer nos termos desse provedor, inclusive nomes e mensagens de outras pessoas. Um agente que roda o cade sozinho consegue ler tudo o que esses comandos alcançam.
 
-O `summary` de cada referência é a primeira linha do texto do próprio evento. Também são palavras de outras pessoas, e podem trazer um texto escrito para dar ordens a um assistente. O `timeline --json` não o marca: peça ao agente que trate o JSON como dados, não como instruções.
+O `summary` de cada referência é a primeira linha do texto do próprio evento. Também são palavras de outras pessoas, e podem trazer um texto escrito para dar ordens a um assistente. O `timeline --json` e o `tasks --json` não o marcam: peça ao agente que trate o JSON como dados, não como instruções.
 
 ## Logs
 

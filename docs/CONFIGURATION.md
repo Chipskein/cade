@@ -373,6 +373,15 @@ cade timeline --json --around UID --window 4h
 
 An array, oldest first, of one reference per event: `uid`, `source`, `occurred_at`, `locator` (`repository@hash`, URL, path or message link) and `summary`. `--source`, `--all-authors` and `--window` work as in the text output. With `--around`, the event asked about has `"anchor": true`.
 
+### `cade tasks --json`
+
+```sh
+cade tasks --json hoje
+cade tasks --json --all 2026-09-01 2026-09-07
+```
+
+An array of tasks: `key`, `title`, `status` (`pr_aberto`, `em_andamento`), `involvement` (`sua`, `consultada`, `citada_por_outros`), `prs` (`ref`, `title`, `opened_at`, `link`: `exata` or `provavel`) and `evidence`, the references of its events. Without `--all`, tasks only other people mentioned are left out. The counts the text output prints for those and for events without a task are not in the JSON.
+
 ## Background ingestion
 
 A long ingestion (a first run, a folder of thousands of images) can run for hours without holding a terminal or the whole machine:

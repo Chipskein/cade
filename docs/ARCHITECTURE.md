@@ -554,7 +554,7 @@ flowchart LR
         k1["runTasks"] --> k2["buildTaskReport"]
         k2 --> k3["store.EventsBetween<br/>período + histórico para PRs"]
         k3 --> k4["tasks.NewBuilder(task_url_patterns).Build"]
-        k4 --> k5["render do relatório"]
+        k4 --> k5["render do relatório<br/>ou taskReports (--json)"]
     end
 ```
 

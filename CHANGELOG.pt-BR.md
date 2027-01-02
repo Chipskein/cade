@@ -13,6 +13,7 @@ O que mudou em cada versão, as migrações de esquema e o que cada uma reescrev
 Saída em JSON, para um agente de IA (Claude Code, Codex) usar o cade.
 
 - **`cade timeline --json`** (#136): a referência de cada evento de um dia, de um intervalo ou do `--around`, com os mesmos filtros do texto; o `--around` marca o evento perguntado. Veja a [CONFIGURATION](docs/CONFIGURATION.pt-BR.md#saída-em-json-para-agentes-de-ia) e, antes de entregar a um agente na nuvem, a [PRIVACY](PRIVACY.pt-BR.md#saída-em-json-e-agentes-de-ia).
+- **`cade tasks --json`** (#137): as tarefas do período com os PRs e eventos; sem `--all`, as citadas só por outras pessoas ficam de fora, como no texto.
 
 ## v0.3.1 — 2026-12-29
 

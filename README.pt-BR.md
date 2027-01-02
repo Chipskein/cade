@@ -57,6 +57,7 @@ cade timeline ontem
 cade timeline --around UID   # 2h antes e depois de um evento (UID do `ask --json`)
 cade timeline --json ontem   # os mesmos eventos para um script ou um agente de IA
 cade tasks hoje
+cade tasks --json hoje
 cade ask "o que eu fiz ontem?"
 cade daemon start       # opcional: deixa os modelos carregados, e o ask responde mais rápido na GPU
 cade ask "o relatório que fala da migração do banco"   # com sources.pdfs: cita o arquivo e a página

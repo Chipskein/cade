@@ -373,6 +373,15 @@ cade timeline --json --around UID --window 4h
 
 Um array, do mais antigo ao mais novo, com uma referência por evento: `uid`, `source`, `occurred_at`, `locator` (`repositório@hash`, URL, caminho ou link da mensagem) e `summary`. `--source`, `--all-authors` e `--window` valem como na saída em texto. No `--around`, o evento perguntado vem com `"anchor": true`.
 
+### `cade tasks --json`
+
+```sh
+cade tasks --json hoje
+cade tasks --json --all 2026-09-01 2026-09-07
+```
+
+Um array de tarefas: `key`, `title`, `status` (`pr_aberto`, `em_andamento`), `involvement` (`sua`, `consultada`, `citada_por_outros`), `prs` (`ref`, `title`, `opened_at`, `link`: `exata` ou `provavel`) e `evidence`, as referências dos eventos dela. Sem `--all`, as tarefas citadas só por outras pessoas ficam de fora. As contagens que o texto mostra para elas e para os eventos sem tarefa não entram no JSON.
+
 ## Ingestão em segundo plano
 
 Uma ingestão longa (a primeira, uma pasta com milhares de imagens) pode rodar por horas sem prender um terminal nem a máquina inteira:
