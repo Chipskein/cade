@@ -382,6 +382,15 @@ cade tasks --json --all 2026-09-01 2026-09-07
 
 Um array de tarefas: `key`, `title`, `status` (`pr_aberto`, `em_andamento`), `involvement` (`sua`, `consultada`, `citada_por_outros`), `prs` (`ref`, `title`, `opened_at`, `link`: `exata` ou `provavel`) e `evidence`, as referências dos eventos dela. Sem `--all`, as tarefas citadas só por outras pessoas ficam de fora. As contagens que o texto mostra para elas e para os eventos sem tarefa não entram no JSON.
 
+### `cade ask --json --no-answer`
+
+```sh
+cade ask --json --no-answer "o que li sobre sqlite?"
+cade ask --json --no-answer --no-filters --from 2026-09-01 "migração do banco"
+```
+
+Recupera as evidências e para: `answer.text` vem vazio, `cited` é falso e `found` diz se há evidência. Cada item tem `excerpt`, o trecho do evento que casou (bytes `excerpt_start` a `excerpt_end` do texto dele); a evidência não confiável não o tem. O modelo de geração só é carregado quando a leitura da pergunta precisa dele; com `--no-filters`, nunca. Perguntas que listam eventos ou relatam tarefas respondem como só com `--json`. `--no-answer` sem `--json` é erro.
+
 ## Ingestão em segundo plano
 
 Uma ingestão longa (a primeira, uma pasta com milhares de imagens) pode rodar por horas sem prender um terminal nem a máquina inteira:

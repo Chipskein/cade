@@ -14,6 +14,7 @@ JSON output, so an AI agent (Claude Code, Codex) can use cade.
 
 - **`cade timeline --json`** (#136): the reference of every event of a day, a range or `--around`, with the same filters as the text; `--around` marks the event asked about. See [CONFIGURATION](docs/CONFIGURATION.md#json-output-for-ai-agents), and [PRIVACY](PRIVACY.md#json-output-and-ai-agents) before handing it to an agent in the cloud.
 - **`cade tasks --json`** (#137): the tasks of the period with their PRs and events; without `--all`, those only other people mentioned are left out, as in the text.
+- **`cade ask --json --no-answer`** (#138): the evidence, each with its `excerpt`, without writing an answer; untrusted evidence comes without one. The generation model is only loaded when reading the question needs it, never with `--no-filters`.
 
 ## v0.3.1 — 2026-12-29
 

@@ -382,6 +382,15 @@ cade tasks --json --all 2026-09-01 2026-09-07
 
 An array of tasks: `key`, `title`, `status` (`pr_aberto`, `em_andamento`), `involvement` (`sua`, `consultada`, `citada_por_outros`), `prs` (`ref`, `title`, `opened_at`, `link`: `exata` or `provavel`) and `evidence`, the references of its events. Without `--all`, tasks only other people mentioned are left out. The counts the text output prints for those and for events without a task are not in the JSON.
 
+### `cade ask --json --no-answer`
+
+```sh
+cade ask --json --no-answer "what did I read about sqlite?"
+cade ask --json --no-answer --no-filters --from 2026-09-01 "database migration"
+```
+
+Retrieves the evidence and stops: `answer.text` is empty, `cited` is false and `found` says whether there is evidence. Each item has `excerpt`, the part of the event that matched (bytes `excerpt_start` to `excerpt_end` of its text); untrusted evidence has none. The generation model is only loaded when reading the question needs it; `--no-filters` never does. Questions that list events or report tasks answer as with `--json` alone. `--no-answer` without `--json` is an error.
+
 ## Background ingestion
 
 A long ingestion (a first run, a folder of thousands of images) can run for hours without holding a terminal or the whole machine:

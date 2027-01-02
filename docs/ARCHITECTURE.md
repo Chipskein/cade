@@ -453,6 +453,11 @@ sequenceDiagram
     else Query.Mode = tarefas
         CLI->>TB: Build(eventos do período, histórico)
         CLI-->>CLI: relatório de tarefas
+    else responder com --json --no-answer
+        CLI->>M: answerer() (carrega o embedder)
+        CLI->>A: Retrieve(query, observer)
+        A-->>CLI: evidências
+        CLI-->>CLI: JSON com os trechos (nada é gerado)
     else responder
         CLI->>M: answerer() (carrega o embedder)
         CLI->>A: Answer(query, observer)
