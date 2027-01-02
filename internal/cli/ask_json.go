@@ -95,10 +95,11 @@ var (
 	linkCodes        = map[tasks.Link]string{tasks.LinkExact: "exata", tasks.LinkProbable: "provavel"}
 )
 
-func writeAskReport(out io.Writer, report askReport) error {
+// writeJSON prints one indented document, the shape of every `--json`.
+func writeJSON[T any](out io.Writer, document T) error {
 	encoder := json.NewEncoder(out)
 	encoder.SetIndent("", "  ")
-	return encoder.Encode(report)
+	return encoder.Encode(document)
 }
 
 func newAskReport(query queryplan.Query) askReport {

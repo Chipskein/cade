@@ -39,7 +39,7 @@ func (s *askSession) writeReport(query queryplan.Query, fill func(*askReport)) e
 	s.status.clear()
 	report := newAskReport(query)
 	fill(&report)
-	return writeAskReport(s.env.stdout, report)
+	return writeJSON(s.env.stdout, report)
 }
 
 func (s *askSession) stageMessage(stage rag.AnswerStage) string {

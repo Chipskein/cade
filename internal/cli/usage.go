@@ -24,10 +24,10 @@ Comandos:
                                         continua depois de fechar o terminal
   ingest status|pause|resume|stop       acompanha, pausa (modelos na memória),
                                         continua ou para a ingestão
-  timeline [--source F] [--all-authors] DATA [DATA_FIM]
+  timeline [--source F] [--all-authors] [--json] DATA [DATA_FIM]
                                         eventos de um dia ou intervalo (DATA: AAAA-MM-DD,
                                         hoje, ontem); commits de outros autores só com
-                                        --all-authors
+                                        --all-authors; --json: a referência de cada evento
   timeline --around UID [--window 2h]   o evento e o que aconteceu até 2h antes e depois
   ask [--source F] [--from D] [--to D] [--no-filters] [--json] PERGUNTA
                                         pergunta em linguagem natural (inclusive
@@ -141,10 +141,10 @@ Commands:
                                         keeps going after the terminal closes
   ingest status|pause|resume|stop       follows, pauses (models kept in memory),
                                         continues or stops the ingestion
-  timeline [--source S] [--all-authors] DATE [END_DATE]
+  timeline [--source S] [--all-authors] [--json] DATE [END_DATE]
                                         events of a day or range (DATE: YYYY-MM-DD,
                                         hoje, ontem); other authors' commits only with
-                                        --all-authors
+                                        --all-authors; --json: the reference of every event
   timeline --around UID [--window 2h]   the event and what happened up to 2h before and after
   ask [--source S] [--from D] [--to D] [--no-filters] [--json] QUESTION
                                         natural-language question, in English or

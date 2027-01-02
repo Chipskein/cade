@@ -17,12 +17,13 @@ func runTimeline(ctx context.Context, env commandEnv, args []string) error {
 	allAuthors := flags.Bool("all-authors", false, env.language.pick("inclui commits de outros autores", "include other authors' commits"))
 	around := flags.String("around", "", env.language.pick("mostra o que aconteceu perto do evento com esse UID", "show what happened near the event with this UID"))
 	window := flags.Duration("window", timeline.DefaultAroundWindow, env.language.pick("quanto antes e depois do --around", "how far before and after --around"))
+	jsonOutput := flags.Bool("json", false, env.language.pick("saída em JSON: a referência de cada evento", "JSON output: the reference of every event"))
 	positional, err := parseCommandFlags(flags, args)
 	if err != nil {
 		return err
 	}
 	if *around != "" {
-		return runTimelineAround(ctx, env, aroundRequest{uid: *around, window: *window, source: event.Source(*source), allAuthors: *allAuthors, extra: positional})
+		return runTimelineAround(ctx, env, aroundRequest{uid: *around, window: *window, source: event.Source(*source), allAuthors: *allAuthors, jsonOutput: *jsonOutput, extra: positional})
 	}
 	days, err := parseTimelineDays(positional, env.toolkit.Now(), env.language)
 	if err != nil {
@@ -35,6 +36,9 @@ func runTimeline(ctx context.Context, env commandEnv, args []string) error {
 		}
 		if !*allAuthors {
 			events = ownCommitsOnly(events)
+		}
+		if *jsonOutput {
+			return writeJSON(env.stdout, timelineEntries(events, ""))
 		}
 		renderTimeline(env.stdout, days, events, env.language)
 		return nil
