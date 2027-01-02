@@ -8,9 +8,9 @@
 
 What changed in each version, the schema migrations, and what each migration rewrites. What is planned next is listed in [docs/ROADMAP.md](docs/ROADMAP.md). The charts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-## v0.4.0 — unreleased
+## v0.4.0 — 2027-01-02
 
-JSON output, so an AI agent (Claude Code, Codex) can use cade.
+JSON output, so an AI agent (Claude Code, Codex) can use cade. Nothing to migrate from v0.3.x: same database, models and config.
 
 - **`cade timeline --json`** (#136): the reference of every event of a day, a range or `--around`, with the same filters as the text; `--around` marks the event asked about. See [CONFIGURATION](docs/CONFIGURATION.md#json-output-for-ai-agents), and [PRIVACY](PRIVACY.md#json-output-and-ai-agents) before handing it to an agent in the cloud.
 - **`cade tasks --json`** (#137): the tasks of the period with their PRs and events; without `--all`, those only other people mentioned are left out, as in the text.

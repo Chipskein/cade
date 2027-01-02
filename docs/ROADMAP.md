@@ -4,7 +4,7 @@
 
 # cade — roadmap
 
-O que falta, e em que ordem. A [v0.3.0](https://github.com/Chipskein/cade/releases/tag/v0.3.0), das [fases 33 a 40](#foco-da-v030), saiu em 2026-12-29, e a [v0.3.1](https://github.com/Chipskein/cade/releases/tag/v0.3.1) corrige um aviso falso do `cade doctor`. A v0.4.0, planejada nas [fases 41 a 44](#foco-da-v040), dá saída em JSON para agentes de IA. A [v0.2.1](https://github.com/Chipskein/cade/releases/tag/v0.2.1) saiu em 2026-10-11 e levou o cade ao FreeBSD, ao macOS e ao Windows ([fase 32](#fase-32--freebsd-macos-e-windows-v021)). A [v0.2.0](https://github.com/Chipskein/cade/releases/tag/v0.2.0) saiu no mesmo dia. A [v0.1.0](https://github.com/Chipskein/cade/releases/tag/v0.1.0) saiu em 2026-09-30; o que ela e a v0.0.0 entregaram, fase a fase (0 a 21) e com as medições, está no [CHANGELOG](../CHANGELOG.pt-BR.md), e os gráficos em [BENCHMARKS.pt-BR.md](BENCHMARKS.pt-BR.md). Qual componente chama qual está em [ARCHITECTURE.md](ARCHITECTURE.md). Os requisitos citados no código (`RF`, `RNF`, `CA`) estão em [USECASES.md](USECASES.md).
+O que falta, e em que ordem. A [v0.3.0](https://github.com/Chipskein/cade/releases/tag/v0.3.0), das [fases 33 a 40](#foco-da-v030), saiu em 2026-12-29, e a [v0.3.1](https://github.com/Chipskein/cade/releases/tag/v0.3.1) corrige um aviso falso do `cade doctor`. A [v0.4.0](https://github.com/Chipskein/cade/releases/tag/v0.4.0), das [fases 41 a 44](#foco-da-v040), saiu em 2027-01-02 e dá saída em JSON para agentes de IA. A [v0.2.1](https://github.com/Chipskein/cade/releases/tag/v0.2.1) saiu em 2026-10-11 e levou o cade ao FreeBSD, ao macOS e ao Windows ([fase 32](#fase-32--freebsd-macos-e-windows-v021)). A [v0.2.0](https://github.com/Chipskein/cade/releases/tag/v0.2.0) saiu no mesmo dia. A [v0.1.0](https://github.com/Chipskein/cade/releases/tag/v0.1.0) saiu em 2026-09-30; o que ela e a v0.0.0 entregaram, fase a fase (0 a 21) e com as medições, está no [CHANGELOG](../CHANGELOG.pt-BR.md), e os gráficos em [BENCHMARKS.pt-BR.md](BENCHMARKS.pt-BR.md). Qual componente chama qual está em [ARCHITECTURE.md](ARCHITECTURE.md). Os requisitos citados no código (`RF`, `RNF`, `CA`) estão em [USECASES.md](USECASES.md).
 
 Cada fase é uma issue no GitHub, com as tasks e os arquivos de cada uma. Aqui fica a ordem, o porquê e o aceite resumido.
 
@@ -81,7 +81,7 @@ Servidor MCP e fontes novas ficam fora.
 | 41 | [Saída em JSON no `timeline`](#fase-41--saída-em-json-no-timeline) | [#136](https://github.com/Chipskein/cade/issues/136) | feito | médio | baixo |
 | 42 | [Saída em JSON no `tasks`](#fase-42--saída-em-json-no-tasks) | [#137](https://github.com/Chipskein/cade/issues/137) | feito | baixo | baixo |
 | 43 | [Evidências sem resposta no `ask`](#fase-43--evidências-sem-resposta-no-ask) | [#138](https://github.com/Chipskein/cade/issues/138) | feito | alto | médio |
-| 44 | [Empacotamento da v0.4.0](#fase-44--empacotamento-da-v040) | — | planejado | pré-requisito do lançamento | baixo |
+| 44 | [Empacotamento da v0.4.0](#fase-44--empacotamento-da-v040) | — | feito | pré-requisito do lançamento | baixo |
 | — | [A definir](#a-definir) | — | em aberto | — | — |
 
 A tabela está na ordem sugerida. Na v0.2.0:
@@ -594,18 +594,13 @@ Reavaliar quando a curva de escala passar de 1 milhão de eventos ou a busca pas
 
 ## Critérios de release
 
-Os da [v0.2.0](https://github.com/Chipskein/cade/blob/v0.2.0/docs/ROADMAP.md#critérios-de-release) foram cumpridos. Os da v0.3.0, também cumpridos:
+Os da [v0.2.0](https://github.com/Chipskein/cade/blob/v0.2.0/docs/ROADMAP.md#critérios-de-release) e os da [v0.3.0](https://github.com/Chipskein/cade/blob/v0.3.0/docs/ROADMAP.md#critérios-de-release) foram cumpridos. Os da v0.4.0:
 
-- [x] a CI está verde no commit da tag, nos jobs de Linux, macOS e Windows;
+- [ ] a CI está verde no commit da tag, nos jobs de Linux, macOS e Windows;
 - [x] `go tool mage check` e `go tool mage eval` passam, com as métricas reportadas no conjunto de **teste**;
-- [x] recall, MRR e rejeição no teste ficam iguais ou melhores que o baseline da v0.2.0, em todos os tamanhos da curva de escala, e os casos novos de PDF, áudio e vídeo passam (recall 0,98 e 0,95 e MRR 0,84 e 0,83 com mil e 10 mil eventos, contra 0,97 e 0,94 e MRR 0,80; [BENCHMARKS](BENCHMARKS.pt-BR.md#busca-à-medida-que-o-histórico-cresce));
-- [x] a decisão sobre a criptografia do banco está no PRIVACY (fase 33);
-- [x] o `cade encrypt` (fase 33a) faz backup antes, tem teste de que o banco, o WAL e as cópias novas não têm texto legível, e o `doctor` avisa das cópias antigas em texto puro;
-- [x] cada fonte nova (PDFs, áudios, vídeos, rostos) vem desligada por padrão, e o PRIVACY diz o que ela extrai e onde fica;
-- [x] `forget` (por fonte, por evento e por pessoa) apaga as representações novas: texto de PDF, transcrições, quadros e rostos (teste de privacidade);
-- [x] os rostos seguem as regras para dados biométricos do PRIVACY, com um comando que apaga todos;
-- [x] cada runtime, modelo e biblioteca nova tem a licença compatível com a GPLv3 registrada no LICENSING, em EN e PT;
-- [x] o custo por página, por minuto de áudio e por minuto de vídeo está no BENCHMARKS, em CPU e GPU, com o comando que o reproduz;
+- [x] os resultados ficam iguais aos da v0.3.0, já que a busca e o plano não mudaram: 145 de 169 perguntas com o plano inteiro certo, cobertura das descrições 1,00, recall 1,00, MRR 0,86 e rejeição 1,00, sem falhas nos casos de injeção;
+- [x] a saída em texto não muda, e o `ask --json --no-answer --no-filters` não carrega o modelo de geração (teste);
+- [x] o PRIVACY diz que o que um agente na nuvem lê sai da máquina e que o `summary` pode carregar texto injetado;
 - [x] README, PRIVACY e CHANGELOG estão atualizados, em inglês e português;
-- [x] as notas de versão avisam das migrações com cópia e de qualquer mudança no `ask --json` (a página e o instante na citação);
+- [x] as notas de versão avisam do que muda ao ligar um agente;
 - [x] nenhum nome real de pessoa, cliente ou empresa em código, testes, corpus ou documentação.
