@@ -19,6 +19,9 @@ type askSession struct {
 	// jsonOutput replaces the streamed reply and text rendering with one
 	// JSON document at the end (`cade ask --json`).
 	jsonOutput bool
+	// evidenceOnly retrieves and reports without writing an answer
+	// (`--no-answer`, only with JSON).
+	evidenceOnly bool
 }
 
 func newAskSession(env commandEnv, jsonOutput bool) *askSession {
@@ -39,7 +42,7 @@ func (s *askSession) writeReport(query queryplan.Query, fill func(*askReport)) e
 	s.status.clear()
 	report := newAskReport(query)
 	fill(&report)
-	return writeAskReport(s.env.stdout, report)
+	return writeJSON(s.env.stdout, report)
 }
 
 func (s *askSession) stageMessage(stage rag.AnswerStage) string {

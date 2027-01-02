@@ -70,6 +70,9 @@ type evidenceReport struct {
 	// Untrusted marks text that gives the assistant orders (a prompt
 	// injection); the model was told not to follow it.
 	Untrusted bool `json:"untrusted"`
+	// Excerpt is the text between ExcerptStart and ExcerptEnd, given only
+	// with --no-answer and never for untrusted evidence (RF4.14).
+	Excerpt string `json:"excerpt,omitempty"`
 	provenance.Reference
 }
 
@@ -95,10 +98,11 @@ var (
 	linkCodes        = map[tasks.Link]string{tasks.LinkExact: "exata", tasks.LinkProbable: "provavel"}
 )
 
-func writeAskReport(out io.Writer, report askReport) error {
+// writeJSON prints one indented document, the shape of every `--json`.
+func writeJSON[T any](out io.Writer, document T) error {
 	encoder := json.NewEncoder(out)
 	encoder.SetIndent("", "  ")
-	return encoder.Encode(report)
+	return encoder.Encode(document)
 }
 
 func newAskReport(query queryplan.Query) askReport {

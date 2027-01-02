@@ -453,6 +453,11 @@ sequenceDiagram
     else Query.Mode = tarefas
         CLI->>TB: Build(eventos do período, histórico)
         CLI-->>CLI: relatório de tarefas
+    else responder com --json --no-answer
+        CLI->>M: answerer() (carrega o embedder)
+        CLI->>A: Retrieve(query, observer)
+        A-->>CLI: evidências
+        CLI-->>CLI: JSON com os trechos (nada é gerado)
     else responder
         CLI->>M: answerer() (carrega o embedder)
         CLI->>A: Answer(query, observer)
@@ -547,14 +552,14 @@ flowchart LR
         t1["runTimeline"] --> t2["timeline.ParseDayRange"]
         t2 --> t3["timeline.Lister.List<br/>(+ versões de arquivo)"]
         t3 --> t4["store.EventsBetween"]
-        t3 --> t5["renderTimeline"]
+        t3 --> t5["renderTimeline<br/>ou timelineEntries (--json)"]
     end
 
     subgraph tk["cade tasks"]
         k1["runTasks"] --> k2["buildTaskReport"]
         k2 --> k3["store.EventsBetween<br/>período + histórico para PRs"]
         k3 --> k4["tasks.NewBuilder(task_url_patterns).Build"]
-        k4 --> k5["render do relatório"]
+        k4 --> k5["render do relatório<br/>ou taskReports (--json)"]
     end
 ```
 

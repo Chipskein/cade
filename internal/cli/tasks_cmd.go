@@ -16,11 +16,12 @@ import (
 // a task with an opened PR last month still counts as PR opened today.
 const prHistorySpan = 90 * 24 * time.Hour
 
-// runTasks reports the tasks worked on in a period: `cade tasks [--all] [DATA [FIM]]`.
+// runTasks reports the tasks worked on in a period: `cade tasks [--all] [--json] [DATA [FIM]]`.
 func runTasks(ctx context.Context, env commandEnv, args []string) error {
 	flags := newFlagSet("tasks", env.stderr, env.language)
 	showAll := flags.Bool("all", false, env.language.pick("também lista tarefas que só apareceram em mensagens de outras pessoas",
 		"also list tasks that only appeared in other people's messages"))
+	jsonOutput := flags.Bool("json", false, env.language.pick("saída em JSON: cada tarefa com seus PRs e eventos", "JSON output: every task with its PRs and events"))
 	positional, err := parseCommandFlags(flags, args)
 	if err != nil {
 		return err
@@ -37,6 +38,9 @@ func runTasks(ctx context.Context, env commandEnv, args []string) error {
 		report, err := buildTaskReport(ctx, store, patterns, days)
 		if err != nil {
 			return err
+		}
+		if *jsonOutput {
+			return writeJSON(env.stdout, taskReports(listedTasks(report.Tasks, *showAll)))
 		}
 		renderTaskReport(env.stdout, days, report, *showAll, env.language)
 		return nil

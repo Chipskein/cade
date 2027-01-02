@@ -19,6 +19,7 @@ type aroundRequest struct {
 	window     time.Duration
 	source     event.Source
 	allAuthors bool
+	jsonOutput bool
 	// extra are positional arguments, which --around does not take.
 	extra []string
 }
@@ -37,6 +38,9 @@ func runTimelineAround(ctx context.Context, env commandEnv, request aroundReques
 		}
 		if !request.allAuthors {
 			near.Events = ownCommitsAround(near.Events, near.Anchor.UID)
+		}
+		if request.jsonOutput {
+			return writeJSON(env.stdout, timelineEntries(near.Events, near.Anchor.UID))
 		}
 		renderAround(env.stdout, env.toolkit.Now().Location(), near, env.language)
 		return nil

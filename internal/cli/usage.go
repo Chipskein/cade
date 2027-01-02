@@ -24,19 +24,21 @@ Comandos:
                                         continua depois de fechar o terminal
   ingest status|pause|resume|stop       acompanha, pausa (modelos na memória),
                                         continua ou para a ingestão
-  timeline [--source F] [--all-authors] DATA [DATA_FIM]
+  timeline [--source F] [--all-authors] [--json] DATA [DATA_FIM]
                                         eventos de um dia ou intervalo (DATA: AAAA-MM-DD,
                                         hoje, ontem); commits de outros autores só com
-                                        --all-authors
+                                        --all-authors; --json: a referência de cada evento
   timeline --around UID [--window 2h]   o evento e o que aconteceu até 2h antes e depois
   ask [--source F] [--from D] [--to D] [--no-filters] [--json] PERGUNTA
                                         pergunta em linguagem natural (inclusive
                                         sobre tarefas: "quais tarefas finalizei?")
+  ask --json --no-answer PERGUNTA       só as evidências, com o trecho de cada uma,
+                                        sem gerar a resposta
   daemon start|status|stop              mantém os modelos carregados para o ask responder
                                         mais rápido (~2 GB de memória da GPU); encerra
                                         sozinho após daemon.idle_minutes sem perguntas
   daemon run                            o mesmo sem sair do terminal
-  tasks [--all] [DATA] [DATA_FIM]       tarefas trabalhadas (links de tarefa); PR aberto
+  tasks [--all] [--json] [DATA] [FIM]   tarefas trabalhadas (links de tarefa); PR aberto
                                         significa visita à criação, sem saber aprovação/merge
   reindex                               recalcula os vetores com o modelo de embedding
                                         configurado (após trocar de modelo); retomável
@@ -141,19 +143,21 @@ Commands:
                                         keeps going after the terminal closes
   ingest status|pause|resume|stop       follows, pauses (models kept in memory),
                                         continues or stops the ingestion
-  timeline [--source S] [--all-authors] DATE [END_DATE]
+  timeline [--source S] [--all-authors] [--json] DATE [END_DATE]
                                         events of a day or range (DATE: YYYY-MM-DD,
                                         hoje, ontem); other authors' commits only with
-                                        --all-authors
+                                        --all-authors; --json: the reference of every event
   timeline --around UID [--window 2h]   the event and what happened up to 2h before and after
   ask [--source S] [--from D] [--to D] [--no-filters] [--json] QUESTION
                                         natural-language question, in English or
                                         Portuguese (also about tasks: "which tasks did I finish?")
+  ask --json --no-answer QUESTION       the evidence only, each with its excerpt,
+                                        without writing an answer
   daemon start|status|stop              keeps the models loaded so ask answers sooner
                                         (~2 GB of GPU memory); ends by itself after
                                         daemon.idle_minutes without questions
   daemon run                            the same without leaving the terminal
-  tasks [--all] [DATE] [END_DATE]       tasks worked on (task links); PR opened means a
+  tasks [--all] [--json] [DATE] [END]   tasks worked on (task links); PR opened means a
                                         visit to its creation page; approval/merge unknown
   reindex                               recomputes vectors with the configured
                                         embedding model (after changing it); resumable
