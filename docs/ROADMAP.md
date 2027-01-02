@@ -78,9 +78,9 @@ Servidor MCP e fontes novas ficam fora.
 | 39 | [Modo daemon do `ask`](#fase-39--modo-daemon-do-ask) | [#109](https://github.com/Chipskein/cade/issues/109) | feito | médio | médio |
 | 39a | [Vários computadores](#fase-39a--vários-computadores) | [#124](https://github.com/Chipskein/cade/issues/124) | feito | alto | alto |
 | 40 | [Empacotamento da v0.3.0](#fase-40--empacotamento-da-v030) | — | feito | pré-requisito do lançamento | baixo |
-| 41 | [Saída em JSON no `timeline`](#fase-41--saída-em-json-no-timeline) | [#136](https://github.com/Chipskein/cade/issues/136) | planejado | médio | baixo |
-| 42 | [Saída em JSON no `tasks`](#fase-42--saída-em-json-no-tasks) | [#137](https://github.com/Chipskein/cade/issues/137) | planejado | baixo | baixo |
-| 43 | [Evidências sem resposta no `ask`](#fase-43--evidências-sem-resposta-no-ask) | [#138](https://github.com/Chipskein/cade/issues/138) | planejado | alto | médio |
+| 41 | [Saída em JSON no `timeline`](#fase-41--saída-em-json-no-timeline) | [#136](https://github.com/Chipskein/cade/issues/136) | feito | médio | baixo |
+| 42 | [Saída em JSON no `tasks`](#fase-42--saída-em-json-no-tasks) | [#137](https://github.com/Chipskein/cade/issues/137) | feito | baixo | baixo |
+| 43 | [Evidências sem resposta no `ask`](#fase-43--evidências-sem-resposta-no-ask) | [#138](https://github.com/Chipskein/cade/issues/138) | feito | alto | médio |
 | 44 | [Empacotamento da v0.4.0](#fase-44--empacotamento-da-v040) | — | planejado | pré-requisito do lançamento | baixo |
 | — | [A definir](#a-definir) | — | em aberto | — | — |
 
