@@ -56,6 +56,7 @@ CLI que ingere a atividade do usuário de várias fontes (git, browser, arquivos
 - **RF3.3** A timeline cruza todas as fontes numa visão unificada, em ordem de hora, com filtro opcional por fonte (`--source`).
 - **RF3.4** A timeline indica a fonte de cada evento.
 - **RF3.5** `cade timeline --around UID [--window 2h]` mostra o evento e o que aconteceu até a janela antes e depois dele, em todas as fontes, com o evento marcado; `--source` restringe os vizinhos e `--all-authors` inclui commits de outros, mas o evento pedido sempre aparece (#21).
+- **RF3.6** `cade timeline --json` devolve os mesmos eventos, com os mesmos filtros, como um array de referências (uid, fonte, data, localizador, resumo), para agentes de IA (#136). No `--around`, o evento perguntado vem com `anchor`; sem eventos, `[]`.
 
 ### RF4 — Consulta semântica
 - **RF4.1** Fazer perguntas em linguagem natural sobre a atividade.
@@ -87,7 +88,7 @@ CLI que ingere a atividade do usuário de várias fontes (git, browser, arquivos
 ### RF5 — Interface CLI
 - **RF5.1** `cade ingest <fonte|all> [ALVO...]`: ingere uma fonte com alvos explícitos ou os configurados, exibindo progresso durante a execução, com ETA na descrição de imagens e nas fontes `file` e `git`.
 - **RF5.1.1** `cade ingest start <fonte|all>` roda a ingestão num processo fora do terminal (continua depois de fechá-lo), com os limites de `ingest.background` (threads, camadas na GPU, parte do tempo em que os modelos trabalham) e a menor prioridade de CPU e E/S; `cade ingest --gentle` aplica os mesmos limites no terminal. `cade ingest status` mostra, de qualquer terminal, a etapa, o progresso e o ETA da ingestão em andamento ou o fim da última; `pause` a congela mantendo os modelos na memória; `stop` a encerra mantendo o que foi gravado; `resume` continua uma pausada ou roda de novo a última não concluída, no mesmo modo. Enquanto uma ingestão roda ou está pausada, outra não começa. O `cade doctor` mostra quando a última rodou e como terminou (issue #41).
-- **RF5.2** `cade timeline [--source F] DATA [DATA_FIM]`.
+- **RF5.2** `cade timeline [--source F] [--json] DATA [DATA_FIM]`.
 - **RF5.3** `cade ask [--source F] [--from D] [--to D] PERGUNTA`.
 - **RF5.4** Saída legível no terminal, indicando fonte e timestamp de cada resultado.
 - **RF5.5** `cade forget <fonte>` remove os eventos de uma fonte para reingestão; `cade teams-schema DIR` imprime a estrutura (sem valores) de um IndexedDB, para diagnosticar mudanças de formato do Teams.

@@ -547,7 +547,7 @@ flowchart LR
         t1["runTimeline"] --> t2["timeline.ParseDayRange"]
         t2 --> t3["timeline.Lister.List<br/>(+ versões de arquivo)"]
         t3 --> t4["store.EventsBetween"]
-        t3 --> t5["renderTimeline"]
+        t3 --> t5["renderTimeline<br/>ou timelineEntries (--json)"]
     end
 
     subgraph tk["cade tasks"]

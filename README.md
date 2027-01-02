@@ -55,6 +55,7 @@ cade ingest start all   # long runs: detached, with CPU/GPU limits
 cade ingest status      # also: pause, resume, stop
 cade timeline yesterday
 cade timeline --around UID   # 2h before and after an event (UID from `ask --json`)
+cade timeline --json yesterday   # the same events for a script or an AI agent
 cade tasks today
 cade ask "what did I work on yesterday?"
 cade daemon start       # optional: keeps the models loaded, so ask answers sooner on a GPU

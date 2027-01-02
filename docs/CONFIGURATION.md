@@ -357,6 +357,22 @@ cade daemon run      # the same without leaving the terminal
 - **Memory for `ingest`:** it loads its own models, daemon or not. On a small GPU, run `cade daemon stop` first.
 - **Files:** the lock, the log and the socket (`daemon.lock`, `daemon.log`, `daemon.sock`) are in `~/.local/state/cade` (or under `$XDG_STATE_HOME`). Windows uses a named pipe instead of the socket.
 
+## JSON output for AI agents
+
+To use cade with an AI agent (Claude Code, Codex), let it run the commands with `--json`. The document goes to stdout; warnings and progress go to stderr, so read stdout alone. An empty result is `[]`. The codes in the JSON do not change with the interface language. No setup is needed.
+
+Read [PRIVACY](../PRIVACY.md#json-output-and-ai-agents) first: what an agent in the cloud reads leaves your computer.
+
+### `cade timeline --json`
+
+```sh
+cade timeline --json ontem
+cade timeline --json --source git 2026-09-01 2026-09-07
+cade timeline --json --around UID --window 4h
+```
+
+An array, oldest first, of one reference per event: `uid`, `source`, `occurred_at`, `locator` (`repository@hash`, URL, path or message link) and `summary`. `--source`, `--all-authors` and `--window` work as in the text output. With `--around`, the event asked about has `"anchor": true`.
+
 ## Background ingestion
 
 A long ingestion (a first run, a folder of thousands of images) can run for hours without holding a terminal or the whole machine:

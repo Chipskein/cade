@@ -357,6 +357,22 @@ cade daemon run      # o mesmo sem sair do terminal
 - **Memória para o `ingest`:** ele carrega os próprios modelos, com ou sem o daemon. Numa GPU pequena, rode `cade daemon stop` antes.
 - **Arquivos:** a trava, o log e o socket (`daemon.lock`, `daemon.log`, `daemon.sock`) ficam em `~/.local/state/cade` (ou sob `$XDG_STATE_HOME`). O Windows usa um named pipe no lugar do socket.
 
+## Saída em JSON para agentes de IA
+
+Para usar o cade com um agente de IA (Claude Code, Codex), deixe-o rodar os comandos com `--json`. O documento vai para o stdout; avisos e progresso vão para o stderr, então leia só o stdout. Um resultado vazio é `[]`. Os códigos do JSON não mudam com o idioma da interface. Não há nada a configurar.
+
+Leia antes a [PRIVACY](../PRIVACY.pt-BR.md#saída-em-json-e-agentes-de-ia): o que um agente na nuvem lê sai do seu computador.
+
+### `cade timeline --json`
+
+```sh
+cade timeline --json ontem
+cade timeline --json --source git 2026-09-01 2026-09-07
+cade timeline --json --around UID --window 4h
+```
+
+Um array, do mais antigo ao mais novo, com uma referência por evento: `uid`, `source`, `occurred_at`, `locator` (`repositório@hash`, URL, caminho ou link da mensagem) e `summary`. `--source`, `--all-authors` e `--window` valem como na saída em texto. No `--around`, o evento perguntado vem com `"anchor": true`.
+
 ## Ingestão em segundo plano
 
 Uma ingestão longa (a primeira, uma pasta com milhares de imagens) pode rodar por horas sem prender um terminal nem a máquina inteira:

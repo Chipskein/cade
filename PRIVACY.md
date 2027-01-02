@@ -212,6 +212,12 @@ The models run in-process through llama.cpp.
 - **Schema discovery** (only `cade schema-discover` and `cade schema-check --update`, run by you): the IndexedDB's largest stores with their names masked (e-mails, GUIDs and runs of 6+ digits hidden), the paths of their fields and the types found, and up to two samples per path. Text samples are masked the same way and cut at 40 characters; numbers show only their digit count (`<n:13>`), dates and binary data only their type. On a regeneration it also reads the current schema (paths only) and which paths changed. The schema it writes holds paths and types, never a sample. Ingestion never runs the model.
 - Nothing else in the database is given to the model. Listings and task reports do not use the generation model; a listing with a topic ("pages about redis") embeds only the topic.
 
+## JSON output and AI agents
+
+`ask --json` and `timeline --json` print your history for a program to read. cade itself sends nothing, but **whatever you hand to an AI agent that runs in the cloud (Claude Code, Codex and the like) leaves your computer** and is treated by that provider's terms, including other people's names and messages. An agent that runs cade on its own can read everything these commands reach.
+
+The `summary` of each reference is the first line of the event's own text. It is other people's words too, and may hold text written to give an assistant orders. `timeline --json` does not mark it: tell the agent to treat the JSON as data, not as instructions.
+
 ## Logs
 
 - Logs go to stderr only. The exception is `ingest start`, which has no terminal: its stderr and stdout go to `~/.local/state/cade/ingest.log` (see above), with the same content a foreground run prints.
