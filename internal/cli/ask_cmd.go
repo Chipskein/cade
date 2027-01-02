@@ -22,6 +22,7 @@ type askFlags struct {
 	to        *string
 	noFilters *bool
 	json      *bool
+	noAnswer  *bool
 }
 
 func registerAskFlags(flags *flag.FlagSet, language Language) askFlags {
@@ -33,6 +34,8 @@ func registerAskFlags(flags *flag.FlagSet, language Language) askFlags {
 			"do not read filters from the question (period, people, source)")),
 		json: flags.Bool("json", false, language.pick("saída em JSON: plano, resultado e a referência de cada evento usado",
 			"JSON output: plan, result and the reference of every event used")),
+		noAnswer: flags.Bool("no-answer", false, language.pick("com --json: devolve as evidências com o trecho, sem gerar a resposta",
+			"with --json: return the evidence with its excerpt, without writing an answer")),
 	}
 }
 
@@ -42,6 +45,10 @@ func runAsk(ctx context.Context, env commandEnv, args []string) error {
 	positional, err := parseCommandFlags(flags, args)
 	if err != nil {
 		return err
+	}
+	if *filters.noAnswer && !*filters.json {
+		return errors.New(env.language.pick("--no-answer sem --json: as evidências só saem em JSON, use cade ask --json --no-answer PERGUNTA",
+			"--no-answer without --json: evidence is only printed as JSON, use cade ask --json --no-answer QUESTION"))
 	}
 	text := strings.Join(positional, " ")
 	if strings.TrimSpace(text) == "" {
@@ -55,6 +62,7 @@ func runAsk(ctx context.Context, env commandEnv, args []string) error {
 // askWithStore interprets the question, then lists or answers.
 func (env commandEnv) askWithStore(ctx context.Context, cfg config.Config, store storage.EventStore, text string, filters askFlags) error {
 	session := newAskSession(env, *filters.json)
+	session.evidenceOnly = *filters.noAnswer
 	models := env.newAskModels(cfg, store, session)
 	defer models.close()
 	query, err := env.resolveAskQuery(ctx, models, text, filters, session)
@@ -66,6 +74,9 @@ func (env commandEnv) askWithStore(ctx context.Context, cfg config.Config, store
 		return env.listForQuery(ctx, store, models, query, session)
 	case queryplan.ModeTasks:
 		return env.tasksForQuery(ctx, cfg, store, query, session)
+	}
+	if session.evidenceOnly {
+		return env.evidenceForQuery(ctx, models, query, session)
 	}
 	return env.answerForQuery(ctx, models, query, session)
 }

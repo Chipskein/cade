@@ -70,6 +70,9 @@ type evidenceReport struct {
 	// Untrusted marks text that gives the assistant orders (a prompt
 	// injection); the model was told not to follow it.
 	Untrusted bool `json:"untrusted"`
+	// Excerpt is the text between ExcerptStart and ExcerptEnd, given only
+	// with --no-answer and never for untrusted evidence (RF4.14).
+	Excerpt string `json:"excerpt,omitempty"`
 	provenance.Reference
 }
 

@@ -42,6 +42,17 @@ func TestAskWithDaemonPrintsWhatItPrintsWithout(t *testing.T) {
 	}
 }
 
+func TestAskNoAnswerWithDaemonPrintsWhatItPrintsWithout(t *testing.T) {
+	args := append([]string{"ask", "--json", "--no-answer"}, modelReadAsk[1:]...)
+	_, want, _ := newAnsweringWorld().run(args...)
+	world := newAnsweringWorld()
+	models, _ := startDaemon(t, world)
+	code, got, stderr := world.run(args...)
+	if code != 0 || got != want || world.generatorLoads != 0 || world.embedderLoads != 0 || models.generator.Calls != 0 {
+		t.Errorf("got %d %q (%s), want %q with no models loaded here", code, got, stderr, want)
+	}
+}
+
 func TestAskLoadsItsModelsWhenTheDaemonHasOthers(t *testing.T) {
 	world := newAnsweringWorld()
 	models, _ := startDaemon(t, world)

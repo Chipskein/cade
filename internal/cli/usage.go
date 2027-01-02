@@ -32,6 +32,8 @@ Comandos:
   ask [--source F] [--from D] [--to D] [--no-filters] [--json] PERGUNTA
                                         pergunta em linguagem natural (inclusive
                                         sobre tarefas: "quais tarefas finalizei?")
+  ask --json --no-answer PERGUNTA       só as evidências, com o trecho de cada uma,
+                                        sem gerar a resposta
   daemon start|status|stop              mantém os modelos carregados para o ask responder
                                         mais rápido (~2 GB de memória da GPU); encerra
                                         sozinho após daemon.idle_minutes sem perguntas
@@ -149,6 +151,8 @@ Commands:
   ask [--source S] [--from D] [--to D] [--no-filters] [--json] QUESTION
                                         natural-language question, in English or
                                         Portuguese (also about tasks: "which tasks did I finish?")
+  ask --json --no-answer QUESTION       the evidence only, each with its excerpt,
+                                        without writing an answer
   daemon start|status|stop              keeps the models loaded so ask answers sooner
                                         (~2 GB of GPU memory); ends by itself after
                                         daemon.idle_minutes without questions

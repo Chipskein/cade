@@ -19,6 +19,9 @@ type askSession struct {
 	// jsonOutput replaces the streamed reply and text rendering with one
 	// JSON document at the end (`cade ask --json`).
 	jsonOutput bool
+	// evidenceOnly retrieves and reports without writing an answer
+	// (`--no-answer`, only with JSON).
+	evidenceOnly bool
 }
 
 func newAskSession(env commandEnv, jsonOutput bool) *askSession {
