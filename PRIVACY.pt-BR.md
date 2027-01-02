@@ -212,6 +212,12 @@ Os modelos rodam dentro do processo, pelo llama.cpp.
 - **Descoberta de schemas** (só no `cade schema-discover` e no `cade schema-check --update`, rodados por você): os maiores stores do IndexedDB com os nomes mascarados (e-mails, GUIDs e sequências de 6 ou mais dígitos escondidos), os caminhos dos campos e os tipos encontrados, e até duas amostras por caminho. Amostras de texto são mascaradas do mesmo jeito e cortadas em 40 caracteres; números mostram só a quantidade de dígitos (`<n:13>`), datas e dados binários só o tipo. Numa regeneração, ele lê também o schema atual (só caminhos) e quais caminhos mudaram. O schema que ele escreve guarda caminhos e tipos, nunca uma amostra. A ingestão nunca roda o modelo.
 - Nada mais do banco é passado ao modelo. Listagens e relatórios de tarefas não usam o modelo de geração; uma listagem com assunto ("páginas sobre redis") só embute o assunto.
 
+## Saída em JSON e agentes de IA
+
+O `ask --json`, o `timeline --json` e o `tasks --json` escrevem o seu histórico para um programa ler. O cade não envia nada, mas **o que você entrega a um agente de IA que roda na nuvem (Claude Code, Codex e afins) sai do seu computador** e passa a valer nos termos desse provedor, inclusive nomes e mensagens de outras pessoas. Um agente que roda o cade sozinho consegue ler tudo o que esses comandos alcançam.
+
+O `ask --json --no-answer` traz também o `excerpt` de cada evidência, o trecho do texto que casou; a marcada como `untrusted` vem sem ele. O `summary` de cada referência é a primeira linha do texto do próprio evento, e a evidência não confiável continua com ele. Também são palavras de outras pessoas, e podem trazer um texto escrito para dar ordens a um assistente. O `timeline --json` e o `tasks --json` não o marcam: peça ao agente que trate o JSON como dados, não como instruções.
+
 ## Logs
 
 - Os logs vão só para o stderr. A exceção é o `ingest start`, que não tem terminal: o stderr e o stdout dele vão para `~/.local/state/cade/ingest.log` (veja acima), com o mesmo conteúdo que uma execução no terminal mostra.

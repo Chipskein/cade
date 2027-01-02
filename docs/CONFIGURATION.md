@@ -357,6 +357,40 @@ cade daemon run      # the same without leaving the terminal
 - **Memory for `ingest`:** it loads its own models, daemon or not. On a small GPU, run `cade daemon stop` first.
 - **Files:** the lock, the log and the socket (`daemon.lock`, `daemon.log`, `daemon.sock`) are in `~/.local/state/cade` (or under `$XDG_STATE_HOME`). Windows uses a named pipe instead of the socket.
 
+## JSON output for AI agents
+
+To use cade with an AI agent (Claude Code, Codex), let it run the commands with `--json`. The document goes to stdout; warnings and progress go to stderr, so read stdout alone. An empty result is `[]`. The codes in the JSON do not change with the interface language. No setup is needed.
+
+Read [PRIVACY](../PRIVACY.md#json-output-and-ai-agents) first: what an agent in the cloud reads leaves your computer.
+
+### `cade timeline --json`
+
+```sh
+cade timeline --json ontem
+cade timeline --json --source git 2026-09-01 2026-09-07
+cade timeline --json --around UID --window 4h
+```
+
+An array, oldest first, of one reference per event: `uid`, `source`, `occurred_at`, `locator` (`repository@hash`, URL, path or message link) and `summary`. `--source`, `--all-authors` and `--window` work as in the text output. With `--around`, the event asked about has `"anchor": true`.
+
+### `cade tasks --json`
+
+```sh
+cade tasks --json hoje
+cade tasks --json --all 2026-09-01 2026-09-07
+```
+
+An array of tasks: `key`, `title`, `status` (`pr_aberto`, `em_andamento`), `involvement` (`sua`, `consultada`, `citada_por_outros`), `prs` (`ref`, `title`, `opened_at`, `link`: `exata` or `provavel`) and `evidence`, the references of its events. Without `--all`, tasks only other people mentioned are left out. The counts the text output prints for those and for events without a task are not in the JSON.
+
+### `cade ask --json --no-answer`
+
+```sh
+cade ask --json --no-answer "what did I read about sqlite?"
+cade ask --json --no-answer --no-filters --from 2026-09-01 "database migration"
+```
+
+Retrieves the evidence and stops: `answer.text` is empty, `cited` is false and `found` says whether there is evidence. Each item has `excerpt`, the part of the event that matched (bytes `excerpt_start` to `excerpt_end` of its text); untrusted evidence has none. The generation model is only loaded when reading the question needs it; `--no-filters` never does. Questions that list events or report tasks answer as with `--json` alone. `--no-answer` without `--json` is an error.
+
 ## Background ingestion
 
 A long ingestion (a first run, a folder of thousands of images) can run for hours without holding a terminal or the whole machine:

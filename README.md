@@ -55,7 +55,10 @@ cade ingest start all   # long runs: detached, with CPU/GPU limits
 cade ingest status      # also: pause, resume, stop
 cade timeline yesterday
 cade timeline --around UID   # 2h before and after an event (UID from `ask --json`)
+cade timeline --json yesterday   # the same events for a script or an AI agent
 cade tasks today
+cade tasks --json today
+cade ask --json --no-answer "database migration"   # the evidence only, for an AI agent to read
 cade ask "what did I work on yesterday?"
 cade daemon start       # optional: keeps the models loaded, so ask answers sooner on a GPU
 cade ask "the report about the database migration"   # with sources.pdfs: cites the file and the page
