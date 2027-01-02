@@ -8,9 +8,9 @@
 
 O que mudou em cada versão, as migrações de esquema e o que cada uma reescreve. O que está planejado a seguir está em [docs/ROADMAP.md](docs/ROADMAP.md). Os gráficos estão em [docs/BENCHMARKS.pt-BR.md](docs/BENCHMARKS.pt-BR.md).
 
-## v0.4.0 — não lançada
+## v0.4.0 — 2027-01-02
 
-Saída em JSON, para um agente de IA (Claude Code, Codex) usar o cade.
+Saída em JSON, para um agente de IA (Claude Code, Codex) usar o cade. Nada para migrar da v0.3.x: o mesmo banco, os mesmos modelos e a mesma config.
 
 - **`cade timeline --json`** (#136): a referência de cada evento de um dia, de um intervalo ou do `--around`, com os mesmos filtros do texto; o `--around` marca o evento perguntado. Veja a [CONFIGURATION](docs/CONFIGURATION.pt-BR.md#saída-em-json-para-agentes-de-ia) e, antes de entregar a um agente na nuvem, a [PRIVACY](PRIVACY.pt-BR.md#saída-em-json-e-agentes-de-ia).
 - **`cade tasks --json`** (#137): as tarefas do período com os PRs e eventos; sem `--all`, as citadas só por outras pessoas ficam de fora, como no texto.
